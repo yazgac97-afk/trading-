@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { viteSingleFile } from 'vite-plugin-singlefile';
 import { readFileSync } from 'node:fs';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
@@ -14,10 +15,11 @@ const cspPlugin = () => ({
   transformIndexHtml: (html: string) => html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`),
 });
 
-export default defineConfig({
+// --mode single: one self-contained HTML file (opens from disk in any browser, no install).
+export default defineConfig(({ mode }) => ({
   base: './',
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
-  plugins: [react(), cspPlugin()],
-  build: { outDir: 'dist', chunkSizeWarningLimit: 1500 },
+  plugins: mode === 'single' ? [react(), viteSingleFile()] : [react(), cspPlugin()],
+  build: { outDir: mode === 'single' ? 'dist-single' : 'dist', chunkSizeWarningLimit: 1500, assetsInlineLimit: mode === 'single' ? 100_000_000 : 4096 },
   test: { globals: true, environment: 'node', include: ['tests/**/*.test.ts'] },
-});
+}));

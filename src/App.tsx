@@ -6,6 +6,7 @@ import { setSound, sfx } from './lib/sound';
 import { fmt, fmtAuto, mean } from './lib/util';
 import { LineChart, MathText, Seg, Tex, Tiles } from './ui/kit';
 import { App as CapApp } from '@capacitor/app';
+import iconUrl from './assets/icon.svg';
 
 type View = { page: 'home' } | { page: 'cat'; cat: string } | { page: 'game'; id: string; tab: 'play' | 'rules' | 'history' } | { page: 'progress' } | { page: 'settings' };
 
@@ -46,7 +47,7 @@ export default function App() {
         <header className="topbar">
           {stack.length > 1 && <button className="btn sm ghost" onClick={back} aria-label="back">←</button>}
           <div className="brand" onClick={() => setStack([{ page: 'home' }])}>
-            <img src="./icon.svg" alt="" />SPREAD DESK <small>{t('private trading-interview simulator', 'özel trading mülakat simülatörü')}</small>
+            <img src={iconUrl} alt="" />SPREAD DESK <small>{t('private trading-interview simulator', 'özel trading mülakat simülatörü')}</small>
           </div>
           <div className="spacer" />
           <Seg value={lang} options={[{ v: 'en', label: 'EN' }, { v: 'tr', label: 'TR' }]} onChange={(v) => setSettings({ ...settings, lang: v })} />
