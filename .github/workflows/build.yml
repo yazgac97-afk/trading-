@@ -1,0 +1,93 @@
+name: Build Spread Desk (Android APK & Windows)
+
+# Every push to main: run the tests, then build the Android APK and the Windows installer +
+# portable .exe in parallel and publish them together on one Releases page (newest = "Latest").
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VERSION: 1.0.${{ github.run_number }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: 1 }
+      - run: npm run typecheck
+      - run: npm test
+
+  prepare:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create draft release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view "v${VERSION}" -R "${{ github.repository }}" >/dev/null 2>&1 || \
+          gh release create "v${VERSION}" -R "${{ github.repository }}" --draft --target "${{ github.sha }}" \
+            --title "Spread Desk ${VERSION}" --notes "Android: open the .apk on the phone and allow installing unknown apps if asked; updates install over the previous version and keep your history. Windows Setup installs per user (no admin); the portable .exe runs without installing. Windows builds are not code-signed: SmartScreen → More info → Run anyway."
+
+  android:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: 1 }
+      - run: npm run build
+      - run: npx cap sync android
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - uses: android-actions/setup-android@v4
+      - name: Build signed APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+      - run: cp android/app/build/outputs/apk/release/app-release.apk "SpreadDesk-${VERSION}.apk"
+      - name: Upload
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release upload "v${VERSION}" "SpreadDesk-${VERSION}.apk" --clobber -R "${{ github.repository }}"
+
+  windows:
+    needs: prepare
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run dist:win -- --publish never -c.extraMetadata.version=${VERSION}
+      - run: |
+          cp release/*-portable.exe "SpreadDesk-${VERSION}-Windows.exe"
+          cp release/*-setup.exe "SpreadDesk-${VERSION}-Windows-Setup.exe"
+      - name: Upload
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release upload "v${VERSION}" SpreadDesk-*-Windows.exe SpreadDesk-*-Windows-Setup.exe --clobber -R "${{ github.repository }}"
+
+  publish:
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release edit "v${VERSION}" --draft=false --latest -R "${{ github.repository }}"

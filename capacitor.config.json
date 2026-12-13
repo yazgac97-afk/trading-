@@ -1,0 +1,15 @@
+{
+  "appId": "com.kumcap.spreaddesk",
+  "appName": "Spread Desk",
+  "webDir": "dist",
+  "backgroundColor": "#0E0F11",
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css"
+    }
+  }
+}
