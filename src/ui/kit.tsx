@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import katex from 'katex';
 import { type Card, isRed, rankLabel, SUITS } from '../lib/cards';
 import { fmt, mmss } from '../lib/util';
@@ -16,9 +16,13 @@ export function Seg<T extends string | number | boolean>({ value, options, onCha
   );
 }
 
+/** Order-ticket row: label on the left, control on the right (stacks on narrow screens). */
 export function Field({ label, children }: { label: ReactNode; children: ReactNode }) {
-  return <div><label className="lbl">{label}</label>{children}</div>;
+  return <div className="ticket-row"><label className="lbl">{label}</label><div style={{ minWidth: 0 }}>{children}</div></div>;
 }
+
+/** The current game's past results, provided by the app shell so result screens can compare. */
+export const GameHistoryCtx = createContext<{ scores: number[]; lower: boolean }>({ scores: [], lower: false });
 
 export function Check({ checked, onChange, children }: { checked: boolean; onChange: (b: boolean) => void; children: ReactNode }) {
   return <label className="check"><input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />{children}</label>;
@@ -161,15 +165,27 @@ export function ResultScreen({ title, score, scoreLabel, tiles, children, onAgai
   title?: ReactNode; score: ReactNode; scoreLabel?: ReactNode; tiles?: { k: ReactNode; v: ReactNode; cls?: string }[]; children?: ReactNode; onAgain: () => void; onSetup?: () => void;
 }) {
   const t = useT();
+  const { scores, lower } = useContext(GameHistoryCtx);
+  const best = scores.length ? (lower ? Math.min(...scores) : Math.max(...scores)) : null;
+  const avg = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
   return (
     <div className="col fade-in">
-      <div className="panel" style={{ textAlign: 'center' }}>
-        <div className="muted" style={{ fontSize: 12, letterSpacing: '.12em', textTransform: 'uppercase' }}>{title ?? t('Game over', 'Oyun bitti')}</div>
-        <div className="mono" style={{ fontSize: 40, fontWeight: 600, margin: '6px 0' }}>{score}</div>
-        {scoreLabel && <div className="muted">{scoreLabel}</div>}
-        <div className="row" style={{ justifyContent: 'center', marginTop: 12 }}>
-          <button className="btn primary" onClick={onAgain}>{t('Play again', 'Tekrar oyna')}</button>
-          {onSetup && <button className="btn" onClick={onSetup}>{t('Change settings', 'Ayarları değiştir')}</button>}
+      <div className="panel">
+        <div className="result-hero">
+          <div>
+            <div className="muted" style={{ fontSize: 13 }}>{title ?? t('Final score', 'Son skor')}</div>
+            <div className="score">{score}</div>
+            {scoreLabel && <div className="lbl2">{scoreLabel}</div>}
+          </div>
+          <div className="vs">
+            {best !== null && <div>{t('Your best', 'En iyiniz')}<b className="gold">{fmt(best, Math.abs(best) < 100 && !Number.isInteger(best) ? 1 : 0)}</b></div>}
+            {avg !== null && <div>{t('Your average', 'Ortalamanız')}<b>{fmt(avg, Math.abs(avg) < 100 ? 1 : 0)}</b></div>}
+            {scores.length > 0 && <div>{t('Runs', 'Oyun')}<b>{scores.length}</b></div>}
+          </div>
+          <div className="row" style={{ justifyContent: 'flex-end' }}>
+            {onSetup && <button className="btn" onClick={onSetup}>{t('Change settings', 'Ayarları değiştir')}</button>}
+            <button className="btn primary lg" onClick={onAgain}>{t('Play again', 'Tekrar oyna')}</button>
+          </div>
         </div>
       </div>
       {tiles && <Tiles items={tiles} />}
