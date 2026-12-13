@@ -118,8 +118,8 @@ function Home({ history, open, openCat }: { history: History; open: (id: string)
           'Every practice game from the site, rebuilt to run offline on your own devices. Pick a category, play, and check the rules and tricks tab before or after each run. Results stay on this device.',
           'Sitedeki pratik oyunlarının hepsi, kendi cihazlarınızda çevrimdışı çalışacak şekilde yeniden yazıldı. Bir kategori seçin, oynayın; her oyundan önce veya sonra kurallar ve taktikler sekmesine bakın. Sonuçlar bu cihazda kalır.')}</p>
         <Tiles items={[
-          { k: t('Games ready', 'Hazır oyun'), v: GAMES.filter((g) => g.phase === 1).length },
-          { k: t('Coming', 'Gelecek'), v: GAMES.filter((g) => g.phase === 2).length },
+          { k: t('Games', 'Oyun'), v: GAMES.filter((g) => g.phase === 1).length },
+          { k: t('Categories', 'Kategori'), v: CATEGORIES.length },
           { k: t('Runs played', 'Oynanan'), v: played },
         ]} />
       </div>
@@ -179,7 +179,7 @@ function GamePage({ meta, tab, setTab, history, playKey, restart, onFinish, onCl
         ) : <div className="banner">{t('Coming in phase 2.', '2. aşamada geliyor.')}</div>}
       </div>
       {tab === 'rules' && <RulesView id={meta.id} />}
-      {tab === 'history' && <HistoryView history={history} onClear={onClear} />}
+      {tab === 'history' && <HistoryView history={history} onClear={onClear} lower={meta.higherIsBetter === false} />}
     </div>
   );
 }
@@ -215,7 +215,7 @@ function RulesView({ id }: { id: string }) {
   );
 }
 
-function HistoryView({ history, onClear }: { history: Result[]; onClear: () => void }) {
+function HistoryView({ history, onClear, lower }: { history: Result[]; onClear: () => void; lower?: boolean }) {
   const t = useT();
   const labels = useMemo(() => [...new Set(history.map((r) => r.label))], [history]);
   const [label, setLabel] = useState<string>(labels[labels.length - 1] ?? '');
@@ -233,7 +233,7 @@ function HistoryView({ history, onClear }: { history: Result[]; onClear: () => v
       </div>
       <Tiles items={[
         { k: t('Runs', 'Oyun'), v: rs.length },
-        { k: t('Best', 'En iyi'), v: fmtAuto(Math.max(...scores), 2) },
+        { k: t('Best', 'En iyi'), v: fmtAuto(lower ? Math.min(...scores) : Math.max(...scores), 2) },
         { k: t('Average', 'Ortalama'), v: fmtAuto(mean(scores), 2) },
         { k: t('Last', 'Son'), v: fmtAuto(scores[scores.length - 1], 2) },
       ]} />

@@ -161,7 +161,7 @@ table.t td.r, table.t th.r { text-align: right; }
 table.t tr.hl td { background: var(--panel3); }
 
 /* ---------- stats tiles ---------- */
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; width: 100%; }
 .tile { background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; padding: 8px 10px; }
 .tile .k { font-size: 10.5px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
 .tile .v { font-family: 'Roboto Mono', monospace; font-size: 19px; font-weight: 500; margin-top: 2px; }

@@ -3,7 +3,7 @@
 Private trading-interview game simulator for Windows and Android (Galaxy Z Fold friendly), EN/TR, TT Dark / TT Light themes.
 Every game runs offline; results stay on the device (Settings → Backup exports/imports them).
 
-## Games (phase 1: 25)
+## Games (52)
 
 | Category | Games |
 | --- | --- |
@@ -12,8 +12,10 @@ Every game runs offline; results stay on the device (Settings → Backup exports
 | Math Tests (3) | Akuna Capital (80 typed / 8 min) · All Options (80 MC / 8 min) · Flow Traders (60 MC / 6 min) |
 | Sequences Practice (3) | Easy · Medium · Hard (quick 13 / full 26) |
 | Sequences Tests (3) | Akuna Capital (24 typed incl. letters / 12 min) · All Options · Flow Traders (26 MC / 25 min) |
+| Company Assessments (10) | Akuna Trading Test · Akuna ABC Game · Citadel · DRW · Da Vinci · Five Rings · IMC (captured bank) · Mako · Maven (4 sections) · SIG |
+| Derivatives Exercises (4) | ETF Market Making · Futures & Basis · Options Breakeven · Options Market Making |
+| Cognitive Tests (13) | Multitasking · Reaction · Arrow · Balloon · Expressions · Order · Security Door · Memory Grid · Cannon · Connect · Attention · NeurOlympics Full Run · SHL Inductive |
 
-Phase 2: Company Assessments (10), Derivatives Exercises (4), Cognitive Tests (13).
 
 Each game has **Play**, **Rules & tricks** (what it measures, how to play, scoring, LaTeX formulas, strategy, common mistakes, worked example) and **History** (score chart per setup).
 
