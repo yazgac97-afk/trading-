@@ -1,7 +1,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CATEGORIES, GAMES, catById, gameById, type GameMeta } from './catalog';
 import { RULES } from './content/rules';
-import { LangCtx, useLang, addResult, clearHistory, exportBackup, importBackup, loadHistory, loadSettings, saveSettings, useT, type History, type Result, type Settings } from './lib/store';
+import { THEMES, LangCtx, useLang, addResult, clearHistory, exportBackup, importBackup, loadHistory, loadSettings, saveSettings, useT, type History, type Result, type Settings } from './lib/store';
 import { setSound, sfx } from './lib/sound';
 import { fmtAuto, mean } from './lib/util';
 import { GameHistoryCtx, LineChart, MathText, Seg, Tex, Tiles } from './ui/kit';
@@ -81,7 +81,9 @@ export default function App() {
           </div>
           <div className="tools">
             <Seg value={lang} options={[{ v: 'en', label: 'EN' }, { v: 'tr', label: 'TR' }]} onChange={(v) => setSettings({ ...settings, lang: v })} />
-            <button className="iconbtn" title={t('Switch theme', 'Temayı değiştir')} onClick={() => setSettings({ ...settings, theme: settings.theme === 'dark' ? 'light' : 'dark' })}>{settings.theme === 'dark' ? '☾' : '☀'}</button>
+            <select className="field theme-pick" title={t('Theme', 'Tema')} value={settings.theme} onChange={(e) => setSettings({ ...settings, theme: e.target.value as Settings['theme'] })}>
+              {THEMES.map((th) => <option key={th.id} value={th.id}>{t(th.en, th.tr)}</option>)}
+            </select>
           </div>
         </header>
         <div className="body">
@@ -119,8 +121,27 @@ export default function App() {
             {view.page === 'settings' && <SettingsPage settings={settings} setSettings={setSettings} onImported={() => setHistory(loadHistory())} />}
           </main>
         </div>
+        <StatusBar history={history} view={view} />
       </div>
     </LangCtx.Provider>
+  );
+}
+
+/** TT-style status bar: connection (offline, local data), what is open, session count, clock. */
+function StatusBar({ history, view }: { history: History; view: View }) {
+  const t = useT();
+  const [now, setNow] = useState(new Date());
+  useEffect(() => { const id = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(id); }, []);
+  const today = Object.values(history).flat().filter((r) => Date.now() - r.ts < 86400000).length;
+  const where = view.page === 'game' ? gameById(view.id)?.name : view.page === 'cat' ? catById(view.cat).name : view.page === 'progress' ? t('Progress', 'İlerleme') : view.page === 'settings' ? t('Settings', 'Ayarlar') : t('All games', 'Tüm oyunlar');
+  return (
+    <footer className="statusbar">
+      <span><i className="dot" />{t('Offline · data on this device', 'Çevrimdışı · veriler bu cihazda')}</span>
+      <span className="hide-m">{where}</span>
+      <span className="sp" />
+      <span className="hide-m">{t('Runs today', 'Bugünkü oyun')}: {today}</span>
+      <span className="mono">{now.toLocaleTimeString('en-GB')}</span>
+    </footer>
   );
 }
 
@@ -364,7 +385,13 @@ function SettingsPage({ settings, setSettings, onImported }: { settings: Setting
       <h1>{t('Settings & backup', 'Ayarlar ve yedek')}</h1>
       <div className="panel" style={{ paddingTop: 6, paddingBottom: 6 }}>
         <Row label={t('Language', 'Dil')}><Seg value={settings.lang} options={[{ v: 'en', label: 'English' }, { v: 'tr', label: 'Türkçe' }]} onChange={(v) => setSettings({ ...settings, lang: v })} /></Row>
-        <Row label={t('Theme', 'Tema')}><Seg value={settings.theme} options={[{ v: 'dark', label: 'TT Dark' }, { v: 'light', label: 'TT Light' }]} onChange={(v) => setSettings({ ...settings, theme: v })} /></Row>
+        <Row label={t('Theme', 'Tema')}>
+          <div className="themes">{THEMES.map((th) => (
+            <button key={th.id} className={`swatch ${settings.theme === th.id ? 'on' : ''}`} onClick={() => setSettings({ ...settings, theme: th.id })}>
+              <div className="pv" style={{ background: th.sw[0] }}><i style={{ background: th.sw[1] }} /><i style={{ background: th.sw[2] }} /><i style={{ background: th.sw[3], gridColumn: '1 / 3', height: 6 }} /></div>
+              <div className="nm">{t(th.en, th.tr)}</div>
+            </button>))}</div>
+        </Row>
         <Row label={t('Sound', 'Ses')}><Seg value={settings.sound} options={[{ v: true, label: t('On', 'Açık') }, { v: false, label: t('Off', 'Kapalı') }]} onChange={(v) => setSettings({ ...settings, sound: v })} /></Row>
       </div>
       <div className="panel col">

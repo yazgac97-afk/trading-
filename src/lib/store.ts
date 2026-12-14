@@ -2,7 +2,15 @@
 import { createContext, useContext } from 'react';
 
 export type Lang = 'en' | 'tr';
-export type Theme = 'dark' | 'light';
+export type Theme = 'tt-dark' | 'tt-black' | 'tt-classic' | 'tt-midnight' | 'tt-light' | 'tt-mono';
+export const THEMES: { id: Theme; en: string; tr: string; sw: [string, string, string, string] }[] = [
+  { id: 'tt-dark', en: 'TT Dark', tr: 'TT Koyu', sw: ['#1e2125', '#2f72d6', '#d2453f', '#f0bd3c'] },
+  { id: 'tt-black', en: 'TT Black', tr: 'TT Siyah', sw: ['#000000', '#1f64e0', '#e0332c', '#ffd000'] },
+  { id: 'tt-classic', en: 'TT Classic', tr: 'TT Klasik', sw: ['#252f3c', '#3378d0', '#cf4a43', '#f2c14e'] },
+  { id: 'tt-midnight', en: 'TT Midnight', tr: 'TT Gece', sw: ['#111b2b', '#2a74e0', '#d8443d', '#f5c542'] },
+  { id: 'tt-light', en: 'TT Light', tr: 'TT Açık', sw: ['#ffffff', '#1f62c2', '#c0322c', '#a87800'] },
+  { id: 'tt-mono', en: 'Black & White', tr: 'Siyah-Beyaz', sw: ['#ffffff', '#000000', '#6b6b6b', '#000000'] },
+];
 export interface Settings { lang: Lang; theme: Theme; sound: boolean; name: string }
 
 const KEY = 'spreaddesk.v1';
@@ -10,8 +18,13 @@ const safeGet = (k: string) => { try { return localStorage.getItem(k); } catch {
 const safeSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage full or blocked */ } };
 
 export function loadSettings(): Settings {
-  const def: Settings = { lang: (navigator.language || '').toLowerCase().startsWith('tr') ? 'tr' : 'en', theme: 'dark', sound: true, name: '' };
-  try { return { ...def, ...JSON.parse(safeGet(`${KEY}.settings`) || '{}') }; } catch { return def; }
+  const def: Settings = { lang: (navigator.language || '').toLowerCase().startsWith('tr') ? 'tr' : 'en', theme: 'tt-dark', sound: true, name: '' };
+  try {
+    const s = { ...def, ...JSON.parse(safeGet(`${KEY}.settings`) || '{}') } as Omit<Settings, 'theme'> & { theme: string };
+    if (s.theme === 'dark') s.theme = 'tt-dark'; if (s.theme === 'light') s.theme = 'tt-light';
+    if (!THEMES.some((t) => t.id === s.theme)) s.theme = 'tt-dark';
+    return s as unknown as Settings;
+  } catch { return def; }
 }
 export const saveSettings = (s: Settings) => safeSet(`${KEY}.settings`, JSON.stringify(s));
 
