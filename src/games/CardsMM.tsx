@@ -7,6 +7,9 @@ import { loadPrefs, savePrefs, useT } from '../lib/store';
 import { sfx } from '../lib/sound';
 import { chance, clamp, fmt, gauss, parseNum, pick, randInt, round, shuffle, signed } from '../lib/util';
 import { Check, Field, NumBox, PlayingCard, Quote, ResultScreen, Seg, Tiles } from '../ui/kit';
+import { useMode } from '../lib/mode';
+import { ModeNote } from '../ui/train';
+import { Blotter, TradeAnalysis, type TradeRow } from '../ui/trades';
 
 type Preset = 'easy' | 'medium' | 'hard' | 'custom';
 interface Prefs { preset: Preset; n: number; rounds: number; events: boolean; aceHigh: boolean; revealSec: number; hint: boolean }
@@ -50,12 +53,14 @@ interface RoundLog { cards: Card[]; ev: MktEvent | null; bid: number; ask: numbe
 
 export default function CardsMM({ gameId, onFinish }: GameProps) {
   const t = useT();
+  const mode = useMode();
   const [p, setP] = useState<Prefs>(() => loadPrefs(gameId, { preset: 'easy', n: 3, rounds: 5, events: false, aceHigh: true, revealSec: 3, hint: false } as Prefs));
   const [run, setRun] = useState(0);
   const setPreset = (pr: Preset) => setP(pr === 'custom' ? { ...p, preset: pr } : { ...p, preset: pr, ...PRESETS[pr] });
   if (!run) {
     return (
-      <div className="panel col" style={{ maxWidth: 760 }}>
+      <div className="col" style={{ maxWidth: 760 }}><ModeNote extra={mode === 'coach' ? <span>{t('Here: fair value shown before each trade, live blotter with edge and P&L.', 'Burada: her işlemden önce adil değer, avantaj ve K/Z ile canlı işlem defteri.')}</span> : mode === 'reference' ? <span>{t('Here: no EV hint, P&L from memory as in the original.', 'Burada: BD ipucu yok, orijinaldeki gibi K/Z hafızadan.')}</span> : undefined} />
+      <div className="panel col">
         <div className="panel-h">{t('Setup', 'Ayarlar')}</div>
         <Field label={t('Difficulty', 'Zorluk')}><Seg value={p.preset} options={[{ v: 'easy', label: t('Easy', 'Kolay') }, { v: 'medium', label: t('Medium', 'Orta') }, { v: 'hard', label: t('Hard', 'Zor') }, { v: 'custom', label: t('Custom', 'Özel') }]} onChange={setPreset} /></Field>
         <p className="muted">{p.n} {t('cards', 'kart')} · {p.rounds} {t('rounds', 'tur')} · {p.events ? t('market events on', 'piyasa olayları açık') : t('no events', 'olay yok')}</p>
@@ -70,15 +75,15 @@ export default function CardsMM({ gameId, onFinish }: GameProps) {
           <Field label={t('Ace', 'As')}><Seg value={p.aceHigh} options={[{ v: true, label: t('High = 14', 'Yüksek = 14') }, { v: false, label: t('Low = 1', 'Düşük = 1') }]} onChange={(v) => setP({ ...p, aceHigh: v })} /></Field>
           <Field label={`${t('Reveal time', 'Gösterim süresi')}: ${p.revealSec}s`}><input type="range" min={1} max={8} value={p.revealSec} onChange={(e) => setP({ ...p, revealSec: +e.target.value })} style={{ width: '100%' }} /></Field>
         </div>
-        <Check checked={p.hint} onChange={(b) => setP({ ...p, hint: b })}>{t('Show EV hint (practice)', 'BD ipucunu göster (pratik)')}</Check>
+        {mode === 'custom' && <Check checked={p.hint} onChange={(b) => setP({ ...p, hint: b })}>{t('Show EV hint (practice)', 'BD ipucunu göster (pratik)')}</Check>}
         <div><button className="btn primary lg" onClick={() => { savePrefs(gameId, p); setRun(1); }}>{t('Start', 'Başla')}</button></div>
-      </div>
+      </div></div>
     );
   }
-  return <Game key={run} p={p} onDone={onFinish} onAgain={() => setRun((k) => k + 1)} onSetup={() => setRun(0)} />;
+  return <Game key={run} p={mode === 'coach' ? { ...p, hint: true } : mode === 'reference' ? { ...p, hint: false } : p} coach={mode === 'coach'} onDone={onFinish} onAgain={() => setRun((k) => k + 1)} onSetup={() => setRun(0)} />;
 }
 
-function Game({ p, onDone, onAgain, onSetup }: { p: Prefs; onDone: GameProps['onFinish']; onAgain: () => void; onSetup: () => void }) {
+function Game({ p, coach, onDone, onAgain, onSetup }: { p: Prefs; coach?: boolean; onDone: GameProps['onFinish']; onAgain: () => void; onSetup: () => void }) {
   const t = useT();
   const [rem, setRem] = useState<Card[]>(() => shuffle(deck()));
   const [balance, setBalance] = useState(500);
@@ -159,6 +164,7 @@ function Game({ p, onDone, onAgain, onSetup }: { p: Prefs; onDone: GameProps['on
   };
 
   const finalScore = round(balance + bonus.voi + bonus.final, 1);
+  const rows: TradeRow[] = logs.map((l, i) => ({ when: `R${i + 1}`, market: `Σ ${l.cards.length}`, side: l.side, qty: l.size, px: l.side === 'buy' ? l.ask : l.bid, fair: l.fair, settle: l.actual, bid: l.bid, ask: l.ask }));
   useEffect(() => {
     if (phase === 'done' && !reported.current) {
       reported.current = true;
@@ -174,6 +180,7 @@ function Game({ p, onDone, onAgain, onSetup }: { p: Prefs; onDone: GameProps['on
           <thead><tr><th>#</th><th>{t('Cards', 'Kartlar')}</th><th>{t('Event', 'Olay')}</th><th className="r">{t('Market', 'Piyasa')}</th><th className="r">{t('Fair', 'Adil')}</th><th>{t('You', 'Siz')}</th><th className="r">{t('Sum', 'Toplam')}</th><th className="r">P&L</th><th className="r">{t('Booked', 'Yazılan')}</th></tr></thead>
           <tbody>{logs.map((l, i) => <tr key={i}><td className="faint">{i + 1}</td><td className="mono">{l.cards.map((c) => rankLabel(c.r)).join(' ')}</td><td className="muted" style={{ fontSize: 12 }}>{l.ev ? t(l.ev.en, l.ev.tr) : '—'}</td><td className="r mono">{l.bid}–{l.ask}</td><td className="r mono">{fmt(l.fair, 1)}</td><td>{l.side === 'pass' ? t('pass', 'pas') : `${l.side === 'buy' ? t('buy', 'al') : t('sell', 'sat')} ${l.size}`}</td><td className="r mono">{l.actual}</td><td className="r mono">{signed(l.pnl)}</td><td className={`r mono ${l.booked >= 0 ? 'up' : 'down'}`}>{signed(l.booked)}</td></tr>)}</tbody>
         </table></div>
+        <TradeAnalysis rows={rows} d={1} />
       </ResultScreen>
     );
   }
@@ -225,6 +232,7 @@ function Game({ p, onDone, onAgain, onSetup }: { p: Prefs; onDone: GameProps['on
           <div className="row"><div className="grow"><NumBox value={ans} onChange={setAns} onEnter={submitFinal} autoFocus big /></div><button className="btn primary lg" onClick={submitFinal}>{t('Answer', 'Cevapla')}</button></div>
         </div>
       )}
+      {coach && logs.length > 0 && <div className="panel"><div className="panel-h">{t('Blotter (coach)', 'İşlem defteri (koç)')}</div><Blotter rows={rows} d={1} compact /></div>}
       <div className="faint" style={{ fontSize: 12 }}>{t('Card values', 'Kart değerleri')}: 2–10, J=11, Q=12, K=13, A={p.aceHigh ? 14 : 1}. {t('Cards are not replaced between rounds.', 'Kartlar turlar arasında desteye dönmez.')}</div>
     </div>
   );

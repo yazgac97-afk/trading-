@@ -3,10 +3,12 @@
 // letters (original positions still count). +1 right, 0 wrong or timed out.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { B, GameProps } from '../catalog';
-import { useT } from '../lib/store';
+import { loadPrefs, savePrefs, useT } from '../lib/store';
+import { useAttemptLog, useMode } from '../lib/mode';
+import { CoachCard, ModeNote } from '../ui/train';
 import { sfx } from '../lib/sound';
 import { parseNum, pick, randInt, sample, shuffle } from '../lib/util';
-import { Countdown, NumBox, ResultScreen, useNow } from '../ui/kit';
+import { Check, Seg, Countdown, NumBox, ResultScreen, useNow } from '../ui/kit';
 
 const LET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const row = (c: string) => (LET.indexOf(c) % 13) + 1;
@@ -42,42 +44,58 @@ function makeQs(): Q[] {
 
 export default function AbcGame({ onFinish }: GameProps) {
   const t = useT();
+  const mode = useMode();
+  const [p, setP] = useState(() => loadPrefs('co-akuna-abc', { timeMul: 1, coachEach: false }));
   const [run, setRun] = useState(0);
+  const conf = mode === 'reference' ? { timeMul: 1, coach: false } : mode === 'coach' ? { timeMul: 2, coach: true } : { timeMul: p.timeMul, coach: p.coachEach };
   if (!run) {
     return (
-      <div className="panel col" style={{ maxWidth: 760 }}>
-        <div className="panel-h">{t('Setup', 'Ayarlar')}</div>
-        <p>{t('18 questions, each on its own clock (25–60 s), no going back. Memorise the grid: questions 7–12 scramble the letters and 13–18 hide them, but the ORIGINAL positions always count. +1 right, 0 wrong or timed out.', '18 soru, her biri kendi saatinde (25–60 sn), geri dönüş yok. Izgarayı ezberleyin: 7–12. sorular harfleri karıştırır, 13–18 gizler, ama her zaman ORİJİNAL konumlar geçerlidir. Doğru +1, yanlış veya süre bitimi 0.')}</p>
-        <div><button className="btn primary lg" onClick={() => setRun(1)}>{t('Start', 'Başla')}</button></div>
+      <div className="col" style={{ maxWidth: 760 }}>
+        <ModeNote />
+        <div className="panel col">
+          <div className="panel-h">{t('Setup', 'Ayarlar')}</div>
+          <p>{t('18 questions, each on its own clock (25–60 s), no going back. Memorise the grid: questions 7–12 scramble the letters and 13–18 hide them, but the ORIGINAL positions always count. +1 right, 0 wrong or timed out.', '18 soru, her biri kendi saatinde (25–60 sn), geri dönüş yok. Izgarayı ezberleyin: 7–12. sorular harfleri karıştırır, 13–18 gizler, ama her zaman ORİJİNAL konumlar geçerlidir. Doğru +1, yanlış veya süre bitimi 0.')}</p>
+          {mode === 'coach' && <p className="muted">{t('Coach: double time on every question, the working after each answer; the clock stops while you read.', 'Koç: her soruda iki kat süre, her cevaptan sonra çözüm; okurken saat durur.')}</p>}
+          {mode === 'custom' && <div className="row">
+            <span className="muted">{t('Time per question', 'Soru başına süre')}</span><Seg value={p.timeMul} options={[0.5, 0.75, 1, 1.5, 2, 3].map((v) => ({ v, label: `×${v}` }))} onChange={(v) => setP({ ...p, timeMul: v })} />
+            <Check checked={p.coachEach} onChange={(b) => setP({ ...p, coachEach: b })}>{t('Working after each answer', 'Her cevaptan sonra çözüm')}</Check>
+          </div>}
+          <div><button className="btn primary lg" onClick={() => { savePrefs('co-akuna-abc', p); setRun(1); }}>{t('Start', 'Başla')}</button></div>
+        </div>
       </div>
     );
   }
-  return <Game key={run} onDone={onFinish} onAgain={() => setRun((k) => k + 1)} />;
+  return <Game key={run} conf={conf} onDone={onFinish} onAgain={() => setRun((k) => k + 1)} />;
 }
 
-function Game({ onDone, onAgain }: { onDone: GameProps['onFinish']; onAgain: () => void }) {
+function Game({ conf, onDone, onAgain }: { conf: { timeMul: number; coach: boolean }; onDone: GameProps['onFinish']; onAgain: () => void }) {
   const t = useT();
+  const log$ = useAttemptLog();
   const qs = useMemo(makeQs, []);
   const scr = useMemo(() => shuffle(LET.slice()), []);
   const [i, setI] = useState(0);
   const [val, setVal] = useState('');
   const [res, setRes] = useState<{ given: string; ok: boolean }[]>([]);
-  const [endAt, setEndAt] = useState(() => Date.now() + qs[0].secs * 1000);
+  const [card, setCard] = useState<{ given: string; ok: boolean } | null>(null);
+  const [endAt, setEndAt] = useState(() => Date.now() + qs[0].secs * 1000 * conf.timeMul);
+  const [shownAt, setShownAt] = useState(Date.now());
   const done = i >= qs.length;
-  const now = useNow(250, !done);
+  const now = useNow(250, !done && !card);
   const reported = useRef(false);
+  const advance = () => { setCard(null); setVal(''); setI((x) => x + 1); setShownAt(Date.now()); if (i + 1 < qs.length) setEndAt(Date.now() + qs[i + 1].secs * 1000 * conf.timeMul); };
   const submit = (given: string) => {
-    if (done) return;
+    if (done || card) return;
     const q = qs[i];
     const ok = q.num !== undefined ? parseNum(given.replace('−', '-')) === q.num : given === q.ans;
     ok ? sfx.good() : sfx.bad();
-    setRes((r) => [...r, { given, ok }]); setVal(''); setI(i + 1);
-    if (i + 1 < qs.length) setEndAt(Date.now() + qs[i + 1].secs * 1000);
+    log$({ k: `abc:${q.view}`, d: q.view, q: q.text[0], a: q.ans, u: given, ok, ms: Date.now() - shownAt, c: conf.timeMul === 1 ? '18 questions' : `time×${conf.timeMul}` });
+    setRes((r) => [...r, { given, ok }]);
+    if (conf.coach) { setCard({ given, ok }); return; }
+    advance();
   };
-  useEffect(() => { if (!done && now >= endAt) submit(''); }, [now]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!done && !card && now >= endAt) submit(''); }, [now]); // eslint-disable-line react-hooks/exhaustive-deps
   const score = res.filter((r) => r.ok).length;
-  useEffect(() => { if (done && !reported.current) { reported.current = true; onDone({ score, label: '18 questions', detail: `${score}/18` }); } }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
-
+  useEffect(() => { if (done && !reported.current) { reported.current = true; onDone({ score, label: conf.timeMul === 1 ? '18 questions' : `18 questions · time×${conf.timeMul}`, detail: `${score}/18` }); } }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
   if (done) {
     return (
       <ResultScreen score={`${score} / 18`} onAgain={onAgain}>
@@ -99,7 +117,7 @@ function Game({ onDone, onAgain }: { onDone: GameProps['onFinish']; onAgain: () 
         <div className="panel col">
           <div style={{ fontSize: 16.5 }}>{t(q.text[0], q.text[1])}</div>
           <div className="faint" style={{ fontSize: 12.5 }}>{t('X+ pays row(X) − winning row; X− pays winning row − row(X).', 'X+ satır(X) − kazanan satır öder; X− kazanan satır − satır(X) öder.')}</div>
-          {q.choices ? <div className="choices">{q.choices.map((c) => <button key={c} className="btn" onClick={() => submit(c)}>{c}</button>)}</div>
+          {card ? <CoachCard ok={card.ok} given={card.given} answer={q.ans} fast={q.sol} onNext={advance} /> : q.choices ? <div className="choices">{q.choices.map((c) => <button key={c} className="btn" onClick={() => submit(c)}>{c}</button>)}</div>
             : <div className="row"><div className="grow"><NumBox value={val} onChange={setVal} onEnter={() => submit(val)} autoFocus big /></div><button className="btn primary lg" onClick={() => submit(val)}>{t('Submit', 'Gönder')}</button></div>}
         </div>
       </div>

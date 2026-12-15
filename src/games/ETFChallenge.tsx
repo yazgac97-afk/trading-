@@ -6,6 +6,7 @@ import { loadPrefs, savePrefs, useT } from '../lib/store';
 import { sfx } from '../lib/sound';
 import { chance, fmt, gauss, pick, randInt, round, signed, sum } from '../lib/util';
 import { Check, Field, ResultScreen, Seg, Tiles, useNow } from '../ui/kit';
+import { TradeAnalysis, type TradeRow } from '../ui/trades';
 
 interface Prefs { bots: number; botLevel: 'easy' | 'medium' | 'hard'; tick: 0.01 | 0.05; update: number; minutes: number; news: boolean; showSums: boolean }
 const SHARES = 100; // each package trades 100 ETF units against 100 of each stock
@@ -136,6 +137,7 @@ function Game({ p, onDone, onAgain, onSetup }: { p: Prefs; onDone: GameProps['on
         tiles={[{ k: t('Packages', 'Paket'), v: fills.length }, { k: t('Profitable', 'Kârlı'), v: fills.filter((f) => f.pnl > 0).length, cls: 'up' }, { k: t('Losing clicks', 'Zararlı tık'), v: fills.filter((f) => f.pnl <= 0).length, cls: 'down' }, { k: t('Avg edge', 'Ort. avantaj'), v: fills.length ? `${fmt((fills.reduce((s, f) => s + f.edge, 0) / fills.length) * 100, 1)}¢` : '—' }]}>
         <div className="panel scroll-x"><table className="t"><thead><tr><th>{t('Time', 'Zaman')}</th><th>ETF</th><th>{t('Direction', 'Yön')}</th><th className="r">{t('Edge', 'Avantaj')}</th><th className="r">P&L $</th></tr></thead>
           <tbody>{fills.map((f, i) => <tr key={i}><td className="mono faint">{Math.round((f.at - start) / 1000)}s</td><td>{f.etf}</td><td>{f.dir === 'buyETF' ? t('Buy ETF / sell stocks', 'ETF al / hisse sat') : t('Sell ETF / buy stocks', 'ETF sat / hisse al')}</td><td className="r mono">{fmt(f.edge * 100, 0)}¢</td><td className={`r mono ${f.pnl > 0 ? 'up' : 'down'}`}>{signed(f.pnl, 2)}</td></tr>)}</tbody></table></div>
+        <TradeAnalysis d={2} rows={fills.map((f): TradeRow => ({ when: `${Math.round((f.at - start) / 1000)}s`, market: f.etf, side: f.dir === 'buyETF' ? 'buy' : 'sell', qty: 1, px: NaN, fair: NaN, settle: NaN, edge: f.edge, realized: f.pnl, note: f.pnl < f.edge ? ['Filled late: part of the edge was taken by a faster bot or the quotes moved.', 'Geç doldu: avantajın bir kısmını daha hızlı bir bot aldı veya kotasyonlar değişti.'] : undefined }))} />
       </ResultScreen>
     );
   }

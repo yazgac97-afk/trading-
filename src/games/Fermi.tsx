@@ -7,12 +7,15 @@ import { loadPrefs, savePrefs, useLang, useT } from '../lib/store';
 import { sfx } from '../lib/sound';
 import { fmt, mean, parseNum, sample } from '../lib/util';
 import { Countdown, Field, NumBox, ResultScreen, Seg, useNow } from '../ui/kit';
+import { useAttemptLog, useMode } from '../lib/mode';
+import { ModeNote } from '../ui/train';
 
 interface Row { s: Scenario; guess: number | null; pts: number; factor: number; forfeited?: boolean }
 
 export default function Fermi({ gameId, onFinish }: GameProps) {
   const t = useT();
   const lang = useLang();
+  const mode = useMode();
   const [p, setP] = useState(() => loadPrefs(gameId, { rounds: 10, secs: 60, kind: 'both' as 'both' | 'f' | 'g', cat: 'all' }));
   const [qs, setQs] = useState<Scenario[] | null>(null);
   const [runKey, setRunKey] = useState(0);
@@ -21,7 +24,8 @@ export default function Fermi({ gameId, onFinish }: GameProps) {
 
   if (!qs) {
     return (
-      <div className="panel col" style={{ maxWidth: 760 }}>
+      <div className="col" style={{ maxWidth: 760 }}><ModeNote extra={mode === 'coach' ? <span>{t('Here: no clock, no forfeit for switching apps, the full estimation guide after each answer.', 'Burada: süre yok, uygulamadan çıkma cezası yok, her cevaptan sonra tam tahmin rehberi.')}</span> : undefined} />
+      <div className="panel col">
         <div className="panel-h">{t('Setup', 'Ayarlar')}</div>
         <div className="grid2">
           <Field label={`${t('Rounds', 'Tur')}: ${p.rounds}`}><input type="range" min={5} max={20} value={p.rounds} onChange={(e) => setP({ ...p, rounds: +e.target.value })} style={{ width: '100%' }} /></Field>
@@ -36,18 +40,20 @@ export default function Fermi({ gameId, onFinish }: GameProps) {
         </Field>
         <p className="muted">{pool.length} {t('questions in this pool. Questions and explanations are in English.', 'soru var. Sorular ve açıklamalar İngilizce.')}</p>
         <div><button className="btn primary lg" disabled={!pool.length} onClick={start}>{t('Start', 'Başla')}</button></div>
-      </div>
+      </div></div>
     );
   }
-  return <Run key={runKey} qs={qs} secs={p.secs} label={`${qs.length} rounds · ${p.secs}s · ${p.kind}`} onDone={onFinish} onAgain={start} onSetup={() => setQs(null)} />;
+  return <Run key={runKey} qs={qs} secs={mode === 'coach' ? 0 : p.secs} label={`${qs.length} rounds · ${mode === 'coach' ? 'untimed' : `${p.secs}s`} · ${p.kind}`} onDone={onFinish} onAgain={start} onSetup={() => setQs(null)} />;
 }
 
 function Run({ qs, secs, label, onDone, onAgain, onSetup }: { qs: Scenario[]; secs: number; label: string; onDone: GameProps['onFinish']; onAgain: () => void; onSetup: () => void }) {
   const t = useT();
+  const log$ = useAttemptLog();
   const [i, setI] = useState(0);
   const [rows, setRows] = useState<Row[]>([]);
   const [val, setVal] = useState('');
-  const [endAt, setEndAt] = useState(() => Date.now() + secs * 1000);
+  const [shownAt, setShownAt] = useState(Date.now());
+  const [endAt, setEndAt] = useState(() => (secs ? Date.now() + secs * 1000 : Infinity));
   const [revealed, setRevealed] = useState<Row | null>(null);
   const tabbed = useRef(false);
   const now = useNow(250, !revealed && rows.length < qs.length);
@@ -55,7 +61,7 @@ function Run({ qs, secs, label, onDone, onAgain, onSetup }: { qs: Scenario[]; se
   const reported = useRef(false);
 
   useEffect(() => {
-    const h = () => { if (document.hidden) tabbed.current = true; };
+    const h = () => { if (document.hidden && secs) tabbed.current = true; };
     document.addEventListener('visibilitychange', h);
     return () => document.removeEventListener('visibilitychange', h);
   }, []);
@@ -68,6 +74,7 @@ function Run({ qs, secs, label, onDone, onAgain, onSetup }: { qs: Scenario[]; se
     else { const { pts, factor } = fermiPoints(guess, s.a); row = { s, guess, pts, factor }; }
     tabbed.current = false;
     row.pts >= 4 ? sfx.good() : sfx.bad();
+    log$({ k: `fermi:${s.k === 'f' ? 'fact' : 'estimate'}`, d: s.c, q: s.q.slice(0, 160), a: compact(s.a), u: guess !== null ? compact(guess) : '', ok: Number.isFinite(row.factor) && row.factor <= 2, ms: Date.now() - shownAt, c: label });
     setRevealed(row);
   };
   useEffect(() => { if (!revealed && !done && now >= endAt) lock(parseNum(val)); }, [now]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -75,7 +82,7 @@ function Run({ qs, secs, label, onDone, onAgain, onSetup }: { qs: Scenario[]; se
   const next = () => {
     if (!revealed) return;
     setRows((r) => [...r, revealed]); setRevealed(null); setVal('');
-    setI((k) => k + 1); setEndAt(Date.now() + secs * 1000);
+    setI((k) => k + 1); setEndAt(secs ? Date.now() + secs * 1000 : Infinity); setShownAt(Date.now());
   };
 
   const total = useMemo(() => rows.reduce((s, r) => s + r.pts, 0), [rows]);
@@ -101,7 +108,7 @@ function Run({ qs, secs, label, onDone, onAgain, onSetup }: { qs: Scenario[]; se
     <div className="col" style={{ maxWidth: 760, margin: '0 auto' }}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <span className="mono">{t('Round', 'Tur')} {i + 1} / {qs.length}</span>
-        {!revealed && <Countdown endAt={endAt} now={now} warn={10} />}
+        {!revealed && (Number.isFinite(endAt) ? <Countdown endAt={endAt} now={now} warn={10} /> : <span className="faint">{t('untimed', 'süresiz')}</span>)}
         <span className="mono">{t('Points', 'Puan')} <b>{fmt(total, 1)}</b></span>
       </div>
       <div className="panel">

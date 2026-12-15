@@ -1,5 +1,6 @@
 // Firms and articles: company profiles, firm interview guides, prop firm lists, industry overviews, blog articles and videos.
 import raw from '../content/library/reading.json';
+import { toggleBookmark, useBookmarks } from '../lib/ui';
 import { useState } from 'react';
 import { loadRead, saveRead, useT } from '../lib/store';
 import { Md, registerImages } from '../ui/Md';
@@ -64,6 +65,7 @@ function ReadingList({ tab, nav }: { tab: ReadTab; nav: LibNav }) {
 
 function Article({ i, nav }: { i: number; nav: LibNav }) {
   const t = useT();
+  const bm = useBookmarks();
   const p = PAGES[i];
   const [isRead, setIsRead] = useState(!!loadRead()[rk(i)]);
   const toggle = () => { const m = { ...loadRead() }; if (isRead) delete m[rk(i)]; else m[rk(i)] = Date.now(); saveRead(m); setIsRead(!isRead); };
@@ -73,7 +75,7 @@ function Article({ i, nav }: { i: number; nav: LibNav }) {
     <div className="col lesson" style={{ gap: 14 }}>
       <div className="ghead"><div>
         <div className="crumb"><button onClick={() => nav.go({ page: 'read', tab })}>{t('Firms and articles', 'Firmalar ve makaleler')}</button><span className="faint">›</span><span>{p.g}</span></div>
-        <h1>{p.t}</h1></div></div>
+        <h1>{p.t} <button className={`star ${bm[`a:${i}`] ? 'on' : ''}`} onClick={() => toggleBookmark(`a:${i}`, p.t)} title={t('Bookmark', 'Yer imi')} aria-label={t('Bookmark', 'Yer imi')}>{bm[`a:${i}`] ? '★' : '☆'}</button></h1></div></div>
       <article className="panel reader"><Md text={p.b} /></article>
       <div className="panel tight mark-bar">
         <button className={`btn ${isRead ? 'buy' : ''}`} onClick={toggle}>{isRead ? t('Read ✓', 'Okundu ✓') : t('Mark as read', 'Okundu olarak işaretle')}</button>

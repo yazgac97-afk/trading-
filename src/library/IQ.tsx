@@ -5,6 +5,7 @@ import { loadPrefs, loadQMarks, saveQMarks, savePrefs, useLang, useT, type QMark
 import { shuffle } from '../lib/util';
 import { Seg, Tex } from '../ui/kit';
 import { srsUpdate } from '../lib/srs';
+import { toggleBookmark, useBookmarks } from '../lib/ui';
 import { Md, registerImages } from '../ui/Md';
 import { NO_FILTER, type IqFilter, type IqTab, type LibNav, type LibView } from './nav';
 
@@ -237,9 +238,19 @@ function useStopwatch(key: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** Games that train the skill behind each question category (cross-links; Back returns to the question). */
+const RELATED: Record<string, [string, string][]> = {
+  'Probability and Statistics': [['co-citadel', 'Citadel OA'], ['probbet', 'Probability Betting'], ['nextcard', 'Next Card Betting']],
+  'Math Questions': [['mm-full', 'Full Math Test'], ['co-sig', 'SIG assessment']],
+  'Brain Teasers': [['co-drw', 'DRW OA'], ['co-fiverings', 'Five Rings OA']],
+  'Derivatives Theory': [['dv-omm', 'Options MM exercises'], ['dv-be', 'Breakevens'], ['dv-fut', 'Futures & basis']],
+  'Asset Pricing': [['dv-fut', 'Futures & basis'], ['dv-etf', 'ETF exercises']],
+};
+
 function QuestionView({ id, list, session, nav }: { id: number; list?: number[]; session?: boolean; nav: LibNav }) {
   const t = useT(); const lang = useLang(); const tr = lang === 'tr';
   const m = useMarks();
+  const bm = useBookmarks();
   const q = BY_ID.get(id)!;
   const order = list && list.includes(id) ? list : QS.filter((x) => x.c === q.c).sort(byTitle).map((x) => x.id);
   const pos = order.indexOf(id);
@@ -277,7 +288,7 @@ function QuestionView({ id, list, session, nav }: { id: number; list?: number[];
       <div className="ghead">
         <div>
           <div className="crumb"><button onClick={() => { filter = { ...NO_FILTER, cat: q.c }; savePrefs('iq-filter', filter); nav.go({ page: 'iq', tab: 'list' }); }}>{catName(q.c, tr)}</button><span className="faint">›</span><span>{q.u}</span></div>
-          <h1>{q.t}</h1>
+          <h1>{q.t} <button className={`star ${bm[`q:${id}`] ? 'on' : ''}`} onClick={() => toggleBookmark(`q:${id}`, q.t)} title={t('Bookmark', 'Yer imi')} aria-label={t('Bookmark', 'Yer imi')}>{bm[`q:${id}`] ? '★' : '☆'}</button></h1>
           <div className="chips"><Diff d={q.d} />{q.bt && <span className="pill">Brain teaser #{q.bt.n}</span>}{(q.co || []).map((i) => <span key={i} className="pill acc">{COMPANIES[i]}</span>)}</div>
         </div>
         <div className="gstats">
@@ -288,6 +299,7 @@ function QuestionView({ id, list, session, nav }: { id: number; list?: number[];
       </div>
 
       <section className="panel"><div className="panel-h">{t('Question', 'Soru')}</div><Md text={q.q || ''} /></section>
+      {RELATED[q.c] && <div className="related"><span className="muted">{t('Practise the skill', 'Beceriyi çalış')}:</span>{RELATED[q.c].map(([gid, name]) => <button key={gid} className="btn sm" onClick={() => nav.openGame(gid)} title={t('Opens the game; Back returns to this question', 'Oyunu açar; Geri bu soruya döner')}>{name}</button>)}</div>}
 
       <div className="row reveal-row" style={{ gap: 8, flexWrap: 'wrap' }}>
         {q.h && <button className={`btn ${open.h ? 'sel' : ''}`} onClick={() => reveal('h')}>{t('Hint', 'İpucu')}</button>}

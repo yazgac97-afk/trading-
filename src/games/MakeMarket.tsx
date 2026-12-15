@@ -9,6 +9,8 @@ import { loadPrefs, savePrefs, useLang, useT } from '../lib/store';
 import { sfx } from '../lib/sound';
 import { chance, fmt, fmtAuto, parseNum, pick, round, sum } from '../lib/util';
 import { Check, Field, NumBox, ResultScreen, Seg, Tiles } from '../ui/kit';
+import { ModeNote } from '../ui/train';
+import { TradeAnalysis, type TradeRow } from '../ui/trades';
 
 type SpreadMode = 'bank' | 5 | 10 | 20;
 interface Prefs { kind: 'both' | 'f' | 'g'; cat: string; spread: SpreadMode; rounds: number; lingo: boolean; tech: boolean; news: boolean }
@@ -32,7 +34,8 @@ export default function MakeMarket({ gameId, onFinish }: GameProps) {
   const start = () => { savePrefs(gameId, p); setSc(pickFresh('mmm', pool, (x) => String(x.id))); setRunKey((k) => k + 1); };
   if (!sc) {
     return (
-      <div className="panel col" style={{ maxWidth: 780 }}>
+      <div className="col" style={{ maxWidth: 780 }}><ModeNote />
+      <div className="panel col">
         <div className="panel-h">{t('Setup', 'Ayarlar')}</div>
         <Field label={t('Scenario type', 'Senaryo tipi')}><Seg value={p.kind} options={[{ v: 'both', label: t('Mixed', 'Karışık') }, { v: 'f', label: t('Facts', 'Bilgi') }, { v: 'g', label: t('Guesstimates', 'Tahmin') }]} onChange={(v) => setP({ ...p, kind: v })} /></Field>
         <Field label={t('Category', 'Kategori')}>
@@ -52,7 +55,7 @@ export default function MakeMarket({ gameId, onFinish }: GameProps) {
         </div>
         <p className="muted" style={{ fontSize: 12.5 }}>{t('Scenarios and explanations are in English. The maximum spread halves every round until it reaches the final width.', 'Senaryolar ve açıklamalar İngilizce. Maksimum spread her turda yarıya iner ve son genişliğe ulaşır.')}</p>
         <div><button className="btn primary lg" onClick={start}>{t('New scenario', 'Yeni senaryo')}</button></div>
-      </div>
+      </div></div>
     );
   }
   return <Game key={runKey} sc={sc} p={p} onDone={onFinish} onAgain={start} onSetup={() => setSc(null)} />;
@@ -210,6 +213,8 @@ function Game({ sc, p, onDone, onAgain, onSetup }: { sc: Scenario; p: Prefs; onD
             <tbody>{trades.map((x, i) => <tr key={i}><td>{x.round + 1}</td><td className={x.side === 'buy' ? 'up' : 'down'}>{x.side === 'buy' ? t('Bought', 'Aldınız') : t('Sold', 'Sattınız')}</td><td className="r mono">{fmtPx(x.px)}</td><td className="r mono">{x.size}</td><td className={`r mono ${tradePts[i] >= 0 ? 'up' : 'down'}`}>{fmt(tradePts[i], 1)}</td></tr>)}</tbody></table>
             : <div className="muted">{t('No trades.', 'İşlem yok.')}</div>}
         </div>
+        <TradeAnalysis d={0} title={t('Adverse selection: every trade against an informed counterparty', 'Ters seçim: bilgili karşı tarafla her işlem')}
+          rows={trades.map((x): TradeRow => ({ when: `R${x.round + 1}`, side: x.side, qty: x.size, px: x.px, fair: sc.a, settle: value, edge: ((x.side === 'buy' ? sc.a - x.px : x.px - sc.a) / sc.a) * 100 * x.size, realized: tradePts[trades.indexOf(x)], note: [x.side === 'buy' ? 'The interviewer sold to you: your bid was above what they knew the value to be.' : 'The interviewer bought from you: your ask was below what they knew the value to be.', x.side === 'buy' ? 'Mülakatçı size sattı: alış fiyatınız onun bildiği değerin üstündeydi.' : 'Mülakatçı sizden aldı: satış fiyatınız onun bildiği değerin altındaydı.'] }))} />
         {sc.g && <div className="panel"><div className="panel-h">{t('How to estimate it', 'Nasıl tahmin edilir')}</div><div dangerouslySetInnerHTML={{ __html: safeHtml(sc.g) }} /></div>}
       </ResultScreen>
     );

@@ -8,6 +8,7 @@ import { loadPrefs, savePrefs, useT } from '../lib/store';
 import { sfx } from '../lib/sound';
 import { clamp, fmt, gauss, parseNum, randInt, round, shuffle, signed, sum } from '../lib/util';
 import { Check, Countdown, Field, NumBox, PlayingCard, ResultScreen, Seg, Tiles, useNow } from '../ui/kit';
+import { TradeAnalysis, type TradeRow } from '../ui/trades';
 
 interface Prefs { bots: number; aceHighest: boolean; centre: number; quoteSec: number; reactSec: number; lingo: boolean }
 const NAMES = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo'];
@@ -19,7 +20,7 @@ export const mocValue = (c: Card, aceHighest: boolean) => {
 };
 
 interface Quote { by: number; bid: number; ask: number; round: number }
-interface Trade { buyer: number; seller: number; px: number; round: number; on: number } // on = whose quote
+interface Trade { buyer: number; seller: number; px: number; round: number; on: number; fair?: number } // on = whose quote; fair = your naive fair value when it happened
 type Turn = { kind: 'bot'; who: number } | { kind: 'you' };
 
 export default function MarketOfCards({ gameId, onFinish }: GameProps) {
@@ -138,7 +139,7 @@ function Game({ p, onDone, onAgain, onSetup }: { p: Prefs; onDone: GameProps['on
     if (act === 'buy') { nt.push({ buyer: 0, seller: botQ.by, px: botQ.ask, round: roundNo, on: botQ.by }); say(`${t('You buy', 'Siz alıyorsunuz')} @ ${botQ.ask}`); sfx.fill(); }
     if (act === 'sell') { nt.push({ buyer: botQ.by, seller: 0, px: botQ.bid, round: roundNo, on: botQ.by }); say(`${t('You sell', 'Siz satıyorsunuz')} @ ${botQ.bid}`); sfx.fill(); }
     otherBotsHit(botQ, nt);
-    setTrades((x) => [...x, ...nt]);
+    setTrades((x) => [...x, ...nt.map((tr) => (tr.buyer === 0 || tr.seller === 0 ? { ...tr, fair: myFair } : tr))]);
     setBotQ(null); setTurnIdx((k) => k + 1); setPhase('turn');
   };
   useEffect(() => { if (phase === 'react' && now >= deadline) react('pass'); if (phase === 'quote' && now >= deadline) missQuote(); }, [now]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -158,7 +159,7 @@ function Game({ p, onDone, onAgain, onSetup }: { p: Prefs; onDone: GameProps['on
       else if (e < b - 8 - Math.random() * 8) { nt.push({ buyer: 0, seller: j, px: b, round: roundNo, on: 0 }); say(`${name(j)} ${t('hits your bid', 'alışınıza satıyor')} @ ${b}`); }
     }
     if (nt.length) sfx.fill();
-    setTrades((x) => [...x, ...nt]);
+    setTrades((x) => [...x, ...nt.map((tr) => (tr.buyer === 0 || tr.seller === 0 ? { ...tr, fair: myFair } : tr))]);
     setTurnIdx((k) => k + 1); setPhase('turn');
   };
 
@@ -188,6 +189,8 @@ function Game({ p, onDone, onAgain, onSetup }: { p: Prefs; onDone: GameProps['on
           <div className="panel-h">{t('Your trades', 'İşlemleriniz')}</div>
           <table className="t"><tbody>{myTrades.map((x, i) => { const pl = x.buyer === 0 ? tableValue - x.px : x.px - tableValue; return <tr key={i}><td>{t('R', 'T')}{x.round + 1}</td><td>{x.buyer === 0 ? t('Bought from', 'Alındı:') : t('Sold to', 'Satıldı:')} {name(x.buyer === 0 ? x.seller : x.buyer)}</td><td className="r mono">@ {x.px}</td><td className={`r mono ${pl >= 0 ? 'up' : 'down'}`}>{signed(pl)}</td></tr>; })}</tbody></table>
         </div>
+        <TradeAnalysis d={1} rows={myTrades.map((x): TradeRow => ({ when: `R${x.round + 1}`, market: x.on === 0 ? t('your quote', 'sizin kotasyonunuz') : `${t('quote of', 'kotasyon:')} ${name(x.on)}`, side: x.buyer === 0 ? 'buy' : 'sell', qty: 1, px: x.px, fair: x.fair ?? NaN, settle: tableValue, ...(x.fair === undefined ? { edge: 0 } : {}),
+          note: x.on === 0 ? ['A bot traded on your quote: it hit you because its own estimate disagreed with your price (adverse selection risk).', 'Bir bot kotasyonunuzdan işlem yaptı: kendi tahmini fiyatınızla çeliştiği için (ters seçim riski).'] : undefined }))} />
       </ResultScreen>
     );
   }

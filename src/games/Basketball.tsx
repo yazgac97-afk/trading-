@@ -7,10 +7,11 @@ import { loadPrefs, savePrefs, useT } from '../lib/store';
 import { sfx } from '../lib/sound';
 import { chance, fmt, gauss, pick, round, signed, sum } from '../lib/util';
 import { Bar, Field, ResultScreen, Seg, Tiles, useNow } from '../ui/kit';
+import { TradeAnalysis, type TradeRow } from '../ui/trades';
 
 interface Prefs { mode: 'easy' | 'hard'; minutes: number }
 interface Mkt { id: number; kind: MarketKind; q: number; bid: number; ask: number; fairAtOpen: number; openT: number; closeT: number; fair: number }
-interface Pos { mkt: number; side: 'buy' | 'sell'; px: number; t: number }
+interface Pos { mkt: number; side: 'buy' | 'sell'; px: number; t: number; fair?: number }
 
 const label = (m: { kind: MarketKind; q: number }, t: (a: string, b: string) => string) => ({
   total: t('Game total points', 'Maç toplam sayı'), lions: t('Lions final score', 'Lions son skor'), tigers: t('Tigers final score', 'Tigers son skor'),
@@ -103,7 +104,7 @@ function Game({ p, onDone, onAgain, onSetup }: { p: Prefs; onDone: GameProps['on
 
   const trade = (m: Mkt, side: 'buy' | 'sell') => {
     if (st.t >= m.closeT || over) return;
-    setPos((x) => [...x, { mkt: m.id, side, px: side === 'buy' ? m.ask : m.bid, t: st.t }]);
+    setPos((x) => [...x, { mkt: m.id, side, px: side === 'buy' ? m.ask : m.bid, t: st.t, fair: m.fair }]);
     sfx.fill();
   };
 
@@ -128,6 +129,7 @@ function Game({ p, onDone, onAgain, onSetup }: { p: Prefs; onDone: GameProps['on
           <tbody>{mkts.map((m) => { const ps = pos.filter((x) => x.mkt === m.id); const pl = sum(ps.map(pnlOf)); return (
             <tr key={m.id}><td>{label(m, t)}</td><td className="r mono">{m.bid}–{m.ask}</td><td className="r mono">{fmt(m.fairAtOpen, 1)}</td><td className="r mono">{settleValue(m.kind, st, m.q)}</td><td className="mono">{ps.map((x) => `${x.side === 'buy' ? 'B' : 'S'}@${x.px}`).join(' ') || '—'}</td><td className={`r mono ${pl >= 0 ? 'up' : 'down'}`}>{ps.length ? signed(pl, 1) : '—'}</td></tr>); })}</tbody>
         </table></div>
+        <TradeAnalysis d={1} rows={pos.map((x): TradeRow => { const m = mkts.find((y) => y.id === x.mkt)!; return { when: `${Math.floor(x.t / 60)}:${String(Math.floor(x.t % 60)).padStart(2, '0')}`, market: label(m, t), side: x.side, qty: 1, px: x.px, fair: x.fair ?? m.fairAtOpen, settle: valueOf(m) }; })} />
       </ResultScreen>
     );
   }

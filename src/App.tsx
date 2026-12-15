@@ -75,9 +75,16 @@ export default function App() {
   useEffect(() => { document.documentElement.dataset.theme = settings.theme; document.documentElement.lang = settings.lang; saveSettings(settings); setSound(settings.sound); }, [settings]);
   useEffect(() => { document.documentElement.dataset.density = ui.density; }, [ui.density]);
 
-  // A new page starts at the top.
-  useEffect(() => { document.querySelector('.main')?.scrollTo(0, 0); }, [view]);
-  const go = useCallback((v: View) => setStack((s) => [...s, v]), []);
+  // A new page starts at the top; going back returns to where you were on the previous page.
+  const scrolls = useRef<number[]>([]);
+  const depth = useRef(stack.length);
+  useEffect(() => {
+    const el = document.querySelector('.main'); if (!el) return;
+    const back_ = stack.length < depth.current; depth.current = stack.length;
+    if (back_) { const y = scrolls.current[stack.length - 1] ?? 0; requestAnimationFrame(() => { el.scrollTo(0, y); setTimeout(() => el.scrollTo(0, y), 120); }); }
+    else el.scrollTo(0, 0);
+  }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+  const go = useCallback((v: View) => setStack((s) => { scrolls.current[s.length - 1] = document.querySelector('.main')?.scrollTop ?? 0; return [...s, v]; }), []);
   const replace = useCallback((v: View) => setStack((s) => [...s.slice(0, -1), v]), []);
   const back = useCallback(() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)), []);
   const home = () => setStack([{ page: 'home' }]);
@@ -197,13 +204,14 @@ export default function App() {
               <SearchIcon />
               <input value={query} placeholder={t('Filter games by name, firm or skill…', 'Oyunları ad, firma veya beceriyle süz…')} onChange={(e) => { setQuery(e.target.value); if (view.page !== 'home') setStack([{ page: 'home' }]); }} />
             </label>
-            <button className="btn sm cmdk" onClick={() => setPalette(true)} title={t('Search everything and run commands', 'Her şeyde ara ve komut çalıştır')}>{t('Go to…', 'Git…')} <kbd>Ctrl K</kbd></button>
+            <button className="btn sm cmdk" onClick={() => setPalette(true)} title={t('Search everything and run commands', 'Her şeyde ara ve komut çalıştır')} aria-label={t('Search everything', 'Her şeyde ara')}><span className="cmdk-i"><SearchIcon /></span><span className="cmdk-t">{t('Go to…', 'Git…')}</span> <kbd>Ctrl K</kbd></button>
           </div>
           <div className="tools">
             <Seg value={lang} options={[{ v: 'en', label: 'EN' }, { v: 'tr', label: 'TR' }]} onChange={(v) => setSettings({ ...settings, lang: v })} />
             <select className="field theme-pick" title={t('Theme', 'Tema')} value={settings.theme} onChange={(e) => setSettings({ ...settings, theme: e.target.value as Settings['theme'] })}>
               {THEMES.map((th) => <option key={th.id} value={th.id}>{t(th.en, th.tr)}</option>)}
             </select>
+            <button className="iconbtn hide-s" onClick={toggleFull} title={`${t('Full screen', 'Tam ekran')} (F11)`} aria-label={t('Full screen', 'Tam ekran')}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M6 2H2v4M14 6V2h-4M10 14h4v-4M2 10v4h4" /></svg></button>
             <button className="iconbtn hide-m" onClick={cycleDensity} title={`${t('Density', 'Yoğunluk')}: ${ui.density} (Alt+D)`} aria-label={t('Density', 'Yoğunluk')}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6">{ui.density === 'compact' ? <path d="M2 4h12M2 7h12M2 10h12M2 13h12" /> : ui.density === 'normal' ? <path d="M2 4h12M2 8h12M2 12h12" /> : <path d="M2 5h12M2 11h12" />}</svg></button>
             <button className={`iconbtn ${ui.focus ? 'on' : ''}`} onClick={() => setUi((u) => ({ focus: !u.focus }))} title={`${t('Focus mode', 'Odak modu')} (Alt+F)`} aria-label={t('Focus mode', 'Odak modu')}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" /></svg></button>
             <button className="iconbtn hide-m" onClick={() => setHelp(true)} title={`${t('Keyboard shortcuts', 'Klavye kısayolları')} (?)`} aria-label={t('Keyboard shortcuts', 'Klavye kısayolları')}>?</button>
@@ -516,6 +524,11 @@ function CategoryPage({ cat, history, open }: { cat: string; history: History; o
   );
 }
 
+/** Games whose own code implements Coach and Custom behaviour. The rest get the generic treatment:
+ *  Coach docks the rules and strategy next to the game; Custom uses the game's own setup parameters. */
+const MODE_DEDICATED = new Set(['mm-int', 'mm-dec', 'mm-frac', 'mm-full', 'mm-custom', 'mt-akuna', 'mt-ao', 'mt-flow', 'seq-easy', 'seq-med', 'seq-hard', 'st-akuna', 'st-ao', 'st-flow',
+  'co-akuna-tt', 'co-akuna-abc', 'co-citadel', 'co-drw', 'co-davinci', 'co-fiverings', 'co-imc', 'co-mako', 'co-maven', 'co-sig', 'dv-etf', 'dv-fut', 'dv-be', 'dv-omm', 'cards', 'dicecards', 'fermi']);
+
 function GamePage({ meta, tab, setTab, history, playKey, restart, onFinish, onClear, openCat, initialMode }: {
   meta: GameMeta; tab: Tab; setTab: (t: Tab) => void; history: Result[]; playKey: number; restart: () => void;
   onFinish: (m: Mode, r: Omit<Result, 'ts'>) => void; onClear: () => void; openCat: (c: string) => void; initialMode?: Mode;
@@ -531,7 +544,8 @@ function GamePage({ meta, tab, setTab, history, playKey, restart, onFinish, onCl
   const best = bestOf(meta, modeHist);
   const last = modeHist[modeHist.length - 1];
   const bkey = `g:${meta.id}`;
-  const dock = ui.rulesDock && tab === 'play' && !!RULES[meta.id];
+  const generic = !MODE_DEDICATED.has(meta.id) && mode !== 'reference';
+  const dock = (ui.rulesDock || (generic && mode === 'coach')) && tab === 'play' && !!RULES[meta.id];
   const dragging = useRef(false);
   useEffect(() => {
     const move = (e: PointerEvent) => { if (dragging.current) setUi({ rulesW: Math.min(900, Math.max(280, window.innerWidth - e.clientX - 12)) }); };
@@ -563,9 +577,12 @@ function GamePage({ meta, tab, setTab, history, playKey, restart, onFinish, onCl
         <button className={tab === 'rules' ? 'on' : ''} onClick={() => setTab('rules')} title="Alt+2">{t('Rules & tricks', 'Kurallar ve taktikler')}</button>
         <button className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')} title="Alt+3">{t('History', 'Geçmiş')}{history.length ? ` (${history.length})` : ''}</button>
         <span style={{ flex: 1 }} />
-        {tab === 'play' && RULES[meta.id] && <button className={`btn ghost sm ${ui.rulesDock ? 'sel' : ''}`} style={{ alignSelf: 'center' }} onClick={() => setUi((u) => ({ rulesDock: !u.rulesDock }))} title={t('Show the rules next to the game without stopping it (Alt+R)', 'Kuralları oyunu durdurmadan yanında göster (Alt+R)')}>{t('Rules alongside', 'Kurallar yanda')}</button>}
+        {tab === 'play' && RULES[meta.id] && <button className={`btn ghost sm hide-m ${ui.rulesDock ? 'sel' : ''}`} style={{ alignSelf: 'center' }} onClick={() => setUi((u) => ({ rulesDock: !u.rulesDock }))} title={t('Show the rules next to the game without stopping it (Alt+R)', 'Kuralları oyunu durdurmadan yanında göster (Alt+R)')}>{t('Rules alongside', 'Kurallar yanda')}</button>}
         {tab === 'play' && <button className="btn ghost sm" style={{ alignSelf: 'center' }} onClick={restart}>{t('Restart', 'Yeniden başlat')}</button>}
       </div>
+      {generic && tab === 'play' && <div className={`mode-note m-${mode}`} style={{ marginBottom: 10 }}><b>{t(m.name[0], m.name[1])}</b><span>{mode === 'coach'
+        ? t('In this game Coach mode keeps the rules, formulas and strategy docked next to the board and adds the decision analysis at the end; the game itself runs with its original rules.', 'Bu oyunda Koç modu kuralları, formülleri ve stratejiyi tahtanın yanında açık tutar ve sonda karar analizini ekler; oyunun kendisi orijinal kurallarıyla çalışır.')
+        : t('In this game Custom mode uses every parameter of the game’s own setup screen; results are stored separately from Reference runs.', 'Bu oyunda Özel mod, oyunun kendi ayar ekranındaki tüm parametreleri kullanır; sonuçlar Referans oyunlarından ayrı saklanır.')}</span></div>}
       {/* The game stays mounted while you read the rules, so a running game is not lost. */}
       <div className={dock ? 'dock' : ''} style={dock ? { gridTemplateColumns: `minmax(0, 1fr) 6px ${ui.rulesW}px` } : undefined}>
         <div style={{ display: tab === 'play' ? 'block' : 'none', minWidth: 0 }}>

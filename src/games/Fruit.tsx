@@ -6,6 +6,7 @@ import { loadPrefs, savePrefs, useT } from '../lib/store';
 import { sfx } from '../lib/sound';
 import { chance, clamp, fmt, pick, randInt, round, signed } from '../lib/util';
 import { Bar, Field, ResultScreen, Seg, Tiles, useNow } from '../ui/kit';
+import { TradeAnalysis, type TradeRow } from '../ui/trades';
 
 type Preset = 'easy' | 'medium' | 'hard';
 interface Prefs { preset: Preset; minutes: number }
@@ -135,6 +136,7 @@ function Game({ p, onDone, onAgain, onSetup }: { p: Prefs; onDone: GameProps['on
           <tbody>{all.map((m) => { const f = fills.filter((x) => x.market === m.id); const call = m.value > m.ask ? t('buy', 'al') : m.value < m.bid ? t('sell', 'sat') : t('skip', 'geç'); return (
             <tr key={m.id}><td className="faint">{m.id + 1}</td><td className="mono">{m.bags.aA}+{m.bags.aB}</td><td className="mono">{m.bags.oA}+{m.bags.oB}</td><td className="muted" style={{ fontSize: 12 }}>{m.ev ? t(EV_TEXT[m.ev][0], EV_TEXT[m.ev][1]) : '—'}</td><td className="r mono">{m.value}</td><td className="r mono">{m.bid}–{m.ask}</td><td>{call}</td><td className={`r mono ${f.reduce((s, x) => s + x.pnl, 0) >= 0 ? 'up' : 'down'}`}>{f.length ? signed(f.reduce((s, x) => s + x.pnl, 0), 2) : '—'}</td></tr>); })}</tbody>
         </table></div>
+        <TradeAnalysis d={2} rows={[...all.flatMap((m): TradeRow[] => { const f = fills.filter((x) => x.market === m.id); return f.length ? f.map((x) => ({ when: `#${m.id + 1}`, side: x.side, qty: 1, px: x.px, fair: m.value, settle: m.value })) : [{ when: `#${m.id + 1}`, side: 'pass', qty: 0, px: NaN, fair: m.value, settle: m.value, bid: m.bid, ask: m.ask }]; })]} />
       </ResultScreen>
     );
   }

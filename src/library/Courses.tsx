@@ -1,5 +1,6 @@
 // The site's 13 courses as an offline reader: outline, lessons, topics, and the course games linked to Spread Desk's own versions.
 import raw from '../content/library/courses.json';
+import { toggleBookmark, useBookmarks } from '../lib/ui';
 import { useState } from 'react';
 import { loadRead, saveRead, useLang, useT, type ReadMarks } from '../lib/store';
 import { Md, registerImages } from '../ui/Md';
@@ -89,6 +90,7 @@ function CourseView({ c, nav }: { c: number; nav: LibNav }) {
 function LessonView({ c, i, nav }: { c: number; i: number; nav: LibNav }) {
   const t = useT(); const tr = useLang() === 'tr';
   const [m, setRead] = useReadMarks();
+  const bm = useBookmarks();
   const course = COURSES[c]; const it = course.items[i];
   const k = key(c, i);
   const step = (d: number) => { let j = i + d; while (j >= 0 && j < course.items.length && !course.items[j].b) j += d; return j >= 0 && j < course.items.length ? j : -1; };
@@ -100,7 +102,7 @@ function LessonView({ c, i, nav }: { c: number; i: number; nav: LibNav }) {
       <div className="ghead">
         <div>
           <div className="crumb"><button onClick={() => nav.go({ page: 'courses' })}>{t('Courses', 'Kurslar')}</button><span className="faint">›</span><button onClick={() => nav.go({ page: 'course', c })}>{courseName(course.name, tr)}</button>{parent && <><span className="faint">›</span><span>{parent.t}</span></>}</div>
-          <h1>{it.t}</h1>
+          <h1>{it.t} <button className={`star ${bm[`l:${c}:${i}`] ? 'on' : ''}`} onClick={() => toggleBookmark(`l:${c}:${i}`, `${it.t} · ${course.name}`)} title={t('Bookmark', 'Yer imi')} aria-label={t('Bookmark', 'Yer imi')}>{bm[`l:${c}:${i}`] ? '★' : '☆'}</button></h1>
           <div className="chips"><span className="pill">{kindLabel(it.k, t)}</span>{it.k === 'Q' && it.g && <button className="btn primary sm" onClick={() => nav.openGame(it.g!)}>{t('Play in Spread Desk', 'Spread Desk\'te oyna')}</button>}</div>
         </div>
         {readable(it) && <div className="gstats"><div><div className="k">{t('Status', 'Durum')}</div><div className="v" style={{ fontSize: 14 }}>{m[k] ? <span className="st st-solved">{t('Read', 'Okundu')}</span> : <span className="faint">{t('Not read', 'Okunmadı')}</span>}</div></div></div>}

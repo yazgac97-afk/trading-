@@ -6,39 +6,67 @@ import type { B, GameProps } from '../catalog';
 import { loadPrefs, savePrefs, useT } from '../lib/store';
 import { sfx } from '../lib/sound';
 import { fmt, mmss } from '../lib/util';
-import { Countdown, MathText, NumBox, ResultScreen, Seg, useNow } from '../ui/kit';
+import { Check, Countdown, MathText, NumBox, ResultScreen, Seg, useNow } from '../ui/kit';
+import { useAttemptLog, useMode } from '../lib/mode';
+import { CoachCard, ModeNote, SavedConfigs } from '../ui/train';
 import { FIRMS, type FirmConf, type Item, type SectionDef } from './firms';
+
+interface Opts { timeMul: number; limit: number; noPenalty: boolean; coach: boolean; include: boolean[] }
 
 export default function Assessment({ gameId, onFinish }: GameProps) {
   const t = useT();
+  const mode = useMode();
   const firm = FIRMS[gameId];
-  const [mode, setMode] = useState(() => loadPrefs(gameId, { mode: firm.modes ? firm.modes[0].id : 'full' }).mode);
+  const [prefs, setPrefs] = useState(() => loadPrefs(gameId, { mode: firm.modes ? firm.modes[0].id : 'full', timeMul: 1, limit: 0, noPenalty: false, coachEach: true, include: [] as boolean[] }));
+  const fmode = prefs.mode;
   const [run, setRun] = useState(0);
-  const conf: FirmConf = useMemo(() => (firm.modes ? { ...firm, sections: firm.modes.find((m) => m.id === mode)!.sections } : firm), [firm, mode]);
+  const conf: FirmConf = useMemo(() => (firm.modes ? { ...firm, sections: firm.modes.find((m) => m.id === fmode)!.sections } : firm), [firm, fmode]);
+  const inc = conf.sections.map((_, i) => prefs.include[i] ?? true);
+  const opts: Opts = mode === 'custom' ? { timeMul: prefs.timeMul, limit: prefs.limit, noPenalty: prefs.noPenalty, coach: prefs.coachEach, include: inc }
+    : mode === 'coach' ? { timeMul: 0, limit: 0, noPenalty: false, coach: true, include: conf.sections.map(() => true) }
+      : { timeMul: 1, limit: 0, noPenalty: false, coach: false, include: conf.sections.map(() => true) };
+  const label = (firm.modes ? fmode : 'full') + (mode === 'custom' ? `${opts.timeMul !== 1 ? ` · time×${opts.timeMul || '∞'}` : ''}${opts.limit ? ` · ≤${opts.limit}q` : ''}${opts.noPenalty ? ' · no penalty' : ''}${inc.some((x) => !x) ? ` · ${inc.filter(Boolean).length}/${inc.length} sections` : ''}` : '');
   if (!run) {
     return (
-      <div className="panel col" style={{ maxWidth: 760 }}>
-        <div className="panel-h">{t('Setup', 'Ayarlar')}</div>
-        {firm.modes && <Seg value={mode} options={firm.modes.map((m) => ({ v: m.id, label: t(m.label[0], m.label[1]) }))} onChange={setMode} />}
-        {conf.sections.map((s, i) => (
-          <div key={i} className="row" style={{ justifyContent: 'space-between', borderBottom: '1px solid var(--line)', padding: '6px 0' }}>
-            <b>{t(s.title[0], s.title[1])}</b>
-            <span className="muted">{s.count} {t('questions', 'soru')} · {s.clock.kind === 'per' ? t(`${s.clock.secs} s each`, `soru başı ${s.clock.secs} sn`) : mmss(s.clock.secs)} · {s.mc ? t('multiple choice', 'çoktan seçmeli') : t('typed', 'yazarak')} · {s.nav === 'free' ? t('free navigation', 'serbest gezinme') : t('no going back', 'geri dönüş yok')} · +{s.right}/{s.wrong}</span>
-          </div>
-        ))}
-        {conf.note && <p className="muted" style={{ fontSize: 12.5 }}>{t(conf.note[0], conf.note[1])}</p>}
-        <div><button className="btn primary lg" onClick={() => { savePrefs(gameId, { mode }); setRun(1); }}>{t('Start', 'Başla')}</button></div>
+      <div className="col" style={{ maxWidth: 820 }}>
+        <ModeNote />
+        <div className="panel col">
+          <div className="panel-h">{t('Setup', 'Ayarlar')}</div>
+          {firm.modes && <Seg value={fmode} options={firm.modes.map((m) => ({ v: m.id, label: t(m.label[0], m.label[1]) }))} onChange={(v) => setPrefs({ ...prefs, mode: v, include: [] })} />}
+          {conf.sections.map((s, i) => (
+            <div key={i} className="row" style={{ justifyContent: 'space-between', borderBottom: '1px solid var(--line)', padding: '6px 0' }}>
+              <b>{mode === 'custom' ? <Check checked={inc[i]} onChange={(b) => { const x = [...inc]; x[i] = b; if (x.some(Boolean)) setPrefs({ ...prefs, include: x }); }}>{t(s.title[0], s.title[1])}</Check> : t(s.title[0], s.title[1])}</b>
+              <span className="muted">{s.count} {t('questions', 'soru')} · {s.clock.kind === 'per' ? t(`${s.clock.secs} s each`, `soru başı ${s.clock.secs} sn`) : mmss(s.clock.secs)} · {s.mc ? t('multiple choice', 'çoktan seçmeli') : t('typed', 'yazarak')} · {s.nav === 'free' ? t('free navigation', 'serbest gezinme') : t('no going back', 'geri dönüş yok')} · +{s.right}/{s.wrong}</span>
+            </div>
+          ))}
+          {conf.note && <p className="muted" style={{ fontSize: 12.5 }}>{t(conf.note[0], conf.note[1])}</p>}
+          {mode === 'coach' && <p className="muted">{t('Coach: untimed, one question at a time, the worked solution after every answer.', 'Koç: süresiz, tek tek, her cevaptan sonra çözüm.')}</p>}
+          {mode === 'custom' && <>
+            <div className="row"><span className="muted tip" title={t('Multiplies every clock of the original format. ∞ = untimed.', 'Orijinal formattaki tüm süreleri çarpar. ∞ = süresiz.')}>{t('Time', 'Süre')}</span><Seg value={prefs.timeMul} options={[0.5, 0.75, 1, 1.5, 2, 0].map((v) => ({ v, label: v ? `×${v}` : '∞' }))} onChange={(v) => setPrefs({ ...prefs, timeMul: v })} /></div>
+            <div className="row"><span className="muted">{t('Questions per section (0 = original)', 'Bölüm başına soru (0 = orijinal)')}</span><NumBox value={String(prefs.limit)} onChange={(v) => setPrefs({ ...prefs, limit: Math.max(0, Math.round(+v || 0)) })} width={80} />
+              <Check checked={prefs.noPenalty} onChange={(b) => setPrefs({ ...prefs, noPenalty: b })}>{t('No penalty for wrong answers', 'Yanlışa ceza yok')}</Check>
+              <Check checked={prefs.coachEach} onChange={(b) => setPrefs({ ...prefs, coachEach: b })}>{t('Solution after each answer', 'Her cevaptan sonra çözüm')}</Check></div>
+            <SavedConfigs family={`assess-${gameId}`} current={prefs} onLoad={(c) => setPrefs({ ...prefs, ...c })} />
+          </>}
+          <div><button className="btn primary lg" onClick={() => { savePrefs(gameId, prefs); setRun(1); }}>{t('Start', 'Başla')}</button></div>
+        </div>
       </div>
     );
   }
-  return <Runner key={run} conf={conf} label={firm.modes ? mode : 'full'} onDone={onFinish} onAgain={() => setRun((k) => k + 1)} onSetup={() => setRun(0)} />;
+  return <Runner key={run} conf={conf} opts={opts} label={label} onDone={onFinish} onAgain={() => setRun((k) => k + 1)} onSetup={() => setRun(0)} />;
 }
 
 interface Ans { given: string; ok: boolean | null; secs: number }
 
-function Runner({ conf, label, onDone, onAgain, onSetup }: { conf: FirmConf; label: string; onDone: GameProps['onFinish']; onAgain: () => void; onSetup: () => void }) {
+function Runner({ conf, opts, label, onDone, onAgain, onSetup }: { conf: FirmConf; opts: Opts; label: string; onDone: GameProps['onFinish']; onAgain: () => void; onSetup: () => void }) {
   const t = useT();
-  const sections = useMemo(() => conf.sections.map((s) => ({ def: s, items: s.make() })), [conf]);
+  const log$ = useAttemptLog();
+  const sections = useMemo(() => conf.sections.filter((_, i) => opts.include[i] !== false).map((s0) => {
+    const s: SectionDef = { ...s0, clock: { ...s0.clock, secs: opts.timeMul ? s0.clock.secs * opts.timeMul : 1e9 }, wrong: opts.noPenalty ? 0 : s0.wrong, ...(opts.coach ? { nav: 'seq' as const, feedback: true } : {}) };
+    const items = s0.make();
+    return { def: s, items: opts.limit ? items.slice(0, opts.limit) : items };
+  }), [conf, opts]);
+  const [card, setCard] = useState<{ k: number; ok: boolean; given: string } | null>(null);
   const [si, setSi] = useState(0);
   const [answers, setAnswers] = useState<Ans[][]>(() => sections.map((s) => s.items.map(() => ({ given: '', ok: null, secs: 0 }))));
   const [cur, setCur] = useState(0);
@@ -67,17 +95,22 @@ function Runner({ conf, label, onDone, onAgain, onSetup }: { conf: FirmConf; lab
   };
   // timeouts
   useEffect(() => {
-    if (done || now < endAt) return;
+    if (done || card || now < endAt) return;
     if (def.clock.kind === 'per') advance(); else nextSection();
   }, [now]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submitTyped = () => {
     if (def.nav === 'free') { setAnswer(cur, draft); if (cur + 1 < sec.items.length) { setCur(cur + 1); setDraft(answers[si][cur + 1]?.given ?? ''); } return; }
-    setAnswer(cur, draft); const ok = judge(sec.items[cur], draft); if (def.feedback) ok ? sfx.good() : sfx.bad(); advance();
+    setAnswer(cur, draft); const ok = judge(sec.items[cur], draft); if (def.feedback) ok ? sfx.good() : sfx.bad();
+    if (opts.coach) { setCard({ k: cur, ok: !!ok, given: draft }); return; }
+    advance();
   };
+  const coachNext = () => { setCard(null); advance(); };
   const choose = (c: string) => {
     if (def.nav === 'free') { setAnswer(cur, answers[si][cur].given === c ? '' : c); return; }
-    setAnswer(cur, c); advance();
+    setAnswer(cur, c);
+    if (opts.coach) { const ok = judge(sec.items[cur], c); ok ? sfx.good() : sfx.bad(); setCard({ k: cur, ok: !!ok, given: c }); return; }
+    advance();
   };
 
   const scores = sections.map((s, r) => answers[r].reduce((acc, a) => acc + (a.ok === true ? s.def.right : a.ok === false ? s.def.wrong : 0), 0));
@@ -86,6 +119,7 @@ function Runner({ conf, label, onDone, onAgain, onSetup }: { conf: FirmConf; lab
     if (done && !reported.current) {
       reported.current = true;
       const right = answers.flat().filter((a) => a.ok).length, wrong = answers.flat().filter((a) => a.ok === false).length;
+      sections.forEach((s, r) => s.items.forEach((it, k) => { const a = answers[r][k]; if (a.given.trim()) log$({ k: it.tag ? it.tag[0] : s.def.title[0], d: s.def.title[0], q: it.text[0].slice(0, 160), a: it.answer, u: a.given, ok: a.ok === true, ms: Math.round(a.secs * 1000), c: label }); }));
       onDone({ score: total, label, detail: `${right} ✓ / ${wrong} ✗ · ${sections.map((s, r) => `${s.def.title[0]} ${scores[r]}`).join(' · ')}` });
     }
   }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -118,7 +152,7 @@ function Runner({ conf, label, onDone, onAgain, onSetup }: { conf: FirmConf; lab
     <div className="col" style={{ maxWidth: 860, margin: '0 auto' }}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <span><b>{t(def.title[0], def.title[1])}</b> {sections.length > 1 && <span className="faint">({si + 1}/{sections.length})</span>}</span>
-        <Countdown endAt={endAt} now={now} warn={def.clock.kind === 'per' ? 8 : 30} />
+        {opts.timeMul ? <Countdown endAt={endAt} now={card ? endAt - 1 : now} warn={def.clock.kind === 'per' ? 8 : 30} /> : <span className="faint">{t('untimed', 'süresiz')}</span>}
         <span className="mono">{cur + 1} / {sec.items.length}{def.nav === 'free' ? ` · ${answered} ${t('answered', 'cevaplı')}` : ''}</span>
         {def.nav === 'free' && <button className="btn sm" onClick={() => { if (confirm(t('Submit this section?', 'Bu bölüm teslim edilsin mi?'))) nextSection(); }}>{t('Submit section', 'Bölümü teslim et')}</button>}
       </div>
@@ -126,14 +160,14 @@ function Runner({ conf, label, onDone, onAgain, onSetup }: { conf: FirmConf; lab
       <div className="panel">
         {it.tag && <div className="row" style={{ gap: 6, marginBottom: 6 }}><span className="pill">{t(it.tag[0], it.tag[1])}</span></div>}
         <div style={{ fontSize: it.big ? 28 : 16.5, lineHeight: 1.55, textAlign: it.big ? 'center' : undefined, fontFamily: it.big ? 'Roboto Mono, monospace' : undefined, padding: it.big ? '14px 0' : undefined }}><MathText text={t(it.text[0], it.text[1])} /></div>
-        <div style={{ marginTop: 12 }}>
+        {card ? <CoachCard ok={card.ok} given={card.given} answer={it.answer} fast={it.sol} onNext={coachNext} /> : <div style={{ marginTop: 12 }}>
           {def.mc && it.choices ? (
             <div className="choices">{it.choices.map((c) => <button key={c} className={`btn ${answers[si][cur].given === c ? 'sel' : ''}`} onClick={() => choose(c)}>{c}</button>)}</div>
           ) : (
             <div className="row"><div className="grow"><NumBox value={draft} onChange={setDraft} onEnter={submitTyped} autoFocus big placeholder={it.placeholder ? t(it.placeholder[0], it.placeholder[1]) : ''} /></div>
               <button className="btn primary lg" onClick={submitTyped}>{def.nav === 'free' ? t('Save', 'Kaydet') : t('Save and proceed', 'Kaydet ve ilerle')}</button></div>
           )}
-        </div>
+        </div>}
         {def.nav === 'free' && (
           <div className="row" style={{ justifyContent: 'space-between', marginTop: 12 }}>
             <button className="btn" disabled={cur === 0} onClick={() => { if (!def.mc) setAnswer(cur, draft); setCur(cur - 1); setDraft(answers[si][cur - 1].given); }}>← {t('Previous', 'Önceki')}</button>

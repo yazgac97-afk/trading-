@@ -7,10 +7,11 @@ import { loadPrefs, savePrefs, useT } from '../lib/store';
 import { sfx } from '../lib/sound';
 import { fmt, gauss, round, sample, signed, sum } from '../lib/util';
 import { Field, ResultScreen, Seg, Tiles, useNow } from '../ui/kit';
+import { TradeAnalysis, type TradeRow } from '../ui/trades';
 
 interface Prefs { minutes: number }
-interface Fill { side: 'buy' | 'sell'; px: number; size: number; minute: number }
-interface SideTrade { bet: SideBet; side: 'buy' | 'sell'; px: number }
+interface Fill { side: 'buy' | 'sell'; px: number; size: number; minute: number; fair?: number }
+interface SideTrade { bet: SideBet; side: 'buy' | 'sell'; px: number; fair?: number }
 interface LiveSide { bet: SideBet; bid: number; ask: number; fair: number; until: number; done?: boolean }
 const LAG_MS = 2000;
 
@@ -107,12 +108,12 @@ function Game({ p, onDone, onAgain, onSetup }: { p: Prefs; onDone: GameProps['on
 
   const tradeMain = (side: 'buy' | 'sell') => {
     if (!started || paused || over) return;
-    setFills((f) => [...f, { side, px: side === 'buy' ? quote.ask : quote.bid, size, minute }]);
+    setFills((f) => [...f, { side, px: side === 'buy' ? quote.ask : quote.bid, size, minute, fair: fair(score, minute) }]);
     sfx.fill();
   };
   const tradeSide = (i: number, side: 'buy' | 'sell') => {
     const s = sides[i]; if (!s || s.done || Date.now() > s.until || paused) return;
-    setSideTrades((x) => [...x, { bet: s.bet, side, px: side === 'buy' ? s.ask : s.bid }]);
+    setSideTrades((x) => [...x, { bet: s.bet, side, px: side === 'buy' ? s.ask : s.bid, fair: s.fair }]);
     setSides((x) => x.map((y, k) => (k === i ? { ...y, done: true } : y)));
     sfx.fill();
   };
@@ -133,6 +134,10 @@ function Game({ p, onDone, onAgain, onSetup }: { p: Prefs; onDone: GameProps['on
         <div className="panel scroll-x"><div className="panel-h">{t('Side bets', 'Yan bahisler')}</div>
           <table className="t"><tbody>{sideTrades.map((s, i) => { const pay = s.bet.payout(score[0], score[1]); const pl = s.side === 'buy' ? pay - s.px : s.px - pay; return <tr key={i}><td>{t(s.bet.en, s.bet.tr)}</td><td>{s.side === 'buy' ? t('bought', 'alındı') : t('sold', 'satıldı')} @ {s.px}</td><td className="r mono">{t('paid', 'ödedi')} {pay}</td><td className={`r mono ${pl >= 0 ? 'up' : 'down'}`}>{signed(pl, 2)}</td></tr>; })}</tbody></table>
         </div>
+        <TradeAnalysis d={2} rows={[
+          ...fills.map((f): TradeRow => ({ when: `${f.minute}'`, market: t('A × B', 'A × B'), side: f.side, qty: f.size, px: f.px, fair: f.fair ?? NaN, settle: finalV, ...(f.fair === undefined ? { edge: 0 } : {}) })),
+          ...sideTrades.map((x): TradeRow => ({ when: t('side', 'yan'), market: t(x.bet.en, x.bet.tr), side: x.side, qty: 1, px: x.px, fair: x.fair ?? NaN, settle: x.bet.payout(score[0], score[1]) })),
+        ]} />
       </ResultScreen>
     );
   }
