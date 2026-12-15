@@ -1,15 +1,32 @@
 // Mental Math Practice (Integers / Decimals / Fractions / Full / Custom) and the firm Math Tests
-// (Akuna Capital, All Options, Flow Traders). One question at a time, no skipping, +1 / −1.
-import { useEffect, useMemo, useRef, useState } from 'react';
+// (Akuna Capital, All Options, Flow Traders).
+// Reference mode: one question at a time, no skipping, +1 / −1, the original durations and counts.
+// Coach mode (enhancement): fastest method after each answer, clock paused while reading, hints, adaptive ranges.
+// Custom mode (enhancement): every parameter open, saved configurations.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GameProps } from '../catalog';
 import { choices, genPreset, genQ, isCorrect, PRESET, type GenOpts, type MathQ, type Op } from '../lib/mathgen';
+import { explainMath } from '../lib/mathexplain';
+import { loadAttempts } from '../lib/attempts';
+import { useAttemptLog, useMode } from '../lib/mode';
 import { loadPrefs, savePrefs, useT } from '../lib/store';
 import { sfx } from '../lib/sound';
 import { fmt, mean, mmss, parseNum } from '../lib/util';
-import { Check, Countdown, Field, Keypad, NumBox, ResultScreen, Seg, useNow } from '../ui/kit';
+import { Check, Countdown, Field, Keypad, NumBox, ResultScreen, Seg, useNow, MathText } from '../ui/kit';
+import { CoachCard, ModeNote, SavedConfigs } from '../ui/train';
 
 type Fmt = 'open' | 'mc';
-interface Conf { minutes: number; format: Fmt; count?: number; target?: number; custom?: GenOpts; preset?: keyof typeof PRESET }
+type Feedback = 'end' | 'each' | 'coach';
+interface Conf {
+  minutes: number;            // 0 = no overall clock (then count must be set)
+  format: Fmt; count?: number; target?: number; custom?: GenOpts; preset?: keyof typeof PRESET;
+  perQ?: number;              // seconds per question, 0 = none
+  penalty?: number;           // points lost per wrong answer (original: 1)
+  feedback?: Feedback;
+  adaptive?: boolean;
+  autoNext?: number;          // coach card: continue automatically after n seconds (0 = wait for Enter)
+  review?: MathQ[];           // replay these questions (mistake review)
+}
 
 const TARGETS: Record<string, Record<number, number>> = {
   'mm-int': { 2: 30, 6: 90, 8: 120 }, 'mm-dec': { 2: 10, 6: 30, 8: 40 }, 'mm-frac': { 2: 10, 6: 30, 8: 40 }, 'mm-full': { 2: 15, 6: 45, 8: 60 },
@@ -19,27 +36,55 @@ const FIRM: Record<string, Conf> = {
   'mt-ao': { minutes: 8, format: 'mc', count: 80, preset: 'firm' },
   'mt-flow': { minutes: 6, format: 'mc', count: 60, preset: 'firm' },
 };
-const PRESET_OF: Record<string, keyof typeof PRESET> = { 'mm-int': 'int', 'mm-dec': 'dec', 'mm-frac': 'frac', 'mm-full': 'full' };
+const PRESET_OF: Record<string, keyof typeof PRESET> = { 'mm-int': 'int', 'mm-dec': 'dec', 'mm-frac': 'frac', 'mm-full': 'full', 'mm-custom': 'int' };
+const MATH_GAMES = ['mm-int', 'mm-dec', 'mm-frac', 'mm-full', 'mm-custom', 'mt-akuna', 'mt-ao', 'mt-flow'];
 
-interface Answered { q: MathQ; given: string; ok: boolean; ms: number }
+interface Answered { q: MathQ; given: string; ok: boolean; ms: number; timedOut?: boolean }
+
+/** Wrong answers from all mental-math games that were never answered correctly afterwards. */
+function mistakeQueue(): MathQ[] {
+  const rows = loadAttempts().filter((r) => MATH_GAMES.includes(r.g));
+  const last = new Map<string, (typeof rows)[number]>();
+  for (const r of rows) last.set(r.q, r);
+  return [...last.values()].filter((r) => !r.ok).slice(-60).reverse().map((r) => {
+    const [kind, op] = r.k.split(':') as [MathQ['kind'], MathQ['op']];
+    const v = parseNum(r.a);
+    return { text: r.q, answer: v ?? NaN, display: r.a, kind: kind || 'int', op: op || '+', frac: r.a.includes('/') };
+  }).filter((q) => Number.isFinite(q.answer));
+}
+
+const scaleOpts = (o: GenOpts, lvl: number): GenOpts => lvl === 1 ? o : ({
+  ...o,
+  addRange: [o.addRange[0], Math.max(o.addRange[0] + 9, Math.round(o.addRange[1] * lvl))],
+  mulRange: [o.mulRange[0], Math.max(o.mulRange[0] + 3, Math.round(o.mulRange[1] * lvl))],
+});
 
 export default function MentalMath({ gameId, onFinish }: GameProps) {
   const t = useT();
+  const mode = useMode();
   const firm = FIRM[gameId];
-  const isCustom = gameId === 'mm-custom';
+  const isCustomGame = gameId === 'mm-custom';
+  const baseCustom: GenOpts = { ...PRESET.int, ops: ['+', '-', '×', '÷'] as Op[], addRange: [10, 999], mulRange: [2, 99], decShare: 0.2, decPlaces: 1, fractions: false, missing: false, percent: false, extras: false };
   const [prefs, setPrefs] = useState(() => loadPrefs(gameId, {
-    minutes: isCustom ? 3 : 2, format: 'open' as Fmt,
-    custom: { ...PRESET.int, ops: ['+', '-', '×', '÷'] as Op[], addRange: [10, 999] as [number, number], mulRange: [2, 99] as [number, number], decShare: 0.2, decPlaces: 1 as 1 | 2, fractions: false, missing: false, percent: false, extras: false },
+    minutes: isCustomGame ? 3 : 2, format: 'open' as Fmt,
+    custom: isCustomGame ? baseCustom : { ...(PRESET[PRESET_OF[gameId] ?? 'firm']) },
+    count: 0, perQ: 0, penalty: 1, feedback: 'end' as Feedback, adaptive: true, autoNext: 0,
   }));
   const [phase, setPhase] = useState<'setup' | 'play'>('setup');
   const [conf, setConf] = useState<Conf | null>(null);
   const [runKey, setRunKey] = useState(0);
+  const mistakes = useMemo(() => mistakeQueue(), [phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const start = () => {
+  const start = (review?: MathQ[]) => {
     savePrefs(gameId, prefs);
-    if (firm) setConf(firm);
-    else if (isCustom) setConf({ minutes: prefs.minutes, format: prefs.format, custom: prefs.custom });
-    else setConf({ minutes: prefs.minutes, format: prefs.format, target: TARGETS[gameId]?.[prefs.minutes], preset: PRESET_OF[gameId] });
+    let c: Conf;
+    if (mode === 'custom') c = { minutes: prefs.minutes, format: prefs.format, custom: prefs.custom, count: prefs.count || undefined, perQ: prefs.perQ, penalty: prefs.penalty, feedback: prefs.feedback };
+    else if (firm) c = { ...firm };
+    else if (isCustomGame) c = { minutes: prefs.minutes, format: prefs.format, custom: prefs.custom };
+    else c = { minutes: prefs.minutes, format: prefs.format, target: TARGETS[gameId]?.[prefs.minutes], preset: PRESET_OF[gameId] };
+    if (mode === 'coach') { c.feedback = 'coach'; c.adaptive = prefs.adaptive; c.autoNext = prefs.autoNext; c.target = undefined; }
+    if (review) { c = { minutes: 0, format: 'open', review, count: review.length, feedback: mode === 'reference' ? 'each' : c.feedback === 'end' ? 'each' : c.feedback, penalty: 1 }; }
+    setConf(c);
     setPhase('play');
   };
 
@@ -47,36 +92,38 @@ export default function MentalMath({ gameId, onFinish }: GameProps) {
     const c = prefs.custom;
     const setC = (p: Partial<GenOpts>) => setPrefs({ ...prefs, custom: { ...c, ...p } });
     const toggleOp = (op: Op) => setC({ ops: c.ops.includes(op) ? (c.ops.length > 1 ? c.ops.filter((x) => x !== op) : c.ops) : [...c.ops, op] });
+    const builder = mode === 'custom' || isCustomGame;
     return (
-      <div className="col" style={{ maxWidth: 760 }}>
+      <div className="col" style={{ maxWidth: 820 }}>
+        <ModeNote />
         <div className="panel col">
           <div className="panel-h">{t('Setup', 'Ayarlar')}</div>
-          {firm ? (
+          {firm && mode !== 'custom' ? (
             <p>{t(
               `${firm.count} questions in ${firm.minutes} minutes, ${firm.format === 'open' ? 'typed answers' : 'four answer choices'}, one at a time with no going back. +1 for a right answer, −1 for a wrong one, 0 for questions you do not reach.${firm.target ? ` Target: ${firm.target}.` : ''}`,
               `${firm.minutes} dakikada ${firm.count} soru, ${firm.format === 'open' ? 'cevabı kendiniz yazıyorsunuz' : 'dört şıklı'}, tek tek ve geri dönüş yok. Doğru +1, yanlış −1, ulaşamadığınız soru 0.${firm.target ? ` Hedef: ${firm.target}.` : ''}`)}</p>
           ) : (
             <>
               <Field label={t('Duration', 'Süre')}>
-                {isCustom ? (
-                  <div className="row"><input type="range" min={1} max={15} value={prefs.minutes} onChange={(e) => setPrefs({ ...prefs, minutes: +e.target.value })} style={{ flex: 1 }} /><span className="mono">{prefs.minutes} {t('min', 'dk')}</span></div>
+                {builder ? (
+                  <div className="row"><input type="range" min={mode === 'custom' ? 0 : 1} max={30} value={prefs.minutes} onChange={(e) => setPrefs({ ...prefs, minutes: +e.target.value })} style={{ flex: 1 }} /><span className="mono">{prefs.minutes ? `${prefs.minutes} ${t('min', 'dk')}` : t('no clock', 'süresiz')}</span></div>
                 ) : <Seg value={prefs.minutes} options={[2, 6, 8].map((m) => ({ v: m, label: `${m} ${t('min', 'dk')}` }))} onChange={(v) => setPrefs({ ...prefs, minutes: v })} />}
               </Field>
               <Field label={t('Answer format', 'Cevap biçimi')}>
                 <Seg value={prefs.format} options={[{ v: 'open', label: t('Open ended (type)', 'Açık uçlu (yaz)') }, { v: 'mc', label: t('Multiple choice', 'Çoktan seçmeli') }]} onChange={(v) => setPrefs({ ...prefs, format: v })} />
               </Field>
-              {!isCustom && TARGETS[gameId] && <p className="muted">{t('Target', 'Hedef')}: <b className="mono">{TARGETS[gameId][prefs.minutes]}</b> · {t('endless stream, no skipping, +1 / −1', 'sınırsız akış, atlama yok, +1 / −1')}</p>}
-              {isCustom && (
+              {!builder && TARGETS[gameId] && mode === 'reference' && <p className="muted">{t('Target', 'Hedef')}: <b className="mono">{TARGETS[gameId][prefs.minutes]}</b> · {t('endless stream, no skipping, +1 / −1', 'sınırsız akış, atlama yok, +1 / −1')}</p>}
+              {builder && (
                 <>
                   <Field label={t('Operators', 'İşlemler')}>
                     <div className="row">{(['+', '-', '×', '÷'] as Op[]).map((op) => <button key={op} className={`btn sm ${c.ops.includes(op) ? 'sel' : ''}`} onClick={() => toggleOp(op)}>{op === '-' ? '−' : op}</button>)}</div>
                   </Field>
                   <div className="grid2">
-                    <Field label={t('+ / − range', '+ / − aralığı')}>
-                      <div className="row"><NumBox value={String(c.addRange[0])} onChange={(s) => setC({ addRange: [Math.max(0, +s || 0), c.addRange[1]] })} width={100} /> – <NumBox value={String(c.addRange[1])} onChange={(s) => setC({ addRange: [c.addRange[0], Math.max(1, +s || 1)] })} width={100} /></div>
+                    <Field label={<span className="tip" title={t('Both operands of + and − are drawn from this range.', '+ ve − işlemlerinin iki terimi bu aralıktan seçilir.')}>{t('+ / − range', '+ / − aralığı')}</span>}>
+                      <div className="row"><NumBox value={String(c.addRange[0])} onChange={(s) => setC({ addRange: [Math.max(0, +s || 0), c.addRange[1]] })} width={90} /> – <NumBox value={String(c.addRange[1])} onChange={(s) => setC({ addRange: [c.addRange[0], Math.max(1, +s || 1)] })} width={90} /></div>
                     </Field>
-                    <Field label={t('× / ÷ range', '× / ÷ aralığı')}>
-                      <div className="row"><NumBox value={String(c.mulRange[0])} onChange={(s) => setC({ mulRange: [Math.max(1, +s || 1), c.mulRange[1]] })} width={100} /> – <NumBox value={String(c.mulRange[1])} onChange={(s) => setC({ mulRange: [c.mulRange[0], Math.max(2, +s || 2)] })} width={100} /></div>
+                    <Field label={<span className="tip" title={t('The first factor of × (and the quotient of ÷) is drawn from this range.', '× işleminin ilk çarpanı (ve ÷ bölümü) bu aralıktan seçilir.')}>{t('× / ÷ range', '× / ÷ aralığı')}</span>}>
+                      <div className="row"><NumBox value={String(c.mulRange[0])} onChange={(s) => setC({ mulRange: [Math.max(1, +s || 1), c.mulRange[1]] })} width={90} /> – <NumBox value={String(c.mulRange[1])} onChange={(s) => setC({ mulRange: [c.mulRange[0], Math.max(2, +s || 2)] })} width={90} /></div>
                     </Field>
                   </div>
                   <Field label={`${t('Share with decimals', 'Ondalıklı soru payı')}: ${Math.round(c.decShare * 100)}%`}>
@@ -88,24 +135,65 @@ export default function MentalMath({ gameId, onFinish }: GameProps) {
                     <Check checked={c.fractions} onChange={(b) => setC({ fractions: b })}>{t('Fractions', 'Kesirler')}</Check>
                     <Check checked={c.missing} onChange={(b) => setC({ missing: b })}>{t('Missing operand', 'Eksik terim')}</Check>
                     <Check checked={c.percent} onChange={(b) => setC({ percent: b })}>{t('Percentages', 'Yüzdeler')}</Check>
+                    {mode === 'custom' && <Check checked={!!c.extras} onChange={(b) => setC({ extras: b })}>{t('Squares, ×11, ×25, two-step', 'Kareler, ×11, ×25, iki adımlı')}</Check>}
+                    {mode === 'custom' && <Check checked={!!c.negatives} onChange={(b) => setC({ negatives: b })}>{t('Negative results', 'Negatif sonuçlar')}</Check>}
                   </div>
                 </>
               )}
+              {mode === 'custom' && (
+                <>
+                  <div className="grid2">
+                    <Field label={<span className="tip" title={t('0 = keep going until the clock ends.', '0 = süre bitene kadar devam.')}>{t('Number of questions', 'Soru sayısı')}</span>}>
+                      <NumBox value={String(prefs.count)} onChange={(s) => setPrefs({ ...prefs, count: Math.max(0, Math.round(+s || 0)) })} width={90} />
+                    </Field>
+                    <Field label={<span className="tip" title={t('A question not answered in time counts as wrong. 0 = no limit.', 'Süresinde cevaplanmayan soru yanlış sayılır. 0 = limit yok.')}>{t('Seconds per question', 'Soru başına saniye')}</span>}>
+                      <NumBox value={String(prefs.perQ)} onChange={(s) => setPrefs({ ...prefs, perQ: Math.max(0, +s || 0) })} width={90} />
+                    </Field>
+                    <Field label={<span className="tip" title={t('Points taken off for each wrong answer. The original tests use 1.', 'Her yanlış için düşülen puan. Orijinal testlerde 1.')}>{t('Penalty per wrong', 'Yanlış başına ceza')}</span>}>
+                      <Seg value={prefs.penalty} options={[0, 0.25, 0.5, 1, 2].map((v) => ({ v, label: String(v) }))} onChange={(v) => setPrefs({ ...prefs, penalty: v })} />
+                    </Field>
+                    <Field label={t('Feedback', 'Geri bildirim')}>
+                      <Seg value={prefs.feedback} options={[{ v: 'end', label: t('At the end', 'Sonda') }, { v: 'each', label: t('After each', 'Her sorudan sonra') }, { v: 'coach', label: t('With method', 'Yöntemiyle') }]} onChange={(v) => setPrefs({ ...prefs, feedback: v })} />
+                    </Field>
+                  </div>
+                  {prefs.minutes === 0 && !prefs.count && <div className="banner">{t('With no clock, set a number of questions.', 'Süre yoksa soru sayısı girin.')}</div>}
+                  <SavedConfigs family="mental" current={prefs} onLoad={(c) => setPrefs({ ...prefs, ...c })} />
+                </>
+              )}
+              {mode === 'coach' && (
+                <div className="row">
+                  <Check checked={prefs.adaptive} onChange={(b) => setPrefs({ ...prefs, adaptive: b })}>{t('Adaptive difficulty (ranges grow when you are fast and right)', 'Uyarlanabilir zorluk (hızlı ve doğruysanız aralıklar büyür)')}</Check>
+                  <span className="muted">{t('Continue after', 'Şu süre sonra devam')}</span>
+                  <Seg value={prefs.autoNext} options={[{ v: 0, label: 'Enter' }, { v: 3, label: '3 s' }, { v: 6, label: '6 s' }]} onChange={(v) => setPrefs({ ...prefs, autoNext: v })} />
+                </div>
+              )}
             </>
           )}
-          <div className="muted" style={{ fontSize: 12.5 }}>{t('Fractions can be typed as 3/4 or 5 1/2. No calculator; pen and paper are fine.', 'Kesirleri 3/4 veya 5 1/2 olarak yazabilirsiniz. Hesap makinesi yok; kâğıt kalem serbest.')}</div>
-          <div><button className="btn primary lg" onClick={start}>{t('Start', 'Başla')}</button></div>
+          <div className="muted" style={{ fontSize: 12.5 }}>{t('Fractions can be typed as 3/4 or 5 1/2. Enter submits. With multiple choice, keys 1–4 pick an answer. No calculator; pen and paper are fine.', 'Kesirleri 3/4 veya 5 1/2 olarak yazabilirsiniz. Enter gönderir. Çoktan seçmelide 1–4 tuşları şık seçer. Hesap makinesi yok; kâğıt kalem serbest.')}</div>
+          <div className="row">
+            <button className="btn primary lg" disabled={mode === 'custom' && prefs.minutes === 0 && !prefs.count} onClick={() => start()}>{t('Start', 'Başla')}</button>
+            <button className="btn" disabled={!mistakes.length} onClick={() => start(mistakes)} title={t('Replays questions you got wrong in any mental math game and have not yet answered correctly.', 'Herhangi bir zihinden matematik oyununda yanlış yapıp henüz doğru cevaplamadığınız soruları tekrar sorar.')}>{t('Review my mistakes', 'Hatalarımı tekrar et')} ({mistakes.length})</button>
+          </div>
         </div>
       </div>
     );
   }
-  return <Runner key={runKey} conf={conf!} onDone={onFinish} onAgain={() => setRunKey((k) => k + 1)} onSetup={() => setPhase('setup')} />;
+  return <Runner key={runKey} conf={conf!} onDone={onFinish} onAgain={() => setRunKey((k) => k + 1)} onSetup={() => setPhase('setup')} onReview={(qs) => { setConf({ minutes: 0, format: 'open', review: qs, count: qs.length, feedback: 'each', penalty: 1 }); setRunKey((k) => k + 1); }} />;
 }
 
-function Runner({ conf, onDone, onAgain, onSetup }: { conf: Conf; onDone: (r: { score: number; label: string; detail: string }) => void; onAgain: () => void; onSetup: () => void }) {
+function Runner({ conf, onDone, onAgain, onSetup, onReview }: { conf: Conf; onDone: (r: { score: number; label: string; detail: string }) => void; onAgain: () => void; onSetup: () => void; onReview: (qs: MathQ[]) => void }) {
   const t = useT();
-  const gen = useMemo(() => () => (conf.custom ? genQ(conf.custom) : genPreset(conf.preset!)), [conf]);
-  const [endAt] = useState(() => Date.now() + conf.minutes * 60_000);
+  const log$ = useAttemptLog();
+  const [lvl, setLvl] = useState(1);
+  const reviewIdx = useRef(0);
+  const gen = useCallback((): MathQ => {
+    if (conf.review) return conf.review[Math.min(reviewIdx.current++, conf.review.length - 1)];
+    if (conf.custom) return genQ(scaleOpts(conf.custom, lvl));
+    if (lvl !== 1 && conf.preset !== 'frac') return genQ(scaleOpts(PRESET[conf.preset!], lvl));
+    return genPreset(conf.preset!);
+  }, [conf, lvl]);
+  const startedAt = useRef(Date.now());
+  const [endAt, setEndAt] = useState(() => (conf.minutes ? Date.now() + conf.minutes * 60_000 : Infinity));
   const [q, setQ] = useState<MathQ>(gen);
   const [opts, setOpts] = useState<string[]>(() => []);
   const [val, setVal] = useState('');
@@ -113,15 +201,22 @@ function Runner({ conf, onDone, onAgain, onSetup }: { conf: Conf; onDone: (r: { 
   const [shownAt, setShownAt] = useState(Date.now());
   const [flash, setFlash] = useState<'' | 'flash-up' | 'flash-down'>('');
   const [over, setOver] = useState(false);
-  const now = useNow(250, !over);
+  const [card, setCard] = useState<{ a: Answered; at: number } | null>(null);
+  const [hint, setHint] = useState(false);
+  const now = useNow(100, !over && !card);
   const reported = useRef(false);
+  const penalty = conf.penalty ?? 1;
+  const coach = conf.feedback === 'coach';
 
   useEffect(() => { if (conf.format === 'mc') setOpts(choices(q)); }, [q, conf.format]);
   const finished = over || now >= endAt || (conf.count !== undefined && log.length >= conf.count);
-  useEffect(() => { if (finished && !over) setOver(true); }, [finished, over]);
+  useEffect(() => { if (finished && !over && !card) setOver(true); }, [finished, over, card]);
 
-  const score = log.filter((a) => a.ok).length - log.filter((a) => !a.ok).length;
-  const label = conf.custom ? `${conf.minutes} min · ${conf.format} · ${conf.custom.ops.join('')}${conf.custom.fractions ? ' frac' : ''}${conf.custom.decShare ? ` dec${Math.round(conf.custom.decShare * 100)}%` : ''}` : `${conf.count ? `${conf.count}q · ` : ''}${conf.minutes} min · ${conf.format === 'open' ? 'open' : 'multiple choice'}`;
+  const nOk = log.filter((a) => a.ok).length;
+  const score = Math.round((nOk - penalty * (log.length - nOk)) * 100) / 100;
+  const label = conf.review ? 'mistake review'
+    : conf.custom ? `${conf.minutes ? `${conf.minutes} min` : 'untimed'} · ${conf.count ? `${conf.count}q · ` : ''}${conf.format} · ${conf.custom.ops.join('')}${conf.custom.fractions ? ' frac' : ''}${conf.custom.decShare ? ` dec${Math.round(conf.custom.decShare * 100)}%` : ''}${conf.perQ ? ` · ${conf.perQ}s/q` : ''}${penalty !== 1 ? ` · pen ${penalty}` : ''}`
+      : `${conf.count ? `${conf.count}q · ` : ''}${conf.minutes} min · ${conf.format === 'open' ? 'open' : 'multiple choice'}`;
 
   useEffect(() => {
     if (over && !reported.current) {
@@ -131,61 +226,112 @@ function Runner({ conf, onDone, onAgain, onSetup }: { conf: Conf; onDone: (r: { 
     }
   }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const submit = (given: string) => {
-    if (over || !given.trim()) return;
-    const ok = isCorrect(q, parseNum(given));
+  const next = useCallback(() => {
+    setCard((c) => {
+      if (c) setEndAt((e) => (Number.isFinite(e) ? e + (Date.now() - c.at) : e)); // the clock did not run while the card was open
+      return null;
+    });
+    setVal(''); setHint(false); setQ(gen()); setShownAt(Date.now());
+  }, [gen]);
+
+  const submit = (given: string, timedOut = false) => {
+    if (over || card || (!given.trim() && !timedOut)) return;
+    const ok = !timedOut && isCorrect(q, parseNum(given));
     ok ? sfx.good() : sfx.bad();
+    const ms = Date.now() - shownAt;
+    const a: Answered = { q, given, ok, ms, timedOut };
+    setLog((l) => [...l, a]);
+    log$({ k: `${q.kind}:${q.op}`, d: conf.preset ?? 'custom', q: q.text, a: q.display, u: given, ok, ms, c: label });
+    // adaptive difficulty: last five answers decide
+    if (conf.adaptive) {
+      const last = [...log, a].slice(-5);
+      if (last.length === 5) {
+        const acc = last.filter((x) => x.ok).length;
+        if (acc === 5 && mean(last.map((x) => x.ms)) < 6000) setLvl((v) => Math.min(3, v * 1.25));
+        else if (acc <= 3) setLvl((v) => Math.max(0.4, v / 1.25));
+      }
+    }
     setFlash(ok ? 'flash-up' : 'flash-down');
-    setLog((l) => [...l, { q, given, ok, ms: Date.now() - shownAt }]);
-    setVal(''); setQ(gen()); setShownAt(Date.now());
     setTimeout(() => setFlash(''), 400);
+    if (coach) { setCard({ a, at: Date.now() }); return; }
+    setVal(''); setHint(false); setQ(gen()); setShownAt(Date.now());
   };
+
+  // per-question time limit
+  useEffect(() => { if (conf.perQ && !card && !over && now - shownAt > conf.perQ * 1000) submit(val, true); }, [now]); // eslint-disable-line react-hooks/exhaustive-deps
+  // number keys pick multiple-choice answers
+  useEffect(() => {
+    if (conf.format !== 'mc' || over || card) return;
+    const h = (e: KeyboardEvent) => { const i = +e.key - 1; if (i >= 0 && i < opts.length && !(e.target instanceof HTMLInputElement)) submit(opts[i]); };
+    window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (over) {
     const ok = log.filter((a) => a.ok).length;
-    const byOp = new Map<string, number[]>();
-    for (const a of log) { const k = `${a.q.kind}:${a.q.op}`; (byOp.get(k) || byOp.set(k, []).get(k)!).push(a.ms); }
+    const byOp = new Map<string, Answered[]>();
+    for (const a of log) { const k = `${a.q.kind}:${a.q.op}`; (byOp.get(k) || byOp.set(k, []).get(k)!).push(a); }
+    const wrong = log.filter((a) => !a.ok).map((a) => a.q);
+    const typeName = (k: string) => k.replace('int:', t('integer ', 'tam sayı ')).replace('dec:', t('decimal ', 'ondalık ')).replace('frac:', t('fraction ', 'kesir ')).replace('pct:%', t('percent', 'yüzde'));
     return (
       <ResultScreen
         score={score} scoreLabel={conf.target ? `${t('Target', 'Hedef')} ${conf.target} · ${score >= conf.target ? t('target reached', 'hedefe ulaşıldı') : t('below target', 'hedefin altında')}` : undefined}
-        tiles={[{ k: t('Correct', 'Doğru'), v: ok, cls: 'up' }, { k: t('Wrong', 'Yanlış'), v: log.length - ok, cls: 'down' }, { k: t('Answered', 'Cevaplanan'), v: log.length }, { k: t('Sec / question', 'Sn / soru'), v: fmt(mean(log.map((a) => a.ms)) / 1000, 1) }]}
+        tiles={[{ k: t('Correct', 'Doğru'), v: ok, cls: 'up' }, { k: t('Wrong', 'Yanlış'), v: log.length - ok, cls: 'down' }, { k: t('Answered', 'Cevaplanan'), v: log.length },
+          { k: t('Accuracy', 'İsabet'), v: log.length ? `${fmt((ok / log.length) * 100, 0)}%` : '—' },
+          { k: t('Sec / question', 'Sn / soru'), v: fmt(mean(log.map((a) => a.ms)) / 1000, 2) },
+          { k: t('Correct / min', 'Doğru / dk'), v: log.length ? fmt(ok / (log.reduce((s, a) => s + a.ms, 0) / 60000), 1) : '—' }]}
         onAgain={onAgain} onSetup={onSetup}
       >
+        {wrong.length > 0 && <div><button className="btn" onClick={() => onReview(wrong)}>{t('Practise the ones I missed', 'Kaçırdıklarımı çalış')} ({wrong.length})</button></div>}
         <div className="panel scroll-x">
-          <div className="panel-h">{t('Average time by question type', 'Soru tipine göre ortalama süre')}</div>
-          <table className="t"><thead><tr><th>{t('Type', 'Tip')}</th><th className="r">n</th><th className="r">{t('Avg s', 'Ort. sn')}</th></tr></thead>
-            <tbody>{[...byOp.entries()].sort((a, b) => mean(b[1]) - mean(a[1])).map(([k, ms]) => <tr key={k}><td className="mono">{k.replace('int:', t('integer ', 'tam sayı ')).replace('dec:', t('decimal ', 'ondalık ')).replace('frac:', t('fraction ', 'kesir ')).replace('pct:%', t('percent', 'yüzde'))}</td><td className="r mono">{ms.length}</td><td className="r mono">{fmt(mean(ms) / 1000, 1)}</td></tr>)}</tbody></table>
+          <div className="panel-h">{t('By question type', 'Soru tipine göre')}</div>
+          <table className="t"><thead><tr><th>{t('Type', 'Tip')}</th><th className="r">n</th><th className="r">{t('Accuracy', 'İsabet')}</th><th className="r">{t('Avg s', 'Ort. sn')}</th><th className="r">{t('Median s', 'Medyan sn')}</th></tr></thead>
+            <tbody>{[...byOp.entries()].sort((a, b) => mean(b[1].map((x) => x.ms)) - mean(a[1].map((x) => x.ms))).map(([k, as]) => {
+              const ms = as.map((x) => x.ms).sort((a, b) => a - b);
+              return <tr key={k}><td className="mono">{typeName(k)}</td><td className="r mono">{as.length}</td><td className="r mono">{fmt((as.filter((x) => x.ok).length / as.length) * 100, 0)}%</td><td className="r mono">{fmt(mean(ms) / 1000, 1)}</td><td className="r mono">{fmt(ms[Math.floor(ms.length / 2)] / 1000, 1)}</td></tr>;
+            })}</tbody></table>
         </div>
         <div className="panel scroll-x">
-          <div className="panel-h">{t('Review', 'İnceleme')}</div>
-          <table className="t"><thead><tr><th>#</th><th>{t('Question', 'Soru')}</th><th className="r">{t('You', 'Siz')}</th><th className="r">{t('Answer', 'Cevap')}</th><th className="r">s</th></tr></thead>
-            <tbody>{log.map((a, i) => <tr key={i}><td className="faint">{i + 1}</td><td className="mono">{a.q.text}</td><td className={`r mono ${a.ok ? 'up' : 'down'}`}>{a.given}</td><td className="r mono">{a.q.display}</td><td className="r mono faint">{fmt(a.ms / 1000, 1)}</td></tr>)}</tbody></table>
+          <div className="panel-h">{t('Review with the fastest method', 'En hızlı yöntemle inceleme')}</div>
+          <table className="t"><thead><tr><th>#</th><th>{t('Question', 'Soru')}</th><th className="r">{t('You', 'Siz')}</th><th className="r">{t('Answer', 'Cevap')}</th><th className="r">s</th><th>{t('Fastest way', 'En hızlı yol')}</th></tr></thead>
+            <tbody>{log.map((a, i) => { const ex = explainMath(a.q.text, a.q.display); return <tr key={i}><td className="faint">{i + 1}</td><td className="mono">{a.q.text}</td><td className={`r mono ${a.ok ? 'up' : 'down'}`}>{a.timedOut ? t('time', 'süre') : a.given}</td><td className="r mono">{a.q.display}</td><td className="r mono faint">{fmt(a.ms / 1000, 1)}</td><td className="muted" style={{ fontSize: 12.5, minWidth: 260 }}>{ex ? <MathText text={t(ex.fast[0], ex.fast[1])} /> : ''}</td></tr>; })}</tbody></table>
         </div>
       </ResultScreen>
     );
   }
 
+  const ex = card || hint ? explainMath((card ? card.a.q : q).text, (card ? card.a.q : q).display) : null;
+  const elapsed = (Number.isFinite(endAt) ? now - (endAt - conf.minutes * 60_000) : now - startedAt.current) / 1000;
+  const last = log[log.length - 1];
   return (
-    <div className="col" style={{ maxWidth: 620, margin: '0 auto' }}>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <Countdown endAt={endAt} now={now} warn={15} />
+    <div className="col" style={{ maxWidth: 640, margin: '0 auto' }}>
+      <div className="row run-bar">
+        {Number.isFinite(endAt) ? <Countdown endAt={endAt} now={card ? card.at : now} warn={15} /> : <span className="timer">{mmss(elapsed)}</span>}
         <span className="mono">{conf.count ? `${log.length + 1} / ${conf.count}` : `#${log.length + 1}`}</span>
+        {conf.perQ ? <span className="mono faint">{Math.max(0, conf.perQ - (now - shownAt) / 1000).toFixed(1)} s</span> : null}
+        {conf.adaptive && <span className="pill" title={t('Range multiplier set by your last five answers', 'Son beş cevabınıza göre aralık çarpanı')}>{t('level', 'seviye')} ×{fmt(lvl, 2)}</span>}
         <span className="mono">{t('Score', 'Skor')} <b className={score >= 0 ? 'up' : 'down'}>{score}</b>{conf.target ? <span className="faint"> / {conf.target}</span> : null}</span>
       </div>
       <div className={`panel ${flash}`}>
-        <div className="qbig">{q.text.includes('?') ? q.text : `${q.text} = ?`}</div>
-        {conf.format === 'open' ? (
+        <div className="qbig">{(card ? card.a.q : q).text.includes('?') ? (card ? card.a.q : q).text : `${(card ? card.a.q : q).text} = ?`}</div>
+        {card ? (
+          <CoachCard ok={card.a.ok} given={card.a.timedOut ? '' : card.a.given} answer={card.a.q.display} fast={ex?.fast} std={ex?.std} rule={ex?.rule} onNext={next} autoNext={conf.autoNext} />
+        ) : conf.format === 'open' ? (
           <div className="col">
             <div className="row"><div className="grow"><NumBox value={val} onChange={setVal} onEnter={() => submit(val)} big autoFocus padOnly placeholder={q.frac ? 'a/b' : ''} /></div><button className="btn primary lg" onClick={() => submit(val)}>↵</button></div>
             <Keypad value={val} onChange={setVal} onEnter={() => submit(val)} allowFrac={!!q.frac || q.kind === 'frac'} />
           </div>
         ) : (
-          <div className="choices">{opts.map((o, i) => <button key={o + i} className="btn" onClick={() => submit(o)}>{o}</button>)}</div>
+          <div className="choices">{opts.map((o, i) => <button key={o + i} className="btn" onClick={() => submit(o)}><span className="faint mono" style={{ marginRight: 8 }}>{i + 1}</span>{o}</button>)}</div>
+        )}
+        {coach && !card && (hint && ex ? <div className="hint"><MathText text={t(ex.fast[0].split(':')[0], ex.fast[1].split(':')[0])} />…</div>
+          : <button className="btn ghost sm" style={{ marginTop: 8 }} onClick={() => setHint(true)}>{t('Hint', 'İpucu')}</button>)}
+        {conf.feedback === 'each' && last && !card && (
+          <div className={`last-strip ${last.ok ? 'up' : 'down'}`}>{last.ok ? '✓' : '✗'} <span className="mono">{last.q.text} = {last.q.display}</span>{!last.ok && <span className="faint"> · {t('you', 'siz')}: {last.timedOut ? t('time', 'süre') : last.given}</span>}</div>
         )}
       </div>
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <span className="faint" style={{ fontSize: 12 }}>{t('Elapsed', 'Geçen')} {mmss((now - (endAt - conf.minutes * 60_000)) / 1000)}</span>
-        <button className="btn sm ghost" onClick={() => setOver(true)}>{t('Finish now', 'Şimdi bitir')}</button>
+        <span className="faint" style={{ fontSize: 12 }}>{t('Elapsed', 'Geçen')} {mmss(elapsed)}</span>
+        <button className="btn sm ghost" onClick={() => { setCard(null); setOver(true); }}>{t('Finish now', 'Şimdi bitir')}</button>
       </div>
     </div>
   );

@@ -1,0 +1,80 @@
+// Shared training widgets used by the question-based games: mode notes, coach feedback card,
+// saved configurations and the "last answer" strip.
+import { useEffect, useState, type ReactNode } from 'react';
+import type { B } from '../catalog';
+import { loadPrefs, savePrefs, useT } from '../lib/store';
+import { MODES, useMode } from '../lib/mode';
+import { MathText } from './kit';
+
+/** One line under a setup panel saying which mode is active and what it changes. */
+export function ModeNote({ extra }: { extra?: ReactNode }) {
+  const t = useT(); const mode = useMode();
+  const m = MODES.find((x) => x.id === mode)!;
+  return (
+    <div className={`mode-note m-${mode}`}>
+      <b>{t(m.name[0], m.name[1])}</b>
+      <span>{t(m.desc[0], m.desc[1])}</span>
+      {extra}
+    </div>
+  );
+}
+
+/** Coach feedback after an answer: right/wrong, the answer, the fastest method and the written method. */
+export function CoachCard({ ok, given, answer, fast, std, rule, onNext, autoNext }: {
+  ok: boolean; given: string; answer: string; fast?: B; std?: B; rule?: B; onNext: () => void; autoNext?: number;
+}) {
+  const t = useT();
+  const [left, setLeft] = useState(autoNext || 0);
+  useEffect(() => {
+    if (!autoNext) return;
+    const end = Date.now() + autoNext * 1000;
+    const id = setInterval(() => { const l = Math.max(0, (end - Date.now()) / 1000); setLeft(l); if (l <= 0) { clearInterval(id); onNext(); } }, 100);
+    return () => clearInterval(id);
+  }, [autoNext]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onNext(); } };
+    // attach on the next tick so the Enter that submitted the answer does not also skip the card
+    const id = setTimeout(() => window.addEventListener('keydown', h), 50);
+    return () => { clearTimeout(id); window.removeEventListener('keydown', h); };
+  }, [onNext]);
+  return (
+    <div className={`coach-card ${ok ? 'ok' : 'bad'}`} role="status">
+      <div className="cc-head">
+        <b className={ok ? 'up' : 'down'}>{ok ? t('Correct', 'Doğru') : t('Not quite', 'Yanlış')}</b>
+        {!ok && <span className="mono">{t('You', 'Siz')}: {given || '—'}</span>}
+        <span className="mono">{t('Answer', 'Cevap')}: <b className="gold">{answer}</b></span>
+        <span className="sp" />
+        <button className="btn primary sm" onClick={onNext} autoFocus>{t('Next', 'Sonraki')} ↵{autoNext ? ` (${Math.ceil(left)})` : ''}</button>
+      </div>
+      {fast && <div className="cc-row"><span className="k">{t('Fastest way', 'En hızlı yol')}</span><span><MathText text={t(fast[0], fast[1])} /></span></div>}
+      {std && <div className="cc-row"><span className="k">{t('Written method', 'Yazılı yöntem')}</span><span className="muted"><MathText text={t(std[0], std[1])} /></span></div>}
+      {rule && <div className="cc-row"><span className="k">{t('Rule', 'Kural')}</span><span className="mono">{t(rule[0], rule[1])}</span></div>}
+    </div>
+  );
+}
+
+/** Named, saved configurations for Custom mode (stored with the game's own preferences key). */
+export function SavedConfigs<T extends object>({ family, current, onLoad }: { family: string; current: T; onLoad: (c: T) => void }) {
+  const t = useT();
+  const [list, setList] = useState<{ name: string; conf: T }[]>(() => loadPrefs(`configs.${family}`, { list: [] as { name: string; conf: T }[] }).list);
+  const [name, setName] = useState('');
+  const save = (l: typeof list) => { setList(l); savePrefs(`configs.${family}`, { list: l }); };
+  return (
+    <div className="saved-cfg">
+      <span className="muted">{t('Saved configurations', 'Kayıtlı ayarlar')}</span>
+      {list.map((c) => (
+        <span key={c.name} className="cfg-chip">
+          <button className="btn sm" onClick={() => onLoad(c.conf)} title={t('Load', 'Yükle')}>{c.name}</button>
+          <button className="btn sm ghost" aria-label={t('Delete', 'Sil')} title={t('Delete', 'Sil')} onClick={() => save(list.filter((x) => x.name !== c.name))}>×</button>
+        </span>
+      ))}
+      <input className="field" style={{ width: 160 }} placeholder={t('Name this setup', 'Bu ayara ad verin')} value={name} onChange={(e) => setName(e.target.value)} />
+      <button className="btn sm" disabled={!name.trim()} onClick={() => { save([...list.filter((x) => x.name !== name.trim()), { name: name.trim(), conf: current }]); setName(''); }}>{t('Save', 'Kaydet')}</button>
+    </div>
+  );
+}
+
+/** Small parameter label with a tooltip (title + dotted underline). */
+export function Tip({ label, tip }: { label: ReactNode; tip: string }) {
+  return <span className="tip" title={tip} tabIndex={0}>{label}</span>;
+}

@@ -4,6 +4,7 @@ import raw from '../content/library/questions.json';
 import { loadPrefs, loadQMarks, saveQMarks, savePrefs, useLang, useT, type QMarks, type QStatus } from '../lib/store';
 import { shuffle } from '../lib/util';
 import { Seg, Tex } from '../ui/kit';
+import { srsUpdate } from '../lib/srs';
 import { Md, registerImages } from '../ui/Md';
 import { NO_FILTER, type IqFilter, type IqTab, type LibNav, type LibView } from './nav';
 
@@ -35,6 +36,7 @@ const subs = new Set<() => void>();
 export function setMark(id: number, s: QStatus | null) {
   marks = { ...marks };
   if (s) marks[id] = { s, ts: Date.now() }; else delete marks[id];
+  srsUpdate(id, s);
   saveQMarks(marks); subs.forEach((f) => f());
 }
 export const useMarks = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => marks);

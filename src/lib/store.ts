@@ -43,7 +43,7 @@ export function loadHistory(): History {
 export function addResult(gameId: string, r: Result): History {
   const h = loadHistory();
   (h[gameId] ||= []).push(r);
-  if (h[gameId].length > 500) h[gameId] = h[gameId].slice(-500);
+  if (h[gameId].length > 5000) h[gameId] = h[gameId].slice(-5000);
   safeSet(`${KEY}.history`, JSON.stringify(h));
   return h;
 }

@@ -9,4 +9,14 @@ export interface Rules {
   tricks: B[];
   mistakes?: B[];
   example?: B;
+  // ---- education extensions (upgrade, Dec 2026) ----
+  origin?: B;                   // what is original (source site) and what Spread Desk adds
+  why?: B;                      // why firms use this exercise
+  params?: { n: B; v: string; d: B }[];   // every parameter: name, value/range, meaning
+  vars?: { s: string; d: B }[]; // variable definitions (TeX symbol, meaning)
+  derivation?: B;               // derivation of the key formula
+  levels?: { beginner?: B[]; intermediate?: B[]; advanced?: B[] };
+  time?: B[];                   // time management
+  edge?: B[];                   // edge cases
+  practice?: { q: B; a: string[]; tol?: number; w: B }[];  // self-check questions with working
 }

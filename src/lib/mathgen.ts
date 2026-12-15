@@ -37,6 +37,7 @@ export interface GenOpts {
   missing: boolean;             // allow "a ○ ? = c"
   percent: boolean;
   extras?: boolean;             // squares, ×11/×25 tricks, two-step expressions, "x is ?% of y"
+  negatives?: boolean;          // allow negative results in subtraction (enhancement, Custom mode)
 }
 
 export const PRESET: Record<'int' | 'dec' | 'frac' | 'full' | 'firm', GenOpts> = {
@@ -53,7 +54,7 @@ function intQ(o: GenOpts): MathQ {
   let a: number, b: number, c: number;
   switch (op) {
     case '+': a = randInt(lo, hi); b = randInt(lo, hi); c = a + b; break;
-    case '-': a = randInt(lo, hi); b = randInt(lo, hi); if (b > a) [a, b] = [b, a]; c = a - b; break;
+    case '-': a = randInt(lo, hi); b = randInt(lo, hi); if (b > a && !o.negatives) [a, b] = [b, a]; c = a - b; break;
     case '×': a = randInt(mlo, mhi); b = mhi > 20 ? randInt(2, rand() < 0.6 ? 9 : 19) : randInt(mlo, mhi); c = a * b; break;
     default: b = randInt(Math.max(2, mlo), Math.min(mhi, 25)); c = randInt(2, mhi > 20 ? 40 : mhi); a = b * c; // a ÷ b = c
   }
@@ -75,7 +76,7 @@ function decQ(o: GenOpts): MathQ {
   const [lo, hi] = o.addRange;
   switch (op) {
     case '+': a = randInt(lo * f, hi * f) / f; b = randInt(lo * f / 10, hi * f) / f; c = a + b; break;
-    case '-': a = randInt(lo * f, hi * f) / f; b = randInt(lo * f / 10, hi * f) / f; if (b > a) [a, b] = [b, a]; c = a - b; break;
+    case '-': a = randInt(lo * f, hi * f) / f; b = randInt(lo * f / 10, hi * f) / f; if (b > a && !o.negatives) [a, b] = [b, a]; c = a - b; break;
     case '×': {
       // one decimal factor × small integer, or two one-place decimals
       if (rand() < 0.5) { a = randInt(11, 99) / 10 ** randInt(1, p); b = randInt(2, 12); }
@@ -151,7 +152,7 @@ function genQRaw(o: GenOpts): MathQ {
   if (rand() < o.decShare) return decQ(o);
   return intQ(o);
 }
-const poolOf = (o: GenOpts) => `math:${o.ops.join('')}:${o.addRange}:${o.mulRange}:${o.decShare}:${o.fractions}:${o.percent}:${o.extras ?? false}`;
+const poolOf = (o: GenOpts) => `math:${o.ops.join('')}:${o.addRange}:${o.mulRange}:${o.decShare}:${o.fractions}:${o.percent}:${o.extras ?? false}${o.negatives ? ':neg' : ''}`;
 
 /** A question that has not been asked recently (the last ~1,500 are remembered across sessions). */
 export function genQ(o: GenOpts): MathQ {
