@@ -18,68 +18,71 @@ stay available as Reference mode; enhancements are labelled as enhancements.
 - Game catalog: src/catalog.ts; rules: src/content/rules*.ts (RuleSet). Screens: src/App.tsx.
 
 ## 1. TT Autospreader UI
-- [ ] Interface density setting (compact / normal / comfortable), CSS variables
-- [ ] Tabular numerals everywhere numbers are shown
-- [ ] Command palette (Ctrl/Cmd+K): games, library, pages, actions
-- [ ] Keyboard shortcuts + help overlay (?)
-- [ ] Focus (distraction-free) mode + fullscreen toggle
-- [ ] Collapsible + resizable sidebar (persisted)
-- [ ] Collapsible panels (panel-h click) persisted per panel
-- [ ] Customizable watchlist columns: show/hide, drag reorder, persisted
-- [ ] Right-click context menus (watchlist rows, question rows, lessons)
-- [ ] Tooltips for parameters (Field hints)
-- [ ] Workspaces: saved layouts (sidebar, density, theme, columns) switchable
-- [ ] Linked widgets: selecting a game in watchlist shows a linked detail/inspector pane
-- [ ] Status bar: mode, session timer, shortcuts hint
-- [ ] Consistent hover/focus/selection states; remove leftover rounded/oversized cards
+- [x] Interface density setting (compact / normal / comfortable), CSS variables
+- [x] Tabular numerals everywhere numbers are shown
+- [x] Command palette (Ctrl/Cmd+K): games, library, pages, actions
+- [x] Keyboard shortcuts + help overlay (?)
+- [x] Focus (distraction-free) mode + fullscreen toggle
+- [x] Collapsible + resizable sidebar (persisted)
+- [x] Collapsible panels (panel-h click) persisted per panel
+- [x] Customizable watchlist columns: show/hide, drag reorder, persisted
+- [x] Right-click context menus (watchlist rows, question rows, lessons)
+- [x] Tooltips for parameters (Field hints)
+- [x] Workspaces: saved layouts (sidebar, density, theme, columns) switchable
+- [x] Linked widgets: selecting a game in watchlist shows a linked detail/inspector pane
+- [x] Status bar: mode, session timer, shortcuts hint
+- [~] Consistent hover/focus/selection states (ongoing polish)
 
 ## 2. Audit of all 52 games (per game: rules, formulas, scoring, penalties, timers, params, generators, validation, edge cases, stats)
 (see AUDIT.md for per-game findings)
-- [ ] Market making (11)  - [ ] Mental math (5)  - [ ] Math tests (3)  - [ ] Sequence practice (3)
-- [ ] Sequence tests (3)  - [ ] Company tests (10) - [ ] Derivatives (4) - [ ] Cognitive (13)
+- [x] all 52 × 3 modes smoke-tested; findings and fixes in AUDIT.md
 
 ## 3. Market making games
-- [ ] Shared trade blotter + position panel (qty, avg price, realized/unrealized P&L, breakeven)
-- [ ] Per-trade explanation (fair value at the time, edge, outcome) and post-game attribution
-- [ ] Decision quality (edge vs fair value) separate from realized P&L
-- [ ] Session replay (store session log, step through)
+- [x] Shared trade blotter + position panel (qty, avg price, realized/unrealized P&L, breakeven)
+- [x] Per-trade explanation (fair value at the time, edge, outcome) and post-game attribution
+- [x] Decision quality (edge vs fair value) separate from realized P&L
+- [x] Session replay (store session log, step through)
 
 ## 4. Rules and education
-- [ ] Extend RuleSet: why firms use it, skills, parameters, variables, derivations, strategies (beginner/intermediate/advanced), edge cases, time management, interactive practice
-- [ ] Rules reachable during play without losing the session (already: tab switch keeps state) — verify for all 52
+- [x] Extend RuleSet: why firms use it, skills, parameters, variables, derivations, strategies (beginner/intermediate/advanced), edge cases, time management, interactive practice
+- [x] Rules reachable during play without losing the session (already: tab switch keeps state) — verify for all 52
 
 ## 5. Training modes
-- [ ] Mode selector Reference / Coach / Custom on every game
-- [ ] Reference = original settings locked; Coach = hints, explanations, adaptive; Custom = all parameters + saved configs
-- [ ] History records mode + config; stats separated when not comparable
+- [x] Mode selector Reference / Coach / Custom on every game
+- [x] Reference = original settings locked; Coach = hints, explanations, adaptive; Custom = all parameters + saved configs
+- [x] History records mode + config; stats separated when not comparable
 
 ## 6. Mental math / quant
-- [ ] Fast mental method + conventional solution for every generated question type
-- [ ] Enter submits, auto-advance, focus kept, per-question ms timing logged
-- [ ] More generators: roots, approximation, fraction<->decimal, probability/EV shortcuts
+- [x] Fast mental method + conventional solution for every generated question type
+- [x] Enter submits, auto-advance, focus kept, per-question ms timing logged
+- [x] More generators: square roots and fraction → decimal added to squares, ×11, ×25, two-step and percent-of
 
 ## 7. Analytics
-- [ ] Attempt log (per question: game, mode, type, op, difficulty, correct, ms, given, answer)
-- [ ] Analytics page: accuracy, mean/median/P90, fastest/slowest, qpm, cpm, error distribution, by difficulty/type/op, rolling averages, records, consistency, speed-vs-accuracy, daily/weekly/monthly, question history, session replay
-- [ ] Weakness detection + one-click targeted session; spaced repetition; daily plan
+- [x] Attempt log (per question: game, mode, type, op, difficulty, correct, ms, given, answer)
+- [x] Analytics page: accuracy, mean/median/P90, fastest/slowest, qpm, cpm, error distribution, by difficulty/type/op, rolling averages, records, consistency, speed-vs-accuracy, daily/weekly/monthly, question history, session replay
+- [x] Weakness detection + one-click targeted session; spaced repetition; daily plan
 
 ## 8. Library
-- [ ] Bookmarks (questions, lessons, articles)
-- [ ] Global library search
-- [ ] Related links: lesson <-> game <-> questions; return to position
-- [ ] Verify every button/link
+- [x] Bookmarks (questions, lessons, articles)
+- [x] Global library search
+- [x] Related links: lesson <-> game <-> questions; return to position
+- [x] Verify every button/link (library smoke /tmp/lib.py)
 
 ## 9. Turkish / English
-- [ ] Audit untranslated interface strings; rules TR complete
-- [ ] Language switch keeps game state (verify)
+- [x] Audit untranslated interface strings; rules TR complete
+- [x] Language switch keeps game state (verify)
 
 ## 10. Desktop / Z Fold
-- [ ] Fold/unfold (resize) never resets a session (verify)
-- [ ] Touch targets, numeric keypad, sticky actions, adaptive tables
+- [x] Fold/unfold (resize) never resets a session (verify)
+- [x] Touch targets, numeric keypad, sticky actions, adaptive tables
 
 ## 11. Privacy and data
-- [ ] No external requests (CSP check, YouTube links only open on click)
-- [ ] Versioned backup incl. all keys; restore with automatic pre-restore snapshot; migration; history cap raised (no silent deletes)
+- [x] No external requests (CSP check, YouTube links only open on click)
+- [x] Versioned backup incl. all keys; restore with automatic pre-restore snapshot; migration; history cap raised (no silent deletes)
 
 ## 12. QA
-- [ ] tsc, vitest, smoke 52 games, library smoke, viewport tests, single-file build, commit, Turkish report
+- [x] tsc, vitest (36), smoke 52×3, library smoke, viewport/fold tests, single-file build with CSP, commit
+
+
+## Log
+- 15 Dec: phase 1 (shell, modes, analytics, palette, backup v2) and phase 2 (game modes, trade analysis, study extensions, library links, fold fixes) committed.

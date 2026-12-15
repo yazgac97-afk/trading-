@@ -131,7 +131,7 @@ function extraQ(o: GenOpts): MathQ | null {
   const I = (text: string, answer: number, op: Op | '%'): MathQ => ({ text, answer, display: String(answer), kind: op === '%' ? 'pct' : 'int', op });
   if (!o.ops.includes('×')) return null;
   // only forms that use the operators the person chose
-  const ok = [0, 1, 2, 6, 7, ...(o.ops.includes('+') ? [3] : []), ...(o.ops.includes('-') ? [4] : []), ...(o.percent ? [5] : [])];
+  const ok = [0, 1, 2, 6, 7, 8, ...(o.ops.includes('÷') ? [9] : []), ...(o.ops.includes('+') ? [3] : []), ...(o.ops.includes('-') ? [4] : []), ...(o.percent ? [5] : [])];
   switch (pick(ok)) {
     case 0: { const n = randInt(11, 99); return I(`${n}²`, n * n, '×'); }
     case 1: { const a = randInt(12, 99); return I(`${a} × 11`, a * 11, '×'); }
@@ -140,6 +140,11 @@ function extraQ(o: GenOpts): MathQ | null {
     case 4: { const a = randInt(30, 99), b = randInt(2, 29), c = randInt(2, 12); return I(`(${a} − ${b}) × ${c}`, (a - b) * c, '×'); }
     case 5: { const pc = pick([5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 80, 120, 150]); const x = randInt(2, 40) * 20; const y = (pc * x) / 100; return I(`${y} = ?% × ${x}`, pc, '%'); }
     case 6: { const a = randInt(2, 9) * 100 + randInt(1, 99), b = randInt(2, 9); return I(`${a} × ${b}`, a * b, '×'); }
+    case 8: { const n = randInt(11, 40); return I(`√${n * n}`, n, '×'); }
+    case 9: { // fraction to decimal with a terminating expansion
+      const d = pick([4, 5, 8, 16, 20, 25, 40]); let n = randInt(1, d - 1); while (gcd(n, d) !== 1) n = randInt(1, d - 1);
+      const v = round(n / d, 6); return { text: `${n}/${d} = ? (decimal)`, answer: v, display: decText(v), kind: 'dec', op: '÷' };
+    }
     default: { const b = randInt(11, 29), c = randInt(11, 29); return I(`${b} × ${c}`, b * c, '×'); }
   }
 }

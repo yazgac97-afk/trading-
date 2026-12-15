@@ -122,6 +122,14 @@ export function explainMath(text: string, display: string): Explain | null {
     const R = Math.round(n / 10) * 10; const d = n - R;
     return { fast: both(`Use the nearest ten ${R}: (${n} − ${d})(${n} + ${d}) + ${d}² = ${R} × ${n + d} + ${d * d} = ${c}.`, `En yakın onluk ${R}: (${n} − ${d})(${n} + ${d}) + ${d}² = ${R} × ${n + d} + ${d * d} = ${c}.`), std: both(`${n} × ${n} = ${c}.`, `${n} × ${n} = ${c}.`), rule: both('n² = (n−d)(n+d) + d²', 'n² = (n−d)(n+d) + d²') };
   }
+  if ((m = T.match(/^√(\d+)$/))) {
+    const v = +m[1]; const r = Math.round(Math.sqrt(v)); const lo = Math.floor(r / 10) * 10;
+    return { fast: both(`${lo}² = ${lo * lo} and ${lo + 10}² = ${(lo + 10) ** 2}, so the root is between ${lo} and ${lo + 10}; the last digit ${v % 10} narrows it to ${r}: ${r}² = ${v}. Root ${r}.`, `${lo}² = ${lo * lo} ve ${lo + 10}² = ${(lo + 10) ** 2}; kök ${lo} ile ${lo + 10} arasında, son basamak ${v % 10} seçeneği ${r}'e indirir: ${r}² = ${v}. Kök ${r}.`), std: both(`Check by squaring: ${r} × ${r} = ${v}.`, `Kare alarak kontrol: ${r} × ${r} = ${v}.`) };
+  }
+  if ((m = T.match(/^(\d+)\/(\d+) = \? \(decimal\)$/))) {
+    const n = +m[1], d = +m[2]; const u = 1 / d;
+    return { fast: both(`1/${d} = ${r6(u)}, so ${n}/${d} = ${n} × ${r6(u)} = ${r6(n * u)}.`, `1/${d} = ${r6(u)}, yani ${n}/${d} = ${n} × ${r6(u)} = ${r6(n * u)}.`), std: both(`Long division ${n} ÷ ${d} = ${r6(n / d)}. Or scale the denominator to a power of ten: ×${(10 ** Math.ceil(Math.log10(d))) / d} top and bottom.`, `Uzun bölme ${n} ÷ ${d} = ${r6(n / d)}. Ya da paydayı 10'un kuvvetine taşı: pay ve paydayı ${(10 ** Math.ceil(Math.log10(d))) / d} ile çarp.`) };
+  }
   if ((m = T.match(/^(\d+) \+ (\d+) × (\d+)$/))) {
     const [a, b, c] = [+m[1], +m[2], +m[3]];
     return { fast: both(`Multiply first: ${b} × ${c} = ${b * c}, then add ${a}: ${a + b * c}.`, `Önce çarp: ${b} × ${c} = ${b * c}, sonra ${a} ekle: ${a + b * c}.`), std: both('Order of operations: × before +.', 'İşlem önceliği: × önce, + sonra.') };

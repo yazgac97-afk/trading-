@@ -15,11 +15,21 @@ const cspPlugin = () => ({
   transformIndexHtml: (html: string) => html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`),
 });
 
+// Single-file build: everything is inline, so nothing at all may be loaded from anywhere.
+const CSP_SINGLE = [
+  "default-src 'none'", "script-src 'unsafe-inline'", "style-src 'unsafe-inline'", "img-src data: blob:", "font-src data:",
+  "media-src data: blob:", "connect-src 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-src 'none'",
+].join('; ');
+const cspSingle = () => ({
+  name: 'sd-csp-single', apply: 'build' as const,
+  transformIndexHtml: (html: string) => html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${CSP_SINGLE}" />`).replace(/\s*<link rel="icon"[^>]*>/, ''),
+});
+
 // --mode single: one self-contained HTML file (opens from disk in any browser, no install).
 export default defineConfig(({ mode }) => ({
   base: './',
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
-  plugins: mode === 'single' ? [react(), viteSingleFile()] : [react(), cspPlugin()],
+  plugins: mode === 'single' ? [react(), viteSingleFile(), cspSingle()] : [react(), cspPlugin()],
   build: { outDir: mode === 'single' ? 'dist-single' : 'dist', chunkSizeWarningLimit: 1500, assetsInlineLimit: mode === 'single' ? 100_000_000 : 4096 },
   test: { globals: true, environment: 'node', include: ['tests/**/*.test.ts'] },
 }));

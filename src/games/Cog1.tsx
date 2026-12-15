@@ -1,6 +1,7 @@
 // Cognitive tests, part 1: All Options Reaction Test, Arctic Shores Arrow / Balloon / Security Door,
 // NeurOlympics Connect and Attention. Keyboard and touch both work.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useAttemptLog } from '../lib/mode';
 import type { GameProps } from '../catalog';
 import { loadPrefs, savePrefs, useT } from '../lib/store';
 import { sfx } from '../lib/sound';
@@ -43,6 +44,7 @@ export function ReactionTest({ gameId, onFinish }: GameProps) {
 }
 function ReactionRun({ mins, onDone, onAgain }: { mins: number; onDone: GameProps['onFinish']; onAgain: () => void }) {
   const t = useT();
+  const log$ = useAttemptLog();
   const [endAt] = useState(() => Date.now() + mins * 60_000);
   const [tr, setTr] = useState(reactionTrial);
   const [shown, setShown] = useState(Date.now());
@@ -54,6 +56,7 @@ function ReactionRun({ mins, onDone, onAgain }: { mins: number; onDone: GameProp
   const answer = (m: boolean) => {
     if (over) return;
     const ok = m === tr.match;
+    log$({ k: `reaction:${tr.match ? 'match' : 'no-match'}`, q: 'figure match', a: tr.match ? 'yes' : 'no', u: m ? 'yes' : 'no', ok, ms: Date.now() - shown, c: `${mins} min` });
     setSt((s) => ({ ...s, score: s.score + (ok ? 1 : 0), ok: s.ok + (ok ? 1 : 0), bad: s.bad + (ok ? 0 : 1), streak: 0, rts: [...s.rts, Date.now() - shown] }));
     ok ? sfx.tick() : sfx.bad(); next();
   };
@@ -85,6 +88,7 @@ export function ArrowGame({ gameId, onFinish }: GameProps) {
 }
 function ArrowRun({ mode, onDone, onAgain }: { mode: string; onDone: GameProps['onFinish']; onAgain: () => void }) {
   const t = useT();
+  const log$ = useAttemptLog();
   const n = mode === 'full' ? 80 : mode === 'warm' ? 20 : 40;
   const trials = useMemo<ArrowTrial[]>(() => Array.from({ length: n }, () => ({ kind: mode === 'conflict' ? 'incong' : pick(['cong', 'cong', 'incong', 'incong', 'nogo'] as const), dir: pick(['L', 'R'] as const) })), [n, mode]);
   const [i, setI] = useState(0);
@@ -97,6 +101,7 @@ function ArrowRun({ mode, onDone, onAgain }: { mode: string; onDone: GameProps['
   const finish = (k: 'L' | 'R' | null) => {
     const tr = trials[i]; const rt = k ? Date.now() - start : null;
     const ok = tr.kind === 'nogo' ? k === null : k === tr.dir;
+    if (rt !== null || tr.kind !== 'nogo') log$({ k: `arrow:${tr.kind}`, q: `${tr.kind} ${tr.dir}`, a: tr.kind === 'nogo' ? '—' : tr.dir, u: k ?? '', ok, ms: rt ?? 1500, c: mode });
     setRes((r) => [...r, { ok, rt }]); answered.current = false; setI(i + 1); setStart(Date.now());
   };
   useEffect(() => { if (!done && now - start >= 1500) finish(null); }, [now]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -217,6 +222,7 @@ export function AttentionTest({ gameId, onFinish }: GameProps) {
 }
 export function RtRun({ kind, n, onDone, onAgain, embedded }: { kind: 'connect' | 'attention'; n: number; onDone: GameProps['onFinish']; onAgain?: () => void; embedded?: boolean }) {
   const t = useT();
+  const log$ = useAttemptLog();
   const pre = kind === 'connect' ? 200 : 400; const limit = kind === 'connect' ? 1500 : 1000;
   const [i, setI] = useState(0);
   const mk = () => kind === 'connect' ? { leftBlue: Math.random() < 0.5, centreBlue: Math.random() < 0.5 } : { left: Math.random() < 0.5, cong: Math.random() < 0.5, above: Math.random() < 0.5 };
@@ -234,6 +240,7 @@ export function RtRun({ kind, n, onDone, onAgain, embedded }: { kind: 'connect' 
     if (nowMs < shownAt) { record({ pts: 0, rt: null, ok: false, early: true }); sfx.bad(); return; }
     const rt = nowMs - shownAt; const ok = k === correctKey;
     ok ? sfx.tick() : sfx.bad();
+    log$({ k: `${kind}${kind === 'attention' ? `:${(tr as { cong: boolean }).cong ? 'congruent' : 'incongruent'}` : ''}`, q: kind, a: correctKey, u: k, ok, ms: rt, c: `${n}` });
     record({ pts: ok ? Math.max(0, Math.round((1000 - rt) / 3)) : 0, rt, ok });
   };
   useEffect(() => { if (!done && !lock.current && now - shownAt > limit) { lock.current = true; record({ pts: kind === 'attention' ? -999 : 0, rt: null, ok: false }); } }, [now]); // eslint-disable-line react-hooks/exhaustive-deps

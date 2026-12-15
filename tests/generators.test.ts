@@ -10,6 +10,8 @@ function evalText(text: string): number {
   const frac = (s: string) => { const m = s.match(/^(-?\d+) (\d+)\/(\d+)$/); if (m) return +m[1] + +m[2] / +m[3]; const f = s.match(/^(-?[\d.]+)\/([\d.]+)$/); if (f) return +f[1] / +f[2]; return Number(s); };
   const op = (a: number, o: string, b: number) => (o === '+' ? a + b : o === '−' ? a - b : o === '×' ? a * b : a / b);
   const sq = text.match(/^(\d+)²$/); if (sq) return +sq[1] * +sq[1];
+  const rt = text.match(/^√(\d+)$/); if (rt) return Math.sqrt(+rt[1]);
+  const fd = text.match(/^(\d+)\/(\d+) = \? \(decimal\)$/); if (fd) return +fd[1] / +fd[2];
   const ofm = text.match(/^(\d+) = \?% × (\d+)$/); if (ofm) return (+ofm[1] / +ofm[2]) * 100;
   const chain = text.match(/^(\d+) \+ (\d+) × (\d+)$/); if (chain) return +chain[1] + +chain[2] * +chain[3];
   const par = text.match(/^\((\d+) − (\d+)\) × (\d+)$/); if (par) return (+par[1] - +par[2]) * +par[3];

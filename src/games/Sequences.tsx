@@ -153,7 +153,7 @@ function Drill({ conf, onDone, onAgain, onSetup }: { conf: Conf; onDone: GamePro
       <div className="row run-bar">
         {Number.isFinite(endAt) ? <Countdown endAt={endAt} now={now} warn={60} /> : <span className="faint">{t('untimed', 'süresiz')}</span>}
         <span className="mono">{log.length + (card ? 0 : 1)} / {conf.count}</span>
-        {conf.adaptive && <span className="pill">{t('level', 'seviye')}: {lvl}</span>}
+        {conf.adaptive && <span className="pill">{t('level', 'seviye')}: {lvl === 'easy' ? t('easy', 'kolay') : lvl === 'medium' ? t('medium', 'orta') : t('hard', 'zor')}</span>}
         <span className="mono">{t('Score', 'Skor')} <b className={score >= 0 ? 'up' : 'down'}>{score}</b></span>
         <button className="btn sm ghost" onClick={() => setOver(true)}>{t('Finish now', 'Şimdi bitir')}</button>
       </div>

@@ -109,7 +109,7 @@ export default function Analytics({ history, openGame, train, openDue }: {
         ))}
       </div>
 
-      {!rows.length && tab !== 'results' && <div className="banner info">{t('No answers logged for this filter yet. Question-based games (mental math, math tests, sequences, assessments, exercises, quant questions) log every answer with its response time from now on.', 'Bu filtre için henüz cevap kaydı yok. Soru tabanlı oyunlar (zihinden matematik, matematik testleri, diziler, değerlendirmeler, egzersizler, quant soruları) bundan sonra her cevabı süresiyle kaydeder.')}</div>}
+      {!rows.length && tab !== 'results' && <div className="banner info">{t('No answers logged for this filter yet. Mental math, math tests, sequences, company assessments, the ABC game, derivatives exercises, Fermi and the reaction, arrow, connect and attention tests log every answer with its response time.', 'Bu filtre için henüz cevap kaydı yok. Zihinden matematik, matematik testleri, diziler, firma testleri, ABC oyunu, türev egzersizleri, Fermi ve tepki, ok, bağlantı ve dikkat testleri her cevabı süresiyle kaydeder.')}</div>}
 
       {tab === 'overview' && rows.length > 0 && (
         <>
@@ -188,7 +188,7 @@ export default function Analytics({ history, openGame, train, openDue }: {
           <table className="t dense">
             <thead><tr><th>{t('Started', 'Başlangıç')}</th><th>{t('Game', 'Oyun')}</th><th>{t('Mode', 'Mod')}</th><th className="r">n</th><th className="r">{t('Accuracy', 'İsabet')}</th><th className="r">{t('Median s', 'Medyan sn')}</th><th className="r">{t('✓/min', '✓/dk')}</th><th /></tr></thead>
             <tbody>{sessions.slice(0, 200).map((x) => (
-              <tr key={x.s} className="click" onClick={() => setSession(x.s)}><td>{new Date(x.ts).toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB')}</td><td>{name(x.g)}</td><td>{x.m}</td><td className="r">{x.st.n}</td><td className="r">{pct(x.st.acc)}</td><td className="r">{s1(x.st.medMs)}</td><td className="r">{fmtAuto(x.st.cpm, 1)}</td><td className="r"><button className="btn sm ghost">{t('Replay', 'İzle')}</button></td></tr>
+              <tr key={x.s} className="click" onClick={() => setSession(x.s)}><td>{new Date(x.ts).toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB')}</td><td>{name(x.g)}</td><td>{(() => { const m = MODES.find((y) => y.id === x.m); return m ? t(m.name[0], m.name[1]) : x.m; })()}</td><td className="r">{x.st.n}</td><td className="r">{pct(x.st.acc)}</td><td className="r">{s1(x.st.medMs)}</td><td className="r">{fmtAuto(x.st.cpm, 1)}</td><td className="r"><button className="btn sm ghost">{t('Replay', 'İzle')}</button></td></tr>
             ))}</tbody>
           </table>
         </div>

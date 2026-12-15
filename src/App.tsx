@@ -213,7 +213,7 @@ export default function App() {
             </select>
             <button className="iconbtn hide-s" onClick={toggleFull} title={`${t('Full screen', 'Tam ekran')} (F11)`} aria-label={t('Full screen', 'Tam ekran')}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M6 2H2v4M14 6V2h-4M10 14h4v-4M2 10v4h4" /></svg></button>
             <button className="iconbtn hide-m" onClick={cycleDensity} title={`${t('Density', 'Yoğunluk')}: ${ui.density} (Alt+D)`} aria-label={t('Density', 'Yoğunluk')}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6">{ui.density === 'compact' ? <path d="M2 4h12M2 7h12M2 10h12M2 13h12" /> : ui.density === 'normal' ? <path d="M2 4h12M2 8h12M2 12h12" /> : <path d="M2 5h12M2 11h12" />}</svg></button>
-            <button className={`iconbtn ${ui.focus ? 'on' : ''}`} onClick={() => setUi((u) => ({ focus: !u.focus }))} title={`${t('Focus mode', 'Odak modu')} (Alt+F)`} aria-label={t('Focus mode', 'Odak modu')}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" /></svg></button>
+            <button className={`iconbtn ${ui.focus ? 'on' : ''}`} onClick={() => setUi((u) => ({ focus: !u.focus }))} title={`${t('Focus mode', 'Odak modu')} (Alt+F)`} aria-label={t('Focus mode', 'Odak modu')}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="8" cy="8" r="5.5" /><circle cx="8" cy="8" r="1.6" fill="currentColor" /></svg></button>
             <button className="iconbtn hide-m" onClick={() => setHelp(true)} title={`${t('Keyboard shortcuts', 'Klavye kısayolları')} (?)`} aria-label={t('Keyboard shortcuts', 'Klavye kısayolları')}>?</button>
           </div>
         </header>
@@ -245,7 +245,7 @@ export default function App() {
             {view.page === 'home' && <Home history={history} query={query} open={openGame} openLib={libRoot} openAnalytics={() => root({ page: 'analytics' })} />}
             {view.page === 'cat' && <CategoryPage cat={view.cat} history={history} open={openGame} />}
             {view.page === 'game' && (
-              <GameHistoryCtx.Provider value={{ scores: (history[view.id] || []).map((r) => r.score), lower: gameById(view.id)?.higherIsBetter === false }}>
+              <>
                 <GamePage
                   key={view.id}
                   meta={gameById(view.id)!} tab={view.tab} setTab={(tab) => replace({ ...view, tab })} history={history[view.id] || []} initialMode={view.mode}
@@ -253,7 +253,7 @@ export default function App() {
                   onClear={() => { clearHistory(view.id); clearAttempts(view.id); setHistory(loadHistory()); }}
                   openCat={(cat) => root({ page: 'cat', cat })}
                 />
-              </GameHistoryCtx.Provider>
+              </>
             )}
             {view.page === 'progress' && <Progress history={history} open={(id) => go({ page: 'game', id, tab: 'history' })} />}
             {view.page === 'analytics' && (
@@ -588,9 +588,11 @@ function GamePage({ meta, tab, setTab, history, playKey, restart, onFinish, onCl
         <div style={{ display: tab === 'play' ? 'block' : 'none', minWidth: 0 }}>
           {Comp ? (
             <ModeCtx.Provider value={{ mode, gameId: meta.id }}>
+              <GameHistoryCtx.Provider value={{ scores: modeHist.map((r) => r.score), lower: meta.higherIsBetter === false }}>
               <Suspense fallback={<div className="muted">{t('Loading…', 'Yükleniyor…')}</div>}>
                 <Comp key={`${playKey}-${modeKey}`} gameId={meta.id} onFinish={(r) => onFinish(mode, r)} />
               </Suspense>
+              </GameHistoryCtx.Provider>
             </ModeCtx.Provider>
           ) : <div className="banner">{t('Not available yet.', 'Henüz yok.')}</div>}
         </div>
@@ -607,15 +609,20 @@ function RulesView({ id, meta, compact }: { id: string; meta?: GameMeta; compact
   const t = useT(); const ui = useUi();
   const r = RULES[id];
   const [find, setFind] = useState('');
+  const box = useRef<HTMLDivElement>(null);
+  // the search hides sections whose rendered text does not contain the words (works on both languages)
+  useEffect(() => {
+    const words = find.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    box.current?.querySelectorAll<HTMLElement>('.rsec').forEach((el) => { const tx = (el.textContent || '').toLocaleLowerCase(); el.style.display = words.every((w) => tx.includes(w)) ? '' : 'none'; });
+  });
   if (!r) return <div className="muted">—</div>;
   const Sec = ({ k, title, children }: { k: string; title: string; children: ReactNode }) => {
     const shut = ui.collapsed[`rules-${k}`];
-    if (find && !title.toLowerCase().includes(find.toLowerCase()) && !JSON.stringify(children ?? '').toLowerCase().includes(find.toLowerCase())) return null;
     return <section className="rsec"><h2 onClick={() => togglePanel(`rules-${k}`)} className="rsec-h">{title}<span>{shut ? '+' : '−'}</span></h2>{!shut && children}</section>;
   };
   const L = (xs: B[]) => <ul>{xs.map((s, i) => <li key={i}><MathText text={t(s[0], s[1])} /></li>)}</ul>;
   return (
-    <div className={`rules col ${compact ? 'compact' : ''}`} style={{ gap: 4 }}>
+    <div ref={box} className={`rules col ${compact ? 'compact' : ''}`} style={{ gap: 4 }}>
       {!compact && <input className="field" style={{ maxWidth: 320 }} placeholder={t('Find in these rules…', 'Bu kurallarda ara…')} value={find} onChange={(e) => setFind(e.target.value)} />}
       <div className="lead"><MathText text={t(r.summary[0], r.summary[1])} /></div>
       {r.origin && <div className="origin-note"><b>{t('Original vs enhancement', 'Orijinal ve geliştirme')}</b> <MathText text={t(r.origin[0], r.origin[1])} /></div>}
