@@ -1,5 +1,6 @@
 // Mental-arithmetic question generator (integers, decimals, fractions, percentages, missing operands).
 import { gcd, pick, randInt, rand, shuffle, round } from './util';
+import { fresh } from './fresh';
 
 export type Op = '+' | '-' | '×' | '÷';
 export type QKind = 'int' | 'dec' | 'frac' | 'pct';
@@ -35,14 +36,15 @@ export interface GenOpts {
   fractions: boolean;
   missing: boolean;             // allow "a ○ ? = c"
   percent: boolean;
+  extras?: boolean;             // squares, ×11/×25 tricks, two-step expressions, "x is ?% of y"
 }
 
 export const PRESET: Record<'int' | 'dec' | 'frac' | 'full' | 'firm', GenOpts> = {
-  int: { ops: ['+', '-', '×', '÷'], addRange: [10, 999], mulRange: [2, 99], decShare: 0, decPlaces: 1, fractions: false, missing: true, percent: true },
+  int: { ops: ['+', '-', '×', '÷'], addRange: [10, 999], mulRange: [2, 99], decShare: 0, decPlaces: 1, fractions: false, missing: true, percent: true, extras: true },
   dec: { ops: ['+', '-', '×', '÷'], addRange: [1, 99], mulRange: [2, 50], decShare: 1, decPlaces: 2, fractions: false, missing: true, percent: false },
   frac: { ops: ['+', '-', '×', '÷'], addRange: [1, 12], mulRange: [1, 12], decShare: 0, decPlaces: 1, fractions: true, missing: true, percent: false },
-  full: { ops: ['+', '-', '×', '÷'], addRange: [10, 999], mulRange: [2, 99], decShare: 0.35, decPlaces: 2, fractions: true, missing: true, percent: true },
-  firm: { ops: ['+', '-', '×', '÷'], addRange: [10, 999], mulRange: [2, 99], decShare: 0.3, decPlaces: 2, fractions: true, missing: true, percent: true },
+  full: { ops: ['+', '-', '×', '÷'], addRange: [10, 999], mulRange: [2, 99], decShare: 0.35, decPlaces: 2, fractions: true, missing: true, percent: true, extras: true },
+  firm: { ops: ['+', '-', '×', '÷'], addRange: [10, 999], mulRange: [2, 99], decShare: 0.3, decPlaces: 2, fractions: true, missing: true, percent: true, extras: true },
 };
 
 function intQ(o: GenOpts): MathQ {
@@ -117,26 +119,54 @@ function fracQ(o: GenOpts): MathQ {
 }
 
 function pctQ(): MathQ {
-  const p = pick([5, 10, 12, 15, 20, 25, 30, 40, 45, 60, 75, 2, 4, 8, 9, 11, 35, 125, 150]);
-  const y = pick([20, 40, 48, 60, 64, 80, 120, 160, 240, 360, 400, 640, 800, 1200]);
+  const p = rand() < 0.5 ? pick([5, 10, 12, 15, 20, 25, 30, 40, 45, 60, 75, 2, 4, 8, 9, 11, 35, 125, 150]) : pick([1, 3, 6, 7, 13, 14, 16, 18, 22, 24, 28, 32, 36, 55, 65, 70, 80, 85, 90, 95, 110, 120, 175, 200, 250]);
+  const y = rand() < 0.5 ? pick([20, 40, 48, 60, 64, 80, 120, 160, 240, 360, 400, 640, 800, 1200]) : randInt(2, 90) * pick([10, 20, 25, 50]);
   const c = round((p * y) / 100, 6);
   return { text: `${p}% × ${y}`, answer: c, display: decText(c), kind: 'pct', op: '%' };
 }
 
-export function genQ(o: GenOpts): MathQ {
+/** Interview-style variations on integer arithmetic. Every answer is a whole number. */
+function extraQ(o: GenOpts): MathQ | null {
+  const I = (text: string, answer: number, op: Op | '%'): MathQ => ({ text, answer, display: String(answer), kind: op === '%' ? 'pct' : 'int', op });
+  if (!o.ops.includes('×')) return null;
+  // only forms that use the operators the person chose
+  const ok = [0, 1, 2, 6, 7, ...(o.ops.includes('+') ? [3] : []), ...(o.ops.includes('-') ? [4] : []), ...(o.percent ? [5] : [])];
+  switch (pick(ok)) {
+    case 0: { const n = randInt(11, 99); return I(`${n}²`, n * n, '×'); }
+    case 1: { const a = randInt(12, 99); return I(`${a} × 11`, a * 11, '×'); }
+    case 2: { const a = randInt(4, 160); return I(`${a} × 25`, a * 25, '×'); }
+    case 3: { const a = randInt(10, 99), b = randInt(2, 12), c = randInt(2, 40); return I(`${a} + ${b} × ${c}`, a + b * c, '×'); }
+    case 4: { const a = randInt(30, 99), b = randInt(2, 29), c = randInt(2, 12); return I(`(${a} − ${b}) × ${c}`, (a - b) * c, '×'); }
+    case 5: { const pc = pick([5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 80, 120, 150]); const x = randInt(2, 40) * 20; const y = (pc * x) / 100; return I(`${y} = ?% × ${x}`, pc, '%'); }
+    case 6: { const a = randInt(2, 9) * 100 + randInt(1, 99), b = randInt(2, 9); return I(`${a} × ${b}`, a * b, '×'); }
+    default: { const b = randInt(11, 29), c = randInt(11, 29); return I(`${b} × ${c}`, b * c, '×'); }
+  }
+}
+
+function genQRaw(o: GenOpts): MathQ {
   const r = rand();
   if (o.fractions && r < 0.22) return fracQ(o);
   if (o.percent && r < 0.32) return pctQ();
+  if (o.extras && r < 0.47) { const x = extraQ(o); if (x) return x; }
   if (rand() < o.decShare) return decQ(o);
   return intQ(o);
+}
+const poolOf = (o: GenOpts) => `math:${o.ops.join('')}:${o.addRange}:${o.mulRange}:${o.decShare}:${o.fractions}:${o.percent}:${o.extras ?? false}`;
+
+/** A question that has not been asked recently (the last ~1,500 are remembered across sessions). */
+export function genQ(o: GenOpts): MathQ {
+  return fresh(poolOf(o), () => genQRaw(o), (q) => q.text);
 }
 
 /** Generator for the topic presets. */
 export function genPreset(p: keyof typeof PRESET): MathQ {
-  if (p === 'frac') return fracQ(PRESET.frac);
-  if (p === 'dec') return decQ(PRESET.dec);
-  if (p === 'int') return rand() < 0.12 ? pctQ() : intQ(PRESET.int);
-  return genQ(PRESET[p]);
+  const raw = (): MathQ => {
+    if (p === 'frac') return fracQ(PRESET.frac);
+    if (p === 'dec') return decQ(PRESET.dec);
+    if (p === 'int') { const r = rand(); return r < 0.12 ? pctQ() : r < 0.32 ? extraQ(PRESET.int)! : intQ(PRESET.int); }
+    return genQRaw(PRESET[p]);
+  };
+  return fresh(`math:${p}`, raw, (q) => q.text);
 }
 
 /** Four answer choices with typical distractors (power-of-ten slips, near misses). */

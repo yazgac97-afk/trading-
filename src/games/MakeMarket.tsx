@@ -3,6 +3,7 @@
 // position, P&L and break-even; a news headline can move the settlement value mid-game.
 import { useEffect, useRef, useState } from 'react';
 import type { GameProps } from '../catalog';
+import { pickFresh } from '../lib/fresh';
 import { BANK, BANK_CATS, CAT_TR, compact, safeHtml, type Scenario } from '../lib/bank';
 import { loadPrefs, savePrefs, useLang, useT } from '../lib/store';
 import { sfx } from '../lib/sound';
@@ -28,7 +29,7 @@ export default function MakeMarket({ gameId, onFinish }: GameProps) {
   const [sc, setSc] = useState<Scenario | null>(null);
   const [runKey, setRunKey] = useState(0);
   const pool = BANK.filter((x) => (p.kind === 'both' || x.k === p.kind) && (p.cat === 'all' || x.c === p.cat));
-  const start = () => { savePrefs(gameId, p); setSc(pick(pool)); setRunKey((k) => k + 1); };
+  const start = () => { savePrefs(gameId, p); setSc(pickFresh('mmm', pool, (x) => String(x.id))); setRunKey((k) => k + 1); };
   if (!sc) {
     return (
       <div className="panel col" style={{ maxWidth: 780 }}>

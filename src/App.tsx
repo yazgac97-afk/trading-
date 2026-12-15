@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CATEGORIES, GAMES, catById, gameById, type GameMeta } from './catalog';
 import { RULES } from './content/rules';
 import { THEMES, LangCtx, useLang, addResult, clearHistory, exportBackup, importBackup, loadHistory, loadSettings, saveSettings, useT, type History, type Result, type Settings } from './lib/store';
@@ -7,9 +7,17 @@ import { fmtAuto, mean } from './lib/util';
 import { GameHistoryCtx, LineChart, MathText, Seg, Tex, Tiles } from './ui/kit';
 import { App as CapApp } from '@capacitor/app';
 import iconUrl from './assets/icon.svg';
+import type { LibNav, LibView } from './library/nav';
+
+const IQ = lazy(() => import('./library/IQ'));
+const Courses = lazy(() => import('./library/Courses'));
+const Reading = lazy(() => import('./library/Reading'));
+const LIB_PAGES = { iq: 'iq', q: 'iq', plans: 'plans', plan: 'plans', courses: 'courses', course: 'courses', lesson: 'courses', read: 'read', article: 'read' } as const;
+type LibSection = 'iq' | 'plans' | 'courses' | 'read';
+const libSection = (v: View): LibSection | undefined => (LIB_PAGES as Record<string, LibSection>)[v.page];
 
 type Tab = 'play' | 'rules' | 'history';
-type View = { page: 'home' } | { page: 'cat'; cat: string } | { page: 'game'; id: string; tab: Tab } | { page: 'progress' } | { page: 'settings' };
+type View = { page: 'home' } | { page: 'cat'; cat: string } | { page: 'game'; id: string; tab: Tab } | { page: 'progress' } | { page: 'settings' } | LibView;
 
 // ---- small drawn glyphs for the categories ----
 const G = (d: ReactNode) => <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
@@ -22,6 +30,12 @@ const CAT_ICON: Record<string, ReactNode> = {
   company: G(<><path d="M3 14V3h6v11M9 7h4v7M5 6h2M5 9h2M2 14h12" /></>),
   deriv: G(<><path d="M2 12h6l6-7" /><path d="M2 4v10h12" opacity=".4" /></>),
   cog: G(<><circle cx="4" cy="5" r="1.6" /><circle cx="12" cy="5" r="1.6" /><circle cx="8" cy="12" r="1.6" /><path d="M5.5 5h5M5 6.4l2.2 4.2M11 6.4l-2.2 4.2" /></>),
+};
+const LIB_ICON: Record<LibSection, ReactNode> = {
+  iq: G(<><circle cx="8" cy="8" r="6" /><path d="M6.3 6.2a1.8 1.8 0 113 1.4c-.6.4-1.3.8-1.3 1.6M8 11.3v.2" /></>),
+  plans: G(<><path d="M3 3.5h10M3 8h10M3 12.5h6" /><path d="M11.5 11l1.3 1.3L15 10" /></>),
+  courses: G(<><path d="M2 4l6-2.5L14 4 8 6.5z" /><path d="M4.5 5.2v4.3c0 1 1.6 2 3.5 2s3.5-1 3.5-2V5.2" /></>),
+  read: G(<><path d="M2 3h4.5A1.5 1.5 0 018 4.5V14a1.5 1.5 0 00-1.5-1.5H2zM14 3H9.5A1.5 1.5 0 008 4.5V14a1.5 1.5 0 011.5-1.5H14z" /></>),
 };
 const SearchIcon = () => <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="7" cy="7" r="5" /><path d="M11 11l3.5 3.5" /></svg>;
 const Chevron = () => <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M4.5 2.5L8 6l-3.5 3.5" /></svg>;
@@ -44,6 +58,8 @@ export default function App() {
 
   useEffect(() => { document.documentElement.dataset.theme = settings.theme; document.documentElement.lang = settings.lang; saveSettings(settings); setSound(settings.sound); }, [settings]);
 
+  // A new page starts at the top.
+  useEffect(() => { document.querySelector('.main')?.scrollTo(0, 0); }, [view]);
   const go = useCallback((v: View) => setStack((s) => [...s, v]), []);
   const replace = useCallback((v: View) => setStack((s) => [...s.slice(0, -1), v]), []);
   const back = useCallback(() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)), []);
@@ -63,6 +79,9 @@ export default function App() {
   const t = (en: string, tr: string) => (lang === 'tr' ? tr : en);
   const activeCat = view.page === 'cat' ? view.cat : view.page === 'game' ? gameById(view.id)?.cat : undefined;
   const openGame = (id: string) => { setQuery(''); go({ page: 'game', id, tab: 'play' }); };
+  const libNav: LibNav = useMemo(() => ({ go: (v) => go(v), replace: (v) => replace(v), openGame: (id) => go({ page: 'game', id, tab: 'play' }) }), [go, replace]);
+  const sec = libSection(view);
+  const libRoot = (v: LibView) => setStack([{ page: 'home' }, v]);
 
   return (
     <LangCtx.Provider value={lang}>
@@ -100,12 +119,17 @@ export default function App() {
                 </button>
               );
             })}
+            <h6>{t('Library', 'Kütüphane')}</h6>
+            {([['iq', t('Interview questions', 'Mülakat soruları'), '1,071', { page: 'iq', tab: 'cats' }], ['plans', t('Study plans', 'Çalışma planları'), '4', { page: 'plans' }],
+              ['courses', t('Courses', 'Kurslar'), '13', { page: 'courses' }], ['read', t('Firms and articles', 'Firmalar ve makaleler'), '125', { page: 'read', tab: 'profiles' }]] as [LibSection, string, string, LibView][]).map(([k, label, n, v]) => (
+              <button key={k} className={`navitem ${sec === k ? 'active' : ''}`} onClick={() => libRoot(v)}><span className="ico">{LIB_ICON[k]}</span><span>{label}</span><span className="count">{n}</span></button>
+            ))}
             <h6>{t('You', 'Siz')}</h6>
             <button className={`navitem ${view.page === 'progress' ? 'active' : ''}`} onClick={() => setStack([{ page: 'home' }, { page: 'progress' }])}><span className="ico">{G(<path d="M2 13l4-5 3 3 5-7" />)}</span><span>{t('Progress', 'İlerleme')}</span><span /></button>
             <button className={`navitem ${view.page === 'settings' ? 'active' : ''}`} onClick={() => setStack([{ page: 'home' }, { page: 'settings' }])}><span className="ico">{G(<><circle cx="8" cy="8" r="2.2" /><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" /></>)}</span><span>{t('Settings & backup', 'Ayarlar ve yedek')}</span><span /></button>
           </nav>
           <main className="main">
-            {view.page === 'home' && <Home history={history} query={query} open={openGame} />}
+            {view.page === 'home' && <Home history={history} query={query} open={openGame} openLib={libRoot} />}
             {view.page === 'cat' && <CategoryPage cat={view.cat} history={history} open={openGame} />}
             {view.page === 'game' && (
               <GameHistoryCtx.Provider value={{ scores: (history[view.id] || []).map((r) => r.score), lower: gameById(view.id)?.higherIsBetter === false }}>
@@ -118,6 +142,13 @@ export default function App() {
               </GameHistoryCtx.Provider>
             )}
             {view.page === 'progress' && <Progress history={history} open={(id) => go({ page: 'game', id, tab: 'history' })} />}
+            {sec && (
+              <Suspense fallback={<div className="muted">{t('Loading…', 'Yükleniyor…')}</div>}>
+                {(sec === 'iq' || sec === 'plans') && <IQ view={view as LibView} nav={libNav} />}
+                {sec === 'courses' && <Courses view={view as LibView} nav={libNav} />}
+                {sec === 'read' && <Reading view={view as LibView} nav={libNav} />}
+              </Suspense>
+            )}
             {view.page === 'settings' && <SettingsPage settings={settings} setSettings={setSettings} onImported={() => setHistory(loadHistory())} />}
           </main>
         </div>
@@ -133,7 +164,7 @@ function StatusBar({ history, view }: { history: History; view: View }) {
   const [now, setNow] = useState(new Date());
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(id); }, []);
   const today = Object.values(history).flat().filter((r) => Date.now() - r.ts < 86400000).length;
-  const where = view.page === 'game' ? gameById(view.id)?.name : view.page === 'cat' ? catById(view.cat).name : view.page === 'progress' ? t('Progress', 'İlerleme') : view.page === 'settings' ? t('Settings', 'Ayarlar') : t('All games', 'Tüm oyunlar');
+  const where = view.page === 'game' ? gameById(view.id)?.name : view.page === 'cat' ? catById(view.cat).name : view.page === 'progress' ? t('Progress', 'İlerleme') : view.page === 'settings' ? t('Settings', 'Ayarlar') : libSection(view) ? ({ iq: t('Interview questions', 'Mülakat soruları'), plans: t('Study plans', 'Çalışma planları'), courses: t('Courses', 'Kurslar'), read: t('Firms and articles', 'Firmalar ve makaleler') } as Record<LibSection, string>)[libSection(view)!] : t('All games', 'Tüm oyunlar');
   return (
     <footer className="statusbar">
       <span><i className="dot" />{t('Offline · data on this device', 'Çevrimdışı · veriler bu cihazda')}</span>
@@ -178,7 +209,7 @@ function Watchlist({ catId, games, history, open, showHead = true }: { catId: st
   );
 }
 
-function Home({ history, query, open }: { history: History; query: string; open: (id: string) => void }) {
+function Home({ history, query, open, openLib }: { history: History; query: string; open: (id: string) => void; openLib: (v: LibView) => void }) {
   const t = useT(); const lang = useLang();
   const all = Object.entries(history).flatMap(([id, rs]) => rs.map((r) => ({ id, ...r }))).sort((a, b) => b.ts - a.ts);
   const last = all[0];
@@ -205,6 +236,14 @@ function Home({ history, query, open }: { history: History; query: string; open:
             <div><span className="k">{t('Games tried', 'Denenen oyun')}</span><div className="v">{tried}<span className="faint" style={{ fontSize: 14 }}> / {GAMES.length}</span></div></div>
             <div><span className="k">{t('Runs today', 'Bugünkü oyun')}</span><div className="v">{today}</div></div>
             <div><span className="k">{t('All runs', 'Toplam oyun')}</span><div className="v">{all.length}</div></div>
+          </div>
+          <div className="lib-tiles">
+            {([['iq', t('Interview questions', 'Mülakat soruları'), t('1,071 questions with solutions, by category and firm', '1.071 soru ve çözümü, kategori ve firmaya göre'), { page: 'iq', tab: 'cats' }],
+              ['plans', t('Study plans', 'Çalışma planları'), t('Cards, coins, dice and the Quant Guide', 'Kartlar, yazı-tura, zarlar ve Quant Guide'), { page: 'plans' }],
+              ['courses', t('Courses', 'Kurslar'), t('13 courses, 237 lessons and topics', '13 kurs, 237 ders ve konu'), { page: 'courses' }],
+              ['read', t('Firms and articles', 'Firmalar ve makaleler'), t('Firm profiles, interview guides, articles', 'Firma profilleri, mülakat rehberleri, makaleler'), { page: 'read', tab: 'profiles' }]] as [LibSection, string, string, LibView][]).map(([k, h, d, v]) => (
+              <button key={k} className="lib-tile" onClick={() => openLib(v)}><span className="ico">{LIB_ICON[k]}</span><span><b>{h}</b><small>{d}</small></span><Chevron /></button>
+            ))}
           </div>
         </>
       )}

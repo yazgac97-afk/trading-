@@ -29,7 +29,7 @@ export default function MentalMath({ gameId, onFinish }: GameProps) {
   const isCustom = gameId === 'mm-custom';
   const [prefs, setPrefs] = useState(() => loadPrefs(gameId, {
     minutes: isCustom ? 3 : 2, format: 'open' as Fmt,
-    custom: { ...PRESET.int, ops: ['+', '-', '×', '÷'] as Op[], addRange: [10, 999] as [number, number], mulRange: [2, 99] as [number, number], decShare: 0.2, decPlaces: 1 as 1 | 2, fractions: false, missing: false, percent: false },
+    custom: { ...PRESET.int, ops: ['+', '-', '×', '÷'] as Op[], addRange: [10, 999] as [number, number], mulRange: [2, 99] as [number, number], decShare: 0.2, decPlaces: 1 as 1 | 2, fractions: false, missing: false, percent: false, extras: false },
   }));
   const [phase, setPhase] = useState<'setup' | 'play'>('setup');
   const [conf, setConf] = useState<Conf | null>(null);

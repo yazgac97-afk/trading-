@@ -1,0 +1,59 @@
+// Markdown + LaTeX renderer for the library texts (questions, lessons, articles captured from the site).
+// Math is cut out before Markdown runs, so underscores and asterisks inside formulas survive, then rendered with KaTeX.
+import { memo, useMemo } from 'react';
+import { Marked } from 'marked';
+import katex from 'katex';
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+const md = new Marked({ gfm: true, breaks: false });
+/** Figures copied from the site, by id. Each library module registers its own set when it loads. */
+const IMAGES: Record<string, string> = {};
+export const registerImages = (m: Record<string, string>) => { Object.assign(IMAGES, m); };
+md.use({
+  renderer: {
+    // Raw HTML in a captured text is shown as text, never run.
+    html(token) { return esc(token.text); },
+    link(token) {
+      const href = /^https?:\/\//.test(token.href) ? token.href : '';
+      const text = this.parser.parseInline(token.tokens);
+      return href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${text}</a>` : text;
+    },
+    image(token) {
+      const id = token.href.startsWith('img:') ? token.href.slice(4) : '';
+      const src = IMAGES[id];
+      return src ? `<img class="md-img" src="${src}" alt="${esc(token.text || '')}" loading="lazy">` : `<span class="md-fig">${esc(token.text || 'image')}</span>`;
+    },
+  },
+});
+
+function texHtml(src: string, display: boolean): string {
+  const tex = src.replace(/\\_/g, '_').replace(/\\\*/g, '*').replace(/\\#/g, '\\#').trim();
+  try { return katex.renderToString(tex, { displayMode: display, throwOnError: false, strict: 'ignore' }); }
+  catch { return esc(src); }
+}
+
+/** Markdown with $…$, $$…$$, \(…\), \[…\] and equation environments. */
+export function renderMd(src: string): string {
+  if (!src) return '';
+  const store: string[] = [];
+  const hold = (html: string) => `@@M${store.push(html) - 1}@@`;
+  let s = src.replace(/\\\$/g, '@@DOLLAR@@');
+  s = s.replace(/^[ \t]*•[ \t]*/gm, '- ');
+  s = s.replace(/\[IMG ([^\]\s]+)\]/g, (_m, u: string) => hold(`<span class="md-fig">${esc(decodeURIComponent(u.split('/').pop() || 'figure'))}</span>`));
+  s = s.replace(/\[image: ([^\]]*)\]/g, (_m, a: string) => hold(`<span class="md-fig">${esc(a || 'image')}</span>`));
+  s = s.replace(/\\begin\{(equation\*?|align\*?|aligned|gather\*?)\}([\s\S]*?)\\end\{\1\}/g, (_m, env: string, body: string) =>
+    hold(texHtml(env.startsWith('equation') ? body : `\\begin{aligned}${body}\\end{aligned}`, true)));
+  s = s.replace(/\$\$([\s\S]+?)\$\$/g, (_m, t: string) => hold(texHtml(t, true)));
+  s = s.replace(/\\\[([\s\S]+?)\\\]/g, (_m, t: string) => hold(texHtml(t, true)));
+  s = s.replace(/\\\(([\s\S]+?)\\\)/g, (_m, t: string) => hold(texHtml(t, false)));
+  s = s.replace(/\$(?=\S)([^$\n]*?\S)\$(?!\d)/g, (_m, t: string) => hold(texHtml(t, false)));
+  let html = md.parse(s, { async: false }) as string;
+  html = html.replace(/@@M(\d+)@@/g, (_m, i: string) => store[+i]).replace(/@@DOLLAR@@/g, '$');
+  return html;
+}
+
+export const Md = memo(function Md({ text, className }: { text: string; className?: string }) {
+  const html = useMemo(() => renderMd(text), [text]);
+  return <div className={`md ${className ?? ''}`} dangerouslySetInnerHTML={{ __html: html }} />;
+});

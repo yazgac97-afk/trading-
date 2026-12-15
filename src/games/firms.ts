@@ -6,6 +6,7 @@ import { genQuant, quantChoices, quantCorrect, type QQ, type Topic } from '../li
 import { genSeq, normSeqAnswer, reduceFrac, seqChoices, type Level } from '../lib/seqgen';
 import { parseNum, pick, sample, shuffle } from '../lib/util';
 import imc from '../content/imc.json';
+import { pickFresh, sampleFresh } from '../lib/fresh';
 
 export interface Item { text: B; answer: string; check: (s: string) => boolean; choices?: string[]; sol?: B; tag?: B; big?: boolean; placeholder?: B }
 export interface SectionDef {
@@ -39,7 +40,7 @@ const mathItems = (n: number, mc: boolean, preset: 'firm' | 'full' | 'int' = 'fi
   const q = genPreset(preset);
   return { text: [q.text.includes('?') ? q.text : `${q.text} = ?`, q.text.includes('?') ? q.text : `${q.text} = ?`], answer: q.display, big: true, check: (s) => mathOk(q, parseNum(s)), choices: mc ? mathChoices(q) : undefined };
 });
-const imcItems = (n: number): Item[] => sample(imc as { q: string; a: string; sol: string }[], n).map((x) => {
+const imcItems = (n: number): Item[] => sampleFresh('imc', imc as { q: string; a: string; sol: string }[], n, (x) => x.q).map((x) => {
   const isPct = x.a.trim().endsWith('%');
   const target = parseNum(x.a.replace('%', ''))!;
   const dp = (x.a.replace('%', '').split('.')[1] || '').length;
@@ -49,7 +50,7 @@ const imcItems = (n: number): Item[] => sample(imc as { q: string; a: string; so
   };
 });
 const ciItem = (): Item => {
-  const s = pick(BANK.filter((x) => x.k === 'g' || x.a >= 100));
+  const s = pickFresh('firm-bank', BANK.filter((x) => x.k === 'g' || x.a >= 100), (x) => String(x.id));
   return {
     text: [`${s.q} Give a range you are 90% sure contains the value, as "low - high" (k / M / bn allowed). The upper bound may be at most 10× the lower bound.`, `${s.q} Değeri %90 ihtimalle içeren bir aralığı "alt - üst" biçiminde verin (k / M / bn kullanılabilir). Üst sınır alt sınırın en fazla 10 katı olabilir.`],
     answer: compact(s.a), sol: [s.g ? s.g.replace(/<[^>]+>/g, ' ') : `Value: ${compact(s.a)}`, s.g ? s.g.replace(/<[^>]+>/g, ' ') : `Değer: ${compact(s.a)}`], placeholder: ['e.g. 2k - 20k', 'örn. 2k - 20k'],

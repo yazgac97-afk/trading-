@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameProps } from '../catalog';
 import { DERIV_SETS, type DQ } from '../lib/derivgen';
+import { fresh } from '../lib/fresh';
 import { loadPrefs, savePrefs, useT } from '../lib/store';
 import { sfx } from '../lib/sound';
 import { parseNum, pick } from '../lib/util';
@@ -28,7 +29,7 @@ export default function Exercises({ gameId, onFinish }: GameProps) {
       </div>
     );
   }
-  return <Run key={run} gen={() => (set === 'mix' ? pick(sets) : sets.find((s) => s.id === set)!).gen()} label={set} onDone={onFinish} onAgain={() => setRun((k) => k + 1)} onSetup={() => setRun(0)} />;
+  return <Run key={run} gen={() => { const st = set === 'mix' ? pick(sets) : sets.find((s) => s.id === set)!; return fresh(`deriv:${gameId}:${st.id}`, () => st.gen(), (q) => q.q[0]); }} label={set} onDone={onFinish} onAgain={() => setRun((k) => k + 1)} onSetup={() => setRun(0)} />;
 }
 
 function Run({ gen, label, onDone, onAgain, onSetup }: { gen: () => DQ; label: string; onDone: GameProps['onFinish']; onAgain: () => void; onSetup: () => void }) {

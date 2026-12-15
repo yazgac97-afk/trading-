@@ -1,6 +1,7 @@
 // Fermi Questions: one numeric estimate per round, scored on a log scale.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameProps } from '../catalog';
+import { sampleFresh } from '../lib/fresh';
 import { BANK, BANK_CATS, CAT_TR, compact, fermiPoints, safeHtml, type Scenario } from '../lib/bank';
 import { loadPrefs, savePrefs, useLang, useT } from '../lib/store';
 import { sfx } from '../lib/sound';
@@ -16,7 +17,7 @@ export default function Fermi({ gameId, onFinish }: GameProps) {
   const [qs, setQs] = useState<Scenario[] | null>(null);
   const [runKey, setRunKey] = useState(0);
   const pool = BANK.filter((x) => (p.kind === 'both' || x.k === p.kind) && (p.cat === 'all' || x.c === p.cat));
-  const start = () => { savePrefs(gameId, p); setQs(sample(pool, Math.min(p.rounds, pool.length))); setRunKey((k) => k + 1); };
+  const start = () => { savePrefs(gameId, p); setQs(sampleFresh('fermi', pool, Math.min(p.rounds, pool.length), (x) => String(x.id))); setRunKey((k) => k + 1); };
 
   if (!qs) {
     return (

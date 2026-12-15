@@ -52,7 +52,7 @@ export function clearHistory(gameId?: string) {
   const h = loadHistory(); delete h[gameId]; safeSet(`${KEY}.history`, JSON.stringify(h));
 }
 export function exportBackup(): string {
-  return JSON.stringify({ app: 'spread-desk', version: 1, exported: new Date().toISOString(), settings: loadSettings(), history: loadHistory() }, null, 1);
+  return JSON.stringify({ app: 'spread-desk', version: 1, exported: new Date().toISOString(), settings: loadSettings(), history: loadHistory(), qmarks: loadQMarks(), read: loadRead() }, null, 1);
 }
 export function importBackup(json: string): boolean {
   try {
@@ -64,9 +64,28 @@ export function importBackup(json: string): boolean {
       cur[g] = [...(cur[g] || []), ...(arr as Result[]).filter((r) => !seen.has(r.ts))].sort((a, b) => a.ts - b.ts);
     }
     safeSet(`${KEY}.history`, JSON.stringify(cur));
+    if (d.qmarks && typeof d.qmarks === 'object') {
+      const m = loadQMarks();
+      for (const [n, v] of Object.entries(d.qmarks as QMarks)) if (!m[+n] || m[+n].ts < v.ts) m[+n] = v;
+      saveQMarks(m);
+    }
+    if (d.read && typeof d.read === 'object') saveRead({ ...(d.read as ReadMarks), ...loadRead() });
     return true;
   } catch { return false; }
 }
+
+/** Library progress. Question marks by question id; read marks by lesson or article key. New keys: game history is untouched. */
+export type QStatus = 'solved' | 'review' | 'missed';
+export type QMarks = Record<number, { s: QStatus; ts: number }>;
+export function loadQMarks(): QMarks {
+  try { return JSON.parse(safeGet(`${KEY}.qmarks`) || '{}'); } catch { return {}; }
+}
+export const saveQMarks = (m: QMarks) => safeSet(`${KEY}.qmarks`, JSON.stringify(m));
+export type ReadMarks = Record<string, number>;
+export function loadRead(): ReadMarks {
+  try { return JSON.parse(safeGet(`${KEY}.read`) || '{}'); } catch { return {}; }
+}
+export const saveRead = (m: ReadMarks) => safeSet(`${KEY}.read`, JSON.stringify(m));
 
 /** Per-game remembered setup (last chosen options). */
 export function loadPrefs<T extends object>(gameId: string, def: T): T {

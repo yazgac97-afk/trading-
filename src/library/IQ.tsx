@@ -1,0 +1,377 @@
+// Interview question bank (all 1,071 questions of the site), company tags, study plans and the brain teaser rules.
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import raw from '../content/library/questions.json';
+import { loadPrefs, loadQMarks, saveQMarks, savePrefs, useLang, useT, type QMarks, type QStatus } from '../lib/store';
+import { shuffle } from '../lib/util';
+import { Seg, Tex } from '../ui/kit';
+import { Md, registerImages } from '../ui/Md';
+import { NO_FILTER, type IqFilter, type IqTab, type LibNav, type LibView } from './nav';
+
+interface BT { n: number; a?: string; x?: string; r?: string[]; k?: string }
+export interface Q { id: number; s: string; t: string; c: string; u: string; d: string; q?: string; h?: string; a?: string; sol?: string; co?: number[]; bt?: BT }
+interface Rule { key: string; name: string; fam: string; idea: string; tex: string; exp: string; ex: string }
+interface Plan { name: string; intro: string; items: number[] }
+const DATA = raw as unknown as { companies: string[]; questions: Q[]; plans: Plan[]; rules: Rule[]; imgs: Record<string, string> };
+registerImages(DATA.imgs);
+export const QS = DATA.questions;
+export const COMPANIES = DATA.companies;
+export const PLANS = DATA.plans;
+const BY_ID = new Map(QS.map((q) => [q.id, q]));
+const RULES = new Map(DATA.rules.map((r) => [r.key, r]));
+const byTitle = (a: Q, b: Q) => a.t.localeCompare(b.t, 'en', { sensitivity: 'base' });
+
+export const CAT_TR: Record<string, string> = {
+  'Asset Pricing': 'Varlık fiyatlama', 'Behavioral Questions': 'Davranışsal sorular', 'Brain Teasers': 'Akıl soruları (Brain teasers)', 'Derivatives Theory': 'Türev teorisi',
+  'Digital Assets - Crypto': 'Dijital varlıklar - Kripto', 'Energy Trading': 'Enerji ticareti', 'Linear Algebra': 'Lineer cebir', 'Machine Learning': 'Makine öğrenmesi',
+  'Math Questions': 'Matematik soruları', 'Probability and Statistics': 'Olasılık ve istatistik', 'Programming': 'Programlama',
+};
+export const CATS = [...new Set(QS.map((q) => q.c))].sort();
+const DIFF_TR: Record<string, string> = { Easy: 'Kolay', Medium: 'Orta', Hard: 'Zor' };
+const PLAN_TR: Record<string, string> = { Cards: 'Kartlar', Coins: 'Yazı-tura', Dice: 'Zarlar', 'Quant Guide': 'Quant rehberi' };
+
+// ---- shared state: question marks (localStorage) and the list filter ----
+let marks: QMarks = loadQMarks();
+const subs = new Set<() => void>();
+export function setMark(id: number, s: QStatus | null) {
+  marks = { ...marks };
+  if (s) marks[id] = { s, ts: Date.now() }; else delete marks[id];
+  saveQMarks(marks); subs.forEach((f) => f());
+}
+export const useMarks = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => marks);
+let filter: IqFilter = loadPrefs('iq-filter', NO_FILTER);
+function useFilter(): [IqFilter, (f: IqFilter) => void] {
+  const [f, setF] = useState(filter);
+  return [f, (n) => { filter = n; savePrefs('iq-filter', n); setF(n); }];
+}
+function applyFilter(f: IqFilter, m: QMarks): Q[] {
+  const q = f.q.trim().toLowerCase();
+  return QS.filter((x) => (!f.cat || x.c === f.cat) && (!f.sub || x.u === f.sub) && (!f.diff || x.d === f.diff) && (f.firm < 0 || x.co?.includes(f.firm))
+    && (!f.status || (f.status === 'new' ? !m[x.id] : m[x.id]?.s === f.status))
+    && (!q || x.t.toLowerCase().includes(q) || (x.q || '').toLowerCase().includes(q))).sort(byTitle);
+}
+const countBy = (qs: Q[], m: QMarks) => ({ solved: qs.filter((q) => m[q.id]?.s === 'solved').length, review: qs.filter((q) => m[q.id]?.s === 'review').length, missed: qs.filter((q) => m[q.id]?.s === 'missed').length });
+
+function Diff({ d }: { d: string }) {
+  const lang = useLang();
+  return <span className={`pill diff-${d.toLowerCase()}`}>{lang === 'tr' ? DIFF_TR[d] ?? d : d}</span>;
+}
+function StatusTag({ s }: { s?: QStatus }) {
+  const t = useT();
+  if (!s) return <span className="faint">–</span>;
+  return <span className={`st st-${s}`}>{s === 'solved' ? t('Solved', 'Çözüldü') : s === 'review' ? t('Review', 'Tekrar') : t('Missed', 'Yapılamadı')}</span>;
+}
+function Prog({ done, total }: { done: number; total: number }) {
+  return <span className="lib-prog"><i style={{ width: `${total ? (done / total) * 100 : 0}%` }} /></span>;
+}
+const catName = (c: string, tr: boolean) => (tr ? CAT_TR[c] ?? c : c);
+
+// ---------------------------------------------------------------- pages
+export default function IQ({ view, nav }: { view: LibView; nav: LibNav }) {
+  if (view.page === 'iq') return <QuestionsHome tab={view.tab} nav={nav} />;
+  if (view.page === 'q') return <QuestionView key={view.id} id={view.id} list={view.list} session={view.session} nav={nav} />;
+  if (view.page === 'plans') return <Plans nav={nav} />;
+  if (view.page === 'plan') return <PlanView name={view.name} nav={nav} />;
+  return null;
+}
+
+function QuestionsHome({ tab, nav }: { tab: IqTab; nav: LibNav }) {
+  const t = useT(); const lang = useLang(); const tr = lang === 'tr';
+  const m = useMarks();
+  const [f, setF] = useFilter();
+  const all = countBy(QS, m);
+  const shown = useMemo(() => applyFilter(f, m), [f, m]);
+  const setTab = (tb: IqTab) => nav.replace({ page: 'iq', tab: tb });
+  const pick = (patch: Partial<IqFilter>) => { setF({ ...NO_FILTER, ...patch }); setTab('list'); };
+  return (
+    <div className="col" style={{ gap: 14 }}>
+      <div>
+        <h1>{t('Interview questions', 'Mülakat soruları')}</h1>
+        <p className="muted" style={{ maxWidth: 760 }}>{t('All 1,071 questions of the site with hints, answers and full solutions, the firms that ask them, and your own progress.', 'Sitedeki 1.071 sorunun tamamı: ipuçları, cevaplar ve tam çözümler, hangi firmaların sorduğu ve kendi ilerlemeniz.')}</p>
+      </div>
+      <div className="strip lib-strip">
+        <div><span className="k">{t('Questions', 'Soru')}</span><div className="v">{QS.length.toLocaleString('en-US')}</div></div>
+        <div><span className="k">{t('Solved', 'Çözüldü')}</span><div className="v up">{all.solved}</div></div>
+        <div><span className="k">{t('To review', 'Tekrar bakılacak')}</span><div className="v gold">{all.review}</div></div>
+        <div><span className="k">{t('Missed', 'Yapılamadı')}</span><div className="v down">{all.missed}</div></div>
+        <div><span className="k">{t('Not started', 'Başlanmadı')}</span><div className="v">{QS.length - all.solved - all.review - all.missed}</div></div>
+      </div>
+      <div className="tabs" style={{ margin: '4px 0 0' }}>
+        <button className={tab === 'cats' ? 'on' : ''} onClick={() => setTab('cats')}>{t('By category', 'Kategoriye göre')}</button>
+        <button className={tab === 'list' ? 'on' : ''} onClick={() => setTab('list')}>{t('Questions', 'Sorular')} ({shown.length})</button>
+        <button className={tab === 'firms' ? 'on' : ''} onClick={() => setTab('firms')}>{t('By firm', 'Firmaya göre')}</button>
+        <button className={tab === 'rules' ? 'on' : ''} onClick={() => setTab('rules')}>{t('Brain teaser rules', 'Brain teaser kuralları')} (47)</button>
+      </div>
+
+      {tab === 'cats' && (
+        <section className="wl">
+          <div className="lib-cols cat"><span>{t('Category', 'Kategori')}</span><span>{t('Subcategories', 'Alt kategoriler')}</span><span className="r">{t('Easy', 'Kolay')}</span><span className="r">{t('Medium', 'Orta')}</span><span className="r">{t('Hard', 'Zor')}</span><span>{t('Progress', 'İlerleme')}</span><span /></div>
+          {CATS.map((c) => {
+            const qs = QS.filter((q) => q.c === c); const k = countBy(qs, m); const subsN = new Set(qs.map((q) => q.u)).size;
+            return (
+              <button key={c} className="lib-row cat" onClick={() => pick({ cat: c })}>
+                <span className="nm">{catName(c, tr)}{tr && <small className="faint"> {c}</small>}</span>
+                <span className="ms">{subsN}</span>
+                {(['Easy', 'Medium', 'Hard'] as const).map((d) => <span key={d} className="r mono">{qs.filter((q) => q.d === d).length}</span>)}
+                <span className="pg"><Prog done={k.solved} total={qs.length} /><span className="mono faint">{k.solved} / {qs.length}</span></span>
+                <span className="go">›</span>
+              </button>
+            );
+          })}
+          <div className="lib-row cat total"><span className="nm">{t('Total', 'Toplam')}</span><span className="ms">{new Set(QS.map((q) => q.c + q.u)).size}</span>
+            {(['Easy', 'Medium', 'Hard'] as const).map((d) => <span key={d} className="r mono">{QS.filter((q) => q.d === d).length}</span>)}
+            <span className="pg"><Prog done={all.solved} total={QS.length} /><span className="mono faint">{all.solved} / {QS.length}</span></span><span /></div>
+        </section>
+      )}
+
+      {tab === 'list' && <QuestionList f={f} setF={setF} shown={shown} m={m} nav={nav} />}
+
+      {tab === 'firms' && (
+        <section className="wl">
+          <div className="lib-cols firm"><span>{t('Firm', 'Firma')}</span><span className="r">{t('Questions', 'Soru')}</span><span>{t('Mostly asked', 'En çok sorulan')}</span><span>{t('Progress', 'İlerleme')}</span><span /></div>
+          {COMPANIES.map((c, i) => {
+            const qs = QS.filter((q) => q.co?.includes(i)); const k = countBy(qs, m);
+            const top = Object.entries(qs.reduce<Record<string, number>>((a, q) => { a[q.c] = (a[q.c] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 3);
+            return (
+              <button key={c} className="lib-row firm" onClick={() => pick({ firm: i })}>
+                <span className="nm">{c}</span><span className="r mono">{qs.length}</span>
+                <span className="ms">{top.map(([cc, n]) => `${catName(cc, tr)} ${n}`).join(' · ')}</span>
+                <span className="pg"><Prog done={k.solved} total={qs.length} /><span className="mono faint">{k.solved} / {qs.length}</span></span><span className="go">›</span>
+              </button>
+            );
+          })}
+        </section>
+      )}
+
+      {tab === 'rules' && <RulesCatalogue />}
+    </div>
+  );
+}
+
+function QuestionList({ f, setF, shown, m, nav }: { f: IqFilter; setF: (f: IqFilter) => void; shown: Q[]; m: QMarks; nav: LibNav }) {
+  const t = useT(); const lang = useLang(); const tr = lang === 'tr';
+  const [limit, setLimit] = useState(100);
+  const [size, setSize] = useState<number>(20);
+  useEffect(() => setLimit(100), [f]);
+  const subsOf = useMemo(() => [...new Set(QS.filter((q) => !f.cat || q.c === f.cat).map((q) => q.u))].sort(), [f.cat]);
+  const ids = shown.map((q) => q.id);
+  const startSession = () => { const pickIds = shuffle(ids).slice(0, size || ids.length); if (pickIds.length) nav.go({ page: 'q', id: pickIds[0], list: pickIds, session: true }); };
+  const filtered = JSON.stringify(f) !== JSON.stringify(NO_FILTER);
+  return (
+    <div className="col" style={{ gap: 12 }}>
+      <div className="panel tight lib-filters">
+        <input className="field" placeholder={t('Search title or text…', 'Başlık veya metinde ara…')} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
+        <select className="field" value={f.cat} onChange={(e) => setF({ ...f, cat: e.target.value, sub: '' })}>
+          <option value="">{t('All categories', 'Tüm kategoriler')}</option>{CATS.map((c) => <option key={c} value={c}>{catName(c, tr)}</option>)}
+        </select>
+        <select className="field" value={f.sub} onChange={(e) => setF({ ...f, sub: e.target.value })}>
+          <option value="">{t('All subcategories', 'Tüm alt kategoriler')}</option>{subsOf.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+        <select className="field" value={f.firm} onChange={(e) => setF({ ...f, firm: +e.target.value })}>
+          <option value={-1}>{t('All firms', 'Tüm firmalar')}</option>{COMPANIES.map((c, i) => <option key={c} value={i}>{c}</option>)}
+        </select>
+        <select className="field" value={f.diff} onChange={(e) => setF({ ...f, diff: e.target.value })}>
+          <option value="">{t('Any difficulty', 'Tüm zorluklar')}</option>{['Easy', 'Medium', 'Hard'].map((d) => <option key={d} value={d}>{tr ? DIFF_TR[d] : d}</option>)}
+        </select>
+        <select className="field" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
+          <option value="">{t('Any status', 'Tüm durumlar')}</option>
+          <option value="new">{t('Not started', 'Başlanmadı')}</option><option value="solved">{t('Solved', 'Çözüldü')}</option>
+          <option value="review">{t('To review', 'Tekrar bakılacak')}</option><option value="missed">{t('Missed', 'Yapılamadı')}</option>
+        </select>
+        {filtered && <button className="btn ghost sm" onClick={() => setF(NO_FILTER)}>{t('Reset', 'Sıfırla')}</button>}
+      </div>
+      <div className="row" style={{ gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+        <b>{shown.length}</b><span className="muted">{t('questions', 'soru')}</span>
+        <span style={{ flex: 1 }} />
+        <span className="muted" style={{ fontSize: 12.5 }}>{t('Practice session', 'Antrenman')}:</span>
+        <Seg value={size} options={[{ v: 10, label: '10' }, { v: 20, label: '20' }, { v: 50, label: '50' }, { v: 0, label: t('All', 'Hepsi') }]} onChange={setSize} />
+        <button className="btn primary" disabled={!shown.length} onClick={startSession}>{t('Start practice', 'Antrenmanı başlat')}</button>
+        <button className="btn" disabled={!shown.length} onClick={() => { const r = shown[Math.floor(Math.random() * shown.length)]; nav.go({ page: 'q', id: r.id, list: ids }); }}>{t('Random question', 'Rastgele soru')}</button>
+      </div>
+      <section className="wl">
+        <div className="lib-cols q"><span>{t('Question', 'Soru')}</span><span>{t('Category', 'Kategori')}</span><span>{t('Subcategory', 'Alt kategori')}</span><span>{t('Level', 'Zorluk')}</span><span className="r">{t('Firms', 'Firma')}</span><span>{t('Status', 'Durum')}</span><span /></div>
+        {shown.slice(0, limit).map((q) => (
+          <button key={q.id} className="lib-row q" onClick={() => nav.go({ page: 'q', id: q.id, list: ids })}>
+            <span className="nm">{q.t}{q.bt && <small className="faint"> · BT #{q.bt.n}</small>}</span>
+            <span className="ms">{catName(q.c, tr)}</span><span className="ms">{q.u}</span>
+            <span><Diff d={q.d} /></span><span className="r mono">{q.co?.length || '–'}</span><span><StatusTag s={m[q.id]?.s} /></span><span className="go">›</span>
+          </button>
+        ))}
+        {!shown.length && <div className="banner info" style={{ margin: 12 }}>{t('No question matches these filters.', 'Bu filtrelere uyan soru yok.')}</div>}
+      </section>
+      {shown.length > limit && <button className="btn" style={{ alignSelf: 'center' }} onClick={() => setLimit(limit + 200)}>{t('Show more', 'Daha fazla göster')} ({shown.length - limit})</button>}
+    </div>
+  );
+}
+
+function RulesCatalogue() {
+  const t = useT();
+  const fams = [...new Set(DATA.rules.map((r) => r.fam))];
+  return (
+    <div className="col" style={{ gap: 14 }}>
+      <p className="muted" style={{ margin: 0 }}>{t('The 47 tools used in the step-by-step brain teaser solutions, grouped by family. Each question names the ones it uses.', 'Brain teaser adım adım çözümlerinde kullanılan 47 araç, ailelerine göre. Her soru hangilerini kullandığını gösterir.')}</p>
+      {fams.map((fam) => (
+        <section key={fam} className="panel">
+          <div className="panel-h">{fam}<span className="faint">{DATA.rules.filter((r) => r.fam === fam).length}</span></div>
+          {DATA.rules.filter((r) => r.fam === fam).map((r) => (
+            <details key={r.key} className="rule">
+              <summary><b>{r.name}</b> <span className="muted"><Md text={r.idea} className="inline" /></span></summary>
+              {r.tex && <Tex src={r.tex} block />}
+              {r.exp && <Md text={r.exp} />}
+              {r.ex && <div className="ex"><b>{t('Example', 'Örnek')}:</b> <Md text={r.ex} className="inline" /></div>}
+              <div className="faint" style={{ fontSize: 12 }}>{QS.filter((q) => q.bt?.r?.includes(r.key)).length} {t('brain teasers use this', 'brain teaser bunu kullanıyor')}</div>
+            </details>
+          ))}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function useStopwatch(key: number) {
+  const [start] = useState(() => Date.now());
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, [key]);
+  const s = Math.floor((now - start) / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function QuestionView({ id, list, session, nav }: { id: number; list?: number[]; session?: boolean; nav: LibNav }) {
+  const t = useT(); const lang = useLang(); const tr = lang === 'tr';
+  const m = useMarks();
+  const q = BY_ID.get(id)!;
+  const order = list && list.includes(id) ? list : QS.filter((x) => x.c === q.c).sort(byTitle).map((x) => x.id);
+  const pos = order.indexOf(id);
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [done, setDone] = useState(false);
+  const clock = useStopwatch(id);
+  const go = (nid: number) => nav.replace({ page: 'q', id: nid, list: order, session });
+  const mark = (s: QStatus | null) => {
+    setMark(id, s);
+    if (session && s) { if (pos < order.length - 1) setTimeout(() => go(order[pos + 1]), 250); else setDone(true); }
+  };
+  const reveal = (k: string) => setOpen((o) => ({ ...o, [k]: !o[k] }));
+  if (!q) return null;
+  if (done) {
+    const k = countBy(order.map((x) => BY_ID.get(x)!), m);
+    const missed = order.filter((x) => m[x]?.s !== 'solved');
+    return (
+      <div className="col" style={{ gap: 14, maxWidth: 720 }}>
+        <h1>{t('Session finished', 'Antrenman bitti')}</h1>
+        <div className="tiles"><div className="tile"><div className="k">{t('Questions', 'Soru')}</div><div className="v">{order.length}</div></div>
+          <div className="tile"><div className="k">{t('Solved', 'Çözüldü')}</div><div className="v up">{k.solved}</div></div>
+          <div className="tile"><div className="k">{t('To review', 'Tekrar')}</div><div className="v gold">{k.review}</div></div>
+          <div className="tile"><div className="k">{t('Missed', 'Yapılamadı')}</div><div className="v down">{k.missed}</div></div></div>
+        <div className="row" style={{ gap: 10 }}>
+          {missed.length > 0 && <button className="btn primary" onClick={() => nav.replace({ page: 'q', id: missed[0], list: missed, session: true })}>{t('Redo the ones not solved', 'Çözülmeyenleri tekrar et')} ({missed.length})</button>}
+          <button className="btn" onClick={() => nav.replace({ page: 'iq', tab: 'list' })}>{t('Back to the list', 'Listeye dön')}</button>
+        </div>
+      </div>
+    );
+  }
+  const answer = q.a || q.bt?.a;
+  const rules = (q.bt?.r || []).map((k) => RULES.get(k)).filter(Boolean) as Rule[];
+  return (
+    <div className="col q-view" style={{ gap: 14 }}>
+      <div className="ghead">
+        <div>
+          <div className="crumb"><button onClick={() => { filter = { ...NO_FILTER, cat: q.c }; savePrefs('iq-filter', filter); nav.go({ page: 'iq', tab: 'list' }); }}>{catName(q.c, tr)}</button><span className="faint">›</span><span>{q.u}</span></div>
+          <h1>{q.t}</h1>
+          <div className="chips"><Diff d={q.d} />{q.bt && <span className="pill">Brain teaser #{q.bt.n}</span>}{(q.co || []).map((i) => <span key={i} className="pill acc">{COMPANIES[i]}</span>)}</div>
+        </div>
+        <div className="gstats">
+          <div><div className="k">{session ? t('Practice', 'Antrenman') : t('Question', 'Soru')}</div><div className="v">{pos + 1}<span className="faint" style={{ fontSize: 13 }}> / {order.length}</span></div></div>
+          <div><div className="k">{t('Time', 'Süre')}</div><div className="v mono">{clock}</div></div>
+          <div><div className="k">{t('Status', 'Durum')}</div><div className="v" style={{ fontSize: 14 }}><StatusTag s={m[id]?.s} /></div></div>
+        </div>
+      </div>
+
+      <section className="panel"><div className="panel-h">{t('Question', 'Soru')}</div><Md text={q.q || ''} /></section>
+
+      <div className="row reveal-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        {q.h && <button className={`btn ${open.h ? 'sel' : ''}`} onClick={() => reveal('h')}>{t('Hint', 'İpucu')}</button>}
+        {answer && <button className={`btn ${open.a ? 'sel' : ''}`} onClick={() => reveal('a')}>{t('Answer', 'Cevap')}</button>}
+        {q.sol && <button className={`btn ${open.s ? 'sel' : ''}`} onClick={() => reveal('s')}>{t('Solution', 'Çözüm')}</button>}
+        {q.bt?.x && <button className={`btn ${open.x ? 'sel' : ''}`} onClick={() => reveal('x')}>{t('Step-by-step solution', 'Adım adım çözüm')}</button>}
+        {(open.h || open.a || open.s || open.x) && <button className="btn ghost" onClick={() => setOpen({})}>{t('Hide all', 'Hepsini gizle')}</button>}
+      </div>
+      {open.h && q.h && <section className="panel"><div className="panel-h">{t('Hint', 'İpucu')}</div><Md text={q.h} /></section>}
+      {open.a && answer && <section className="panel ans"><div className="panel-h">{t('Answer', 'Cevap')}</div><Md text={answer} /></section>}
+      {open.s && q.sol && <section className="panel"><div className="panel-h">{t('Solution', 'Çözüm')}<span className="faint">tradinginterview.com</span></div><Md text={q.sol} /></section>}
+      {open.x && q.bt?.x && (
+        <section className="panel"><div className="panel-h">{t('Step-by-step solution', 'Adım adım çözüm')}<span className="faint">Brain Teasers {t('book', 'kitabı')}</span></div>
+          <Md text={q.bt.x} />
+          {rules.length > 0 && <><h3>{t('Rules used', 'Kullanılan kurallar')}</h3><ul>{rules.map((r) => <li key={r.key}><b>{r.name}</b> <span className="faint">({r.fam})</span>: <Md text={r.idea} className="inline" /></li>)}</ul></>}
+          {q.bt.k && <><h3>{t('Takeaway', 'Akılda kalsın')}</h3><Md text={q.bt.k} /></>}
+        </section>
+      )}
+
+      <div className="panel tight mark-bar">
+        <span className="muted">{t('How did it go?', 'Nasıl geçti?')}</span>
+        <button className={`btn ${m[id]?.s === 'solved' ? 'buy' : ''}`} onClick={() => mark('solved')}>{t('Solved', 'Çözdüm')}</button>
+        <button className={`btn ${m[id]?.s === 'review' ? 'sel' : ''}`} onClick={() => mark('review')}>{t('Review later', 'Tekrar bakacağım')}</button>
+        <button className={`btn ${m[id]?.s === 'missed' ? 'sell' : ''}`} onClick={() => mark('missed')}>{t('Missed', 'Yapamadım')}</button>
+        {m[id] && !session && <button className="btn ghost sm" onClick={() => mark(null)}>{t('Clear', 'Temizle')}</button>}
+        <span style={{ flex: 1 }} />
+        <button className="btn" disabled={pos <= 0} onClick={() => go(order[pos - 1])}>‹ {t('Previous', 'Önceki')}</button>
+        <button className="btn" disabled={pos >= order.length - 1} onClick={() => go(order[pos + 1])}>{t('Next', 'Sonraki')} ›</button>
+        {session && pos === order.length - 1 && <button className="btn primary" onClick={() => setDone(true)}>{t('Finish', 'Bitir')}</button>}
+      </div>
+    </div>
+  );
+}
+
+function Plans({ nav }: { nav: LibNav }) {
+  const t = useT(); const lang = useLang();
+  const m = useMarks();
+  return (
+    <div className="col" style={{ gap: 14 }}>
+      <div><h1>{t('Study plans', 'Çalışma planları')}</h1>
+        <p className="muted" style={{ maxWidth: 760 }}>{t('The site\'s four guided question sets: card, coin and dice probability, and the Quant Guide for quant traders and researchers.', 'Sitenin dört rehberli soru seti: kart, yazı-tura ve zar olasılıkları, ve quant trader ile araştırmacılar için Quant Guide.')}</p></div>
+      <div className="grid2">
+        {PLANS.map((p) => {
+          const solved = p.items.filter((i) => m[i]?.s === 'solved').length;
+          return (
+            <button key={p.name} className="panel plan-card" onClick={() => nav.go({ page: 'plan', name: p.name })}>
+              <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>{lang === 'tr' ? PLAN_TR[p.name] ?? p.name : p.name}</h2><span className="pill">{p.items.length} {t('questions', 'soru')}</span></div>
+              <p className="muted" style={{ fontSize: 13 }}>{p.intro.slice(0, 190)}{p.intro.length > 190 ? '…' : ''}</p>
+              <div className="pg"><Prog done={solved} total={p.items.length} /><span className="mono faint">{solved} / {p.items.length}</span></div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function PlanView({ name, nav }: { name: string; nav: LibNav }) {
+  const t = useT(); const lang = useLang(); const tr = lang === 'tr';
+  const m = useMarks();
+  const p = PLANS.find((x) => x.name === name)!;
+  const qs = p.items.map((i) => BY_ID.get(i)!);
+  const solved = qs.filter((q) => m[q.id]?.s === 'solved').length;
+  const groups = [...new Set(qs.map((q) => q.c))];
+  const next = qs.find((q) => !m[q.id]);
+  return (
+    <div className="col" style={{ gap: 14 }}>
+      <div className="ghead">
+        <div><div className="crumb"><button onClick={() => nav.go({ page: 'plans' })}>{t('Study plans', 'Çalışma planları')}</button></div><h1>{tr ? PLAN_TR[p.name] ?? p.name : p.name}</h1></div>
+        <div className="gstats"><div><div className="k">{t('Questions', 'Soru')}</div><div className="v">{qs.length}</div></div><div><div className="k">{t('Solved', 'Çözüldü')}</div><div className="v up">{solved}</div></div></div>
+      </div>
+      <section className="panel"><Md text={p.intro} /></section>
+      <div className="row" style={{ gap: 10 }}>
+        {next && <button className="btn primary" onClick={() => nav.go({ page: 'q', id: next.id, list: p.items })}>{solved ? t('Continue the plan', 'Plana devam et') : t('Start the plan', 'Plana başla')}</button>}
+        <button className="btn" onClick={() => { const ids = shuffle(p.items.filter((i) => m[i]?.s !== 'solved')).slice(0, 20); if (ids.length) nav.go({ page: 'q', id: ids[0], list: ids, session: true }); }}>{t('20 random, unsolved', 'Çözülmemişlerden rastgele 20')}</button>
+      </div>
+      {groups.map((g) => (
+        <section key={g} className="wl">
+          <div className="wl-head"><div><h2>{catName(g, tr)}</h2></div><span className="meta">{qs.filter((q) => q.c === g).length}</span></div>
+          {qs.filter((q) => q.c === g).map((q) => (
+            <button key={q.id} className="lib-row q" onClick={() => nav.go({ page: 'q', id: q.id, list: p.items })}>
+              <span className="nm">{q.t}</span><span className="ms">{catName(q.c, tr)}</span><span className="ms">{q.u}</span><span><Diff d={q.d} /></span><span className="r mono">{q.co?.length || '–'}</span><span><StatusTag s={m[q.id]?.s} /></span><span className="go">›</span>
+            </button>
+          ))}
+        </section>
+      ))}
+    </div>
+  );
+}

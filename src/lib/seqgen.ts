@@ -1,6 +1,7 @@
 // Sequence generator: number, fraction and letter sequences at three difficulty levels.
 // Every question carries its rule in English and Turkish, shown in the review.
 import { gcd, pick, rand, randInt, shuffle } from './util';
+import { fresh } from './fresh';
 
 export type Level = 'easy' | 'medium' | 'hard';
 export interface SeqQ {
@@ -27,6 +28,10 @@ const easy: Gen[] = [
   () => { const a = randInt(1, 6), d = randInt(1, 3); const s = [a]; for (let i = 1; i < 7; i++) s.push(s[i - 1] + d * i); return { seq: s, rule: [`Differences grow by ${d}: +${d}, +${2 * d}, +${3 * d}, …`, `Farklar ${d} artar: +${d}, +${2 * d}, +${3 * d}, …`] }; },
   () => { const a = randInt(10, 40), u = randInt(3, 9), dn = randInt(1, u - 1); const s = [a]; for (let i = 1; i < 8; i++) s.push(s[i - 1] + (i % 2 ? u : -dn)); return { seq: s, rule: [`Alternate +${u} and −${dn}.`, `Sırayla +${u} ve −${dn}.`] }; },
   () => { const a = randInt(1, 5); const s = [a]; for (let i = 1; i < 7; i++) s.push(s[i - 1] * 2 + 1); return { seq: s, rule: ['Double and add 1.', 'İki katını al, 1 ekle.'] }; },
+  () => { const o = randInt(1, 5); const s = Array.from({ length: 7 }, (_, i) => ((i + o) * (i + o + 1)) / 2); return { seq: s, rule: ['Triangular numbers: n(n+1)/2.', 'Üçgen sayılar: n(n+1)/2.'] }; },
+  () => { const a = randInt(80, 200), d = pick([3, 4, 6, 7, 8, 9, 11, 13]); const s = Array.from({ length: 7 }, (_, i) => a - i * d); return { seq: s, rule: [`Subtract ${d} each time.`, `Her adımda ${d} çıkar.`] }; },
+  () => { const o = randInt(1, 4), c = pick([-1, 1]); const s = Array.from({ length: 6 }, (_, i) => 2 ** (i + o) + c); return { seq: s, rule: [`Powers of 2 ${c > 0 ? 'plus' : 'minus'} 1.`, `2'nin kuvvetleri ${c > 0 ? 'artı' : 'eksi'} 1.`] }; },
+  () => { const a = randInt(1, 9), m = pick([4, 5, 10]); const s = Array.from({ length: 5 }, (_, i) => a * m ** i); return { seq: s, rule: [`Multiply by ${m} each time.`, `Her adımda ${m} ile çarp.`] }; },
 ];
 
 const medium: Gen[] = [
@@ -40,6 +45,11 @@ const medium: Gen[] = [
   () => { const a = randInt(1, 20), o = randInt(0, 3); const s = [a]; for (let i = 0; i < 6; i++) s.push(s[i] + PRIMES[o + i]); return { seq: s, rule: ['The differences are consecutive primes.', 'Farklar ardışık asal sayılar.'] }; },
   () => { const o = randInt(1, 4); const s = Array.from({ length: 6 }, (_, i) => (i + o) * (i + o + 1)); return { seq: s, rule: ['n(n+1): products of consecutive integers.', 'n(n+1): ardışık tam sayıların çarpımı.'] }; },
   () => { const o = randInt(0, 4); const s = PRIMES.slice(o, o + 6).map((p) => p * 2 + 1); return { seq: s, rule: ['2p + 1 for consecutive primes p.', 'Ardışık asallar p için 2p + 1.'] }; },
+  () => { const a = randInt(2, 6); const s = [a]; for (let i = 1; i < 7; i++) s.push(s[i - 1] * 3 - 2 * (i % 2 ? 1 : 0)); return { seq: s, rule: ['Alternate ×3 − 2 and ×3.', 'Sırayla ×3 − 2 ve ×3.'] }; },
+  () => { const o = randInt(1, 3); const s = Array.from({ length: 6 }, (_, i) => (i + o) ** 2 + (i + o) ** 3); return { seq: s, rule: ['n² + n³.', 'n² + n³.'] }; },
+  () => { const a = randInt(60, 120), d0 = randInt(1, 4); const s = [a]; for (let i = 0; i < 6; i++) s.push(s[i] - d0 * (i + 1)); return { seq: s, rule: [`Subtract ${d0}, ${2 * d0}, ${3 * d0}, …`, `Sırayla ${d0}, ${2 * d0}, ${3 * d0}, … çıkar.`] }; },
+  () => { const s = [1, 2]; while (s.length < 8) s.push(s[s.length - 1] * s[s.length - 2] - s[s.length - 2] + 1); const o = randInt(0, 1); return s.every((x) => x < 2e6) ? { seq: s.slice(o, o + 7), rule: ['t(n) = t(n−1)·t(n−2) − t(n−2) + 1.', 't(n) = t(n−1)·t(n−2) − t(n−2) + 1.'] } : null; },
+  () => { const k = randInt(2, 4), o = randInt(1, 3); const s = Array.from({ length: 6 }, (_, i) => k * (i + o) ** 2 - (i + o)); return { seq: s, rule: [`${k}n² − n.`, `${k}n² − n.`] }; },
 ];
 
 const hard: Gen[] = [
@@ -53,6 +63,11 @@ const hard: Gen[] = [
   () => { const o = randInt(2, 5); const s = Array.from({ length: 6 }, (_, i) => (i + o) ** 3 - (i + o)); return { seq: s, rule: ['n³ − n.', 'n³ − n.'] }; },
   () => { const a = randInt(1, 3); const s = [a]; for (let i = 1; i < 7; i++) s.push(s[i - 1] * (i + 1) - i); return { seq: s, rule: ['t(n) = t(n−1)·n − (n−1).', 't(n) = t(n−1)·n − (n−1).'] }; },
   () => { const a = randInt(1, 5), m = -2; const s = [a]; for (let i = 1; i < 7; i++) s.push(s[i - 1] * m + (i % 2)); return { seq: s, rule: ['Multiply by −2, adding 1 on every other step.', '−2 ile çarp, iki adımda bir 1 ekle.'] }; },
+  () => { const o = randInt(1, 3); const f = (n: number) => { let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; }; const s = Array.from({ length: 6 }, (_, i) => f(i + o) + (i + o)); return { seq: s, rule: ['n! + n.', 'n! + n.'] }; },
+  () => { const o = randInt(0, 3); const s = PRIMES.slice(o, o + 6).map((p) => p * p); return { seq: s, rule: ['Squares of consecutive primes.', 'Ardışık asalların kareleri.'] }; },
+  () => { const a = randInt(1, 4), b = randInt(2, 5); const s = [a, b]; while (s.length < 8) s.push(s[s.length - 1] * 2 - s[s.length - 2] + 3); return { seq: s, rule: ['t(n) = 2·t(n−1) − t(n−2) + 3 (second differences are 3).', 't(n) = 2·t(n−1) − t(n−2) + 3 (ikinci farklar 3).'] }; },
+  () => { const a = randInt(2, 5); const s = [a]; for (let i = 1; i < 6; i++) s.push(s[i - 1] ** 2 - s[i - 1] * (i + 1)); return s.every((x) => Math.abs(x) < 2e6) ? { seq: s, rule: ['t(n) = t(n−1)² − n·t(n−1).', 't(n) = t(n−1)² − n·t(n−1).'] } : null; },
+  () => { const o = randInt(2, 6); const s = Array.from({ length: 6 }, (_, i) => { const n = i + o; let d = 0; for (let k = 1; k <= n; k++) if (n % k === 0) d += k; return d; }); return { seq: s, rule: ['σ(n): the sum of the divisors of consecutive integers.', 'σ(n): ardışık tam sayıların bölenleri toplamı.'] }; },
 ];
 
 function fracSeq(level: Level): SeqQ {
@@ -100,6 +115,9 @@ function numSeq(level: Level): SeqQ {
 }
 
 export function genSeq(level: Level, opts: { letters?: boolean; fractions?: boolean } = {}): SeqQ {
+  return fresh(`seq:${level}:${!!opts.letters}`, () => genSeqRaw(level, opts), (q) => q.terms.join(','));
+}
+function genSeqRaw(level: Level, opts: { letters?: boolean; fractions?: boolean }): SeqQ {
   const r = rand();
   if (opts.letters && r < 0.2) return letterSeq(level);
   if ((opts.fractions ?? level !== 'easy') && r > 0.9) return fracSeq(level);
