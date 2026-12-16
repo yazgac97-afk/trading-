@@ -4,7 +4,7 @@
  * bundled files, external links open in the system browser, single instance, window size remembered.
  * Everything runs offline; progress lives in Chromium storage under the app's userData folder.
  */
-const { app, BrowserWindow, shell, ipcMain, screen, session } = require('electron');
+const { app, BrowserWindow, shell, ipcMain, screen, session, safeStorage } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 
@@ -33,6 +33,44 @@ ipcMain.handle('ti:backup-read', (_e, name) => {
   try { if (!/^trading-interview-[\w-]+\.json$/.test(name)) return null; return fs.readFileSync(path.join(backupDir(), name), 'utf8'); } catch { return null; }
 });
 ipcMain.handle('ti:backup-dir', () => backupDir());
+
+// ---------- optional AI assistant (off until Eray switches it on and enters his own Anthropic API key) ----------
+// The key is encrypted with the OS keychain (safeStorage) and never handed back to the page. Requests go from this
+// main process straight to api.anthropic.com; the page itself still cannot reach the network.
+const keyFile = () => path.join(app.getPath('userData'), 'ai-key.bin');
+const readKey = () => {
+  try { const b = fs.readFileSync(keyFile()); return safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(b) : b.toString('utf8'); } catch { return ''; }
+};
+ipcMain.handle('ti:ai-key-set', (_e, key) => {
+  try {
+    if (!key) { fs.rmSync(keyFile(), { force: true }); return true; }
+    if (typeof key !== 'string' || key.length > 400) return false;
+    fs.writeFileSync(keyFile(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(key.trim()) : Buffer.from(key.trim(), 'utf8'));
+    return true;
+  } catch { return false; }
+});
+ipcMain.handle('ti:ai-key-info', () => { const k = readKey(); return k ? { set: true, tail: k.slice(-4), encrypted: safeStorage.isEncryptionAvailable() } : { set: false }; });
+ipcMain.handle('ti:ai-chat', async (_e, req) => {
+  const key = readKey();
+  if (!key) return { error: 'no-key' };
+  const allowed = ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'];
+  const body = {
+    model: allowed.includes(req?.model) ? req.model : 'claude-sonnet-5-5',
+    max_tokens: Math.min(8000, Math.max(256, Number(req?.max_tokens) || 2000)),
+    system: String(req?.system || '').slice(0, 60000),
+    messages: (Array.isArray(req?.messages) ? req.messages : []).slice(-40).map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 40000) })),
+  };
+  try {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(120000),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return { error: j?.error?.message || `HTTP ${r.status}`, status: r.status };
+    return { text: (j.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n'), usage: j.usage };
+  } catch (err) { return { error: String(err && err.message || err) }; }
+});
 
 const APP_ROOT = path.join(__dirname, '..', 'dist');
 const INDEX = path.join(APP_ROOT, 'index.html');

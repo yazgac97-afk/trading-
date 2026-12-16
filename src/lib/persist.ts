@@ -45,7 +45,11 @@ export async function recoverFromIdb(): Promise<number> {
 }
 
 // ---------- Windows disk backups ----------
-interface Desktop { saveBackup(j: string): Promise<{ ok: boolean; name?: string; dir?: string }>; listBackups(): Promise<string[]>; readBackup(n: string): Promise<string | null>; backupDir(): Promise<string> }
+export interface Desktop {
+  saveBackup(j: string): Promise<{ ok: boolean; name?: string; dir?: string }>; listBackups(): Promise<string[]>; readBackup(n: string): Promise<string | null>; backupDir(): Promise<string>;
+  aiSetKey?(key: string): Promise<boolean>; aiKeyInfo?(): Promise<{ set: boolean; tail?: string; encrypted?: boolean }>;
+  aiChat?(req: { model: string; max_tokens: number; system: string; messages: { role: string; content: string }[] }): Promise<{ text?: string; error?: string; status?: number }>;
+}
 export const desktop = (): Desktop | null => (typeof window !== 'undefined' && (window as unknown as { tiDesktop?: Desktop }).tiDesktop) || null;
 export async function dailyDiskBackup(force = false) {
   const d = desktop(); if (!d) return null;

@@ -59,3 +59,10 @@ Durum: **✓ tamam** · **◐ kısmen** (eksik kısım yazılı) · **✗ yapıl
 - ✓ Windows taşınabilir exe (`Trading Interview-2.0.0-portable.exe`), simge ve sürüm bilgisi gömülü; Electron kabuğu Linux'ta çalıştırılıp başlık, veri klasörü, disk yedeği ve ağ engeli doğrulandı.
 - ◐ Kurulum programı (setup.exe) bu ortamda üretilemedi (NSIS kaldırıcı adımı Wine altında çöküyor). Taşınabilir exe kurulum gerektirmez.
 - ◐ Android APK bu sürümde derlenmedi (Eray: "şu an sadece desktop, apk sonra").
+
+## 2.1.0 — 16 Ara 2026 akşam
+- ✓ Düz metinle yazılmış hesaplar (örn. "P&L = (105−100) + … = 30") otomatik olarak KaTeX ile dizilir; düzyazıdaki sayılar matematik yazı tipiyle gösterilir. 52 oyunun kural metinlerinde 508 ifade dönüştürüldü, hepsi KaTeX'te hatasız; aralıklar (1–9), tarihler, saatler, listeler ve seçenek listeleri (2 / 6 / 8) metin olarak kalır (birim testleri var).
+- ✓ AI koç her sayfada (üst bardaki AI düğmesi veya Ctrl+J): sayfanın modülünü bilir (oyun, kütüphane, performans, sistem), sayfa metnini ve gerektiğinde son cevaplarınızı veri olarak alır, modüle göre hazır eylemler sunar (kuralları anlat, strateji, son hatamı açıkla, sonuçlarımı analiz et, ipucu, adım adım çözüm, benzer soru, özet, beni sına, zayıf alanlarım, 30 dakikalık plan…). Cevaplar Markdown + KaTeX ile gösterilir; tüm formüller LaTeX ile istenir.
+- ✓ Deneme mülakat modu: firma (15 seçenek), konu (9), seviye, soru sayısı; tek tek soru, geri bildirim, puan kartı.
+- ✓ Gizlilik: AI varsayılan olarak kapalı; Ayarlar'dan açılır ve Eray'ın kendi Anthropic API anahtarıyla çalışır. Windows'ta anahtar ana süreçte Windows hesabıyla şifreli saklanır, sayfa anahtarı hiç görmez ve kendisi hâlâ hiçbir ağ isteği yapamaz; istek yalnızca ana süreçten api.anthropic.com'a gider. Anahtar yedeklere girmez. Referans modunda test sürerken koç kendini duraklatır.
+- ✓ Testler: sahte API ile uçtan uca (açma, anahtar, bağlantı testi, oyun hızlı eylemi, KaTeX'li cevap, deneme mülakat, kütüphane ve performans bağlamı, referans kilidi); Electron'da IPC (anahtar yok → hata, sahte anahtar → API'den 401, sayfadan doğrudan istek engelli).

@@ -18,6 +18,10 @@ import { ContextMenu, Palette, type Cmd, type MenuItem } from './ui/Palette';
 import { DiceDefs, TableDefs } from './ui/table';
 import { loadNotes } from './library/Notes';
 import { WatchLearn } from './ui/WatchLearn';
+import type { AiCtx } from './ui/AiPanel';
+import { useAi } from './lib/ai';
+const AiPanel = lazy(() => import('./ui/AiPanel'));
+const AiSettingsPanel = lazy(() => import('./ui/AiSettings'));
 import { dailyPlan, typeLabel } from './Analytics';
 import { exportAll, importAll, restoreSnapshot, runMigrations, snapshotInfo, storageReport } from './lib/backup';
 import { clearActive, collectInterrupted, dailyDiskBackup, desktop, loadNav, mirrorToIdb, recoverFromIdb, saveNav } from './lib/persist';
@@ -112,8 +116,12 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [palette, setPalette] = useState(false);
   const [help, setHelp] = useState(false);
+  const ai = useAi();
+  const [aiOpen, setAiOpenRaw] = useState(() => { try { return localStorage.getItem('spreaddesk.v1.aiOpen') === '1'; } catch { return false; } });
+  const setAiOpen = (f: boolean | ((o: boolean) => boolean)) => setAiOpenRaw((o) => { const n = typeof f === 'function' ? f(o) : f; try { localStorage.setItem('spreaddesk.v1.aiOpen', n ? '1' : '0'); } catch { /* ignore */ } return n; });
   const ui = useUi();
   const view = stack[stack.length - 1];
+
 
   useEffect(() => { document.documentElement.dataset.theme = settings.theme; document.documentElement.lang = settings.lang; saveSettings(settings); setSound(settings.sound); }, [settings]);
   useEffect(() => { document.documentElement.dataset.density = ui.density; applyTypo(ui.type, ui.density); }, [ui.density, ui.type]);
@@ -163,6 +171,22 @@ export default function App() {
 
   const lang = settings.lang;
   const t = (en: string, tr: string) => (lang === 'tr' ? tr : en);
+  // ---- what the AI coach sees: the module you are in (the page text itself is read when you ask) ----
+  const aiCtx = useMemo((): AiCtx => {
+    const v = view as { page: string; id?: string | number; c?: number; i?: number; cat?: string; tab?: string; name?: string };
+    const PERF = ['analytics', 'index', 'mistakes', 'calendar', 'records', 'reports', 'daily', 'progress'];
+    const LIB = ['iq', 'q', 'plans', 'plan', 'courses', 'course', 'lesson', 'read', 'article', 'formulas', 'mshort', 'bookmarks'];
+    if (v.page === 'game') {
+      const g = gameById(String(v.id)); let locked = false;
+      try { const a = JSON.parse(localStorage.getItem('spreaddesk.v1.active') || 'null'); locked = !!a && a.g === v.id && a.m === 'reference' && Date.now() - a.ts < 20 * 60000 && v.tab === 'play'; } catch { /* none */ }
+      return { key: `g:${v.id}`, kind: 'game', title: `${t('Game', 'Oyun')}: ${g?.name ?? v.id}`, gameId: String(v.id), locked };
+    }
+    if (v.page === 'cat') { const c = CATEGORIES.find((x) => x.id === v.cat); return { key: `cat:${v.cat}`, kind: 'home', title: `${t('Category', 'Kategori')}: ${c ? t(c.name, c.tr) : v.cat}` }; }
+    if (LIB.includes(v.page)) return { key: `lib:${v.page}:${v.id ?? v.c ?? ''}:${v.i ?? v.name ?? v.tab ?? ''}`, kind: 'library', title: t('Library', 'Kütüphane') };
+    if (PERF.includes(v.page)) return { key: `perf:${v.page}`, kind: 'performance', title: t('Performance', 'Performans') };
+    if (v.page === 'home' || v.page === 'favorites' || v.page === 'recent') return { key: `home:${v.page}`, kind: 'home', title: t('Dashboard', 'Kontrol paneli') };
+    return { key: `sys:${v.page}`, kind: 'system', title: t('System', 'Sistem') };
+  }, [view, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const activeCat = view.page === 'cat' ? view.cat : view.page === 'game' ? gameById(view.id)?.cat : undefined;
   const openGame = useCallback((id: string, mode?: Mode, tab: Tab = 'play') => { setQuery(''); runStart.current[id] = Date.now(); go({ page: 'game', id, tab, mode }); }, [go]);
   const libNav: LibNav = useMemo(() => ({ go: (v) => go(v), replace: (v) => replace(v), openGame: (id) => go({ page: 'game', id, tab: 'play' }) }), [go, replace]);
@@ -239,7 +263,7 @@ export default function App() {
       if (typing && !e.altKey && !e.ctrlKey && !e.metaKey) return; // plain keys type into fields
       const g = view.page === 'game' ? view : null;
       const run: Record<string, () => void> = {
-        palette: () => setPalette((p) => !p), help: () => setHelp((x) => !x), home, analytics: () => root({ page: 'analytics' }), plan: () => root({ page: 'daily' }), mistakes: () => root({ page: 'mistakes' }),
+        palette: () => setPalette((p) => !p), ai: () => setAiOpen((o) => !o), help: () => setHelp((x) => !x), home, analytics: () => root({ page: 'analytics' }), plan: () => root({ page: 'daily' }), mistakes: () => root({ page: 'mistakes' }),
         continue: continueTraining, back, focus: () => setUi((u) => ({ focus: !u.focus })), sidebar: () => setUi((u) => ({ sidebarCollapsed: !u.sidebarCollapsed })), density: cycleDensity,
         lang: () => setSettings((s) => ({ ...s, lang: s.lang === 'tr' ? 'en' : 'tr' })),
         tab1: () => g && replace({ ...g, tab: 'play' }), tab2: () => g && replace({ ...g, tab: 'rules' }), tab3: () => g && replace({ ...g, tab: 'history' }), dock: () => g && setUi((u) => ({ rulesDock: !u.rulesDock })),
@@ -275,7 +299,7 @@ export default function App() {
 
   return (
     <LangCtx.Provider value={lang}>
-      <div className={`app ${ui.focus ? 'focus' : ''}`} style={{ ['--side-w' as string]: `${sideW}px` }}>
+      <div className={`app ${ui.focus ? 'focus' : ''} ${aiOpen ? 'ai-on' : ''}`} style={{ ['--side-w' as string]: `${sideW}px` }}>
         <header className="topbar">
           <div className="brand" onClick={home} role="button" tabIndex={0}>
             <img src={iconUrl} alt="" />
@@ -297,6 +321,7 @@ export default function App() {
             <button className="iconbtn hide-s" onClick={toggleFull} title={`${t('Full screen', 'Tam ekran')} (F11)`} aria-label={t('Full screen', 'Tam ekran')}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M6 2H2v4M14 6V2h-4M10 14h4v-4M2 10v4h4" /></svg></button>
             <button className="iconbtn hide-m" onClick={cycleDensity} title={`${t('Density', 'Yoğunluk')}: ${ui.density} (Alt+D)`} aria-label={t('Density', 'Yoğunluk')}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6">{ui.density === 'compact' ? <path d="M2 4h12M2 7h12M2 10h12M2 13h12" /> : ui.density === 'normal' ? <path d="M2 4h12M2 8h12M2 12h12" /> : <path d="M2 5h12M2 11h12" />}</svg></button>
             <button className={`iconbtn ${ui.focus ? 'on' : ''}`} onClick={() => setUi((u) => ({ focus: !u.focus }))} title={`${t('Focus mode', 'Odak modu')} (Alt+F)`} aria-label={t('Focus mode', 'Odak modu')}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="8" cy="8" r="5.5" /><circle cx="8" cy="8" r="1.6" fill="currentColor" /></svg></button>
+            <button className={`btn sm ai-btn ${aiOpen ? 'on' : ''}`} onClick={() => setAiOpen((o) => !o)} title={`${t('AI coach on this page', 'Bu sayfada AI koç')} (Ctrl+J)`} aria-pressed={aiOpen}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M8 1.5l1.6 3.9 3.9 1.6-3.9 1.6L8 12.5 6.4 8.6 2.5 7l3.9-1.6z" /><path d="M13 11l.6 1.4 1.4.6-1.4.6L13 15l-.6-1.4-1.4-.6 1.4-.6z" /></svg>AI{!ai.enabled && <span className="ai-dot" title={t('switched off', 'kapalı')} />}</button>
             <button className="iconbtn hide-m" onClick={() => setHelp(true)} title={`${t('Keyboard shortcuts', 'Klavye kısayolları')} (?)`} aria-label={t('Keyboard shortcuts', 'Klavye kısayolları')}>?</button>
           </div>
         </header>
@@ -396,6 +421,7 @@ export default function App() {
           </main>
         </div>
         <TableDefs /><DiceDefs />
+        {aiOpen && <Suspense fallback={null}><AiPanel ctx={aiCtx} history={history} lang={lang} onClose={() => setAiOpen(false)} openSettings={() => root({ page: 'settings' })} /></Suspense>}
         <StatusBar history={history} view={view} />
         <Palette open={palette} onClose={() => setPalette(false)} cmds={cmds}
           openQuestion={(id) => root({ page: 'q', id })} openLesson={(c, i) => root({ page: 'lesson', c, i })} openArticle={(i) => root({ page: 'article', i })} />
@@ -454,6 +480,7 @@ function BookmarksPage({ open }: { open: (k: string) => void }) {
 
 /** TT-style status bar: connection (offline, local data), what is open, mode, answers today, clock. */
 function StatusBar({ history, view }: { history: History; view: View }) {
+  const aiOn = useAi().enabled;
   const t = useT(); const ui = useUi();
   const [now, setNow] = useState(new Date());
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(id); }, []);
@@ -461,7 +488,7 @@ function StatusBar({ history, view }: { history: History; view: View }) {
   const where = view.page === 'game' ? gameById(view.id)?.name : view.page === 'cat' ? catById(view.cat).name : view.page === 'progress' ? t('Progress', 'İlerleme') : view.page === 'settings' ? t('Settings', 'Ayarlar') : view.page === 'analytics' ? t('Analytics', 'Analiz') : view.page === 'bookmarks' ? t('Bookmarks', 'Yer imleri') : libSection(view) ? ({ iq: t('Interview questions', 'Mülakat soruları'), plans: t('Study plans', 'Çalışma planları'), courses: t('Courses', 'Kurslar'), read: t('Firms and articles', 'Firmalar ve makaleler') } as Record<LibSection, string>)[libSection(view)!] : t('All games', 'Tüm oyunlar');
   return (
     <footer className="statusbar">
-      <span><i className="dot" />{t('Offline · data on this device', 'Çevrimdışı · veriler bu cihazda')}</span>
+      <span><i className="dot" />{t('Offline · data on this device', 'Çevrimdışı · veriler bu cihazda')}{aiOn ? t(' · AI coach on request', ' · AI koç istek üzerine') : ''}</span>
       <span className="hide-m">{where}</span>
       <span className="sp" />
       <span className="hide-m faint">{ui.density} · {t('Ctrl K search · ? shortcuts', 'Ctrl K arama · ? kısayollar')}</span>
@@ -967,6 +994,7 @@ function SettingsPage({ settings, setSettings, onImported, section }: { settings
         <DiskBackups onRestore={(json) => doImport(json)} />
         <p className="faint" style={{ margin: 0, fontSize: 12 }}>{t('Also automatic: every answer is saved the moment it is given; all data is mirrored to a second local store (IndexedDB) every minute and restored from it if the main store is ever lost; the Windows app writes a daily backup file to disk (14 kept). Importing the same backup twice never duplicates anything.', 'Ayrıca otomatik: her cevap verildiği anda kaydedilir; tüm veriler dakikada bir ikinci bir yerel depoya (IndexedDB) kopyalanır ve ana depo kaybolursa oradan geri yüklenir; Windows uygulaması diske günlük yedek dosyası yazar (14 tanesi saklanır). Aynı yedeği iki kez içe aktarmak hiçbir şeyi çoğaltmaz.')}</p>
       </div>}
+      {section === 'general' && <Suspense fallback={null}><AiSettingsPanel /></Suspense>}
       {section === 'general' && <div className="panel col">
         <div className="panel-h">{t('Privacy', 'Gizlilik')}</div>
         <p className="muted" style={{ margin: 0 }}>{t('Trading Interview makes no network requests: no analytics, tracking, telemetry, cloud sync or AI services. Fonts, maths rendering and images are bundled. The only way out is a link you click yourself (the YouTube videos open in your browser).', 'Trading Interview hiçbir ağ isteği yapmaz: analiz, izleme, telemetri, bulut senkronizasyonu veya yapay zekâ servisi yok. Yazı tipleri, matematik gösterimi ve görseller pakete dahil. Dışarı çıkmanın tek yolu kendiniz tıkladığınız bağlantılardır (YouTube videoları tarayıcınızda açılır).')}</p>
@@ -995,7 +1023,7 @@ function DiskBackups({ onRestore }: { onRestore: (json: string) => void }) {
 }
 
 const KEY_ACTIONS: { id: string; en: string; tr: string; def: string }[] = [
-  { id: 'palette', en: 'Command palette', tr: 'Komut paleti', def: 'Ctrl+K' }, { id: 'help', en: 'Shortcut list', tr: 'Kısayol listesi', def: '?' },
+  { id: 'palette', en: 'Command palette', tr: 'Komut paleti', def: 'Ctrl+K' }, { id: 'ai', en: 'AI coach on this page', tr: 'Bu sayfada AI koç', def: 'Ctrl+J' }, { id: 'help', en: 'Shortcut list', tr: 'Kısayol listesi', def: '?' },
   { id: 'home', en: 'Dashboard', tr: 'Kontrol paneli', def: 'Alt+H' }, { id: 'analytics', en: 'Performance overview', tr: 'Performans genel bakış', def: 'Alt+A' },
   { id: 'plan', en: 'Daily plan', tr: 'Günlük plan', def: 'Alt+P' }, { id: 'mistakes', en: 'Mistake analysis', tr: 'Hata analizi', def: 'Alt+M' },
   { id: 'continue', en: 'Continue training', tr: 'Antrenmana devam', def: 'Alt+C' }, { id: 'back', en: 'Back', tr: 'Geri', def: 'Alt+ArrowLeft' },

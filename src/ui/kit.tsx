@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { autoMath } from '../lib/automath';
 import katex from 'katex';
 import { type Card, isRed, rankLabel, SUITS } from '../lib/cards';
 import { fmt, mmss } from '../lib/util';
@@ -84,9 +85,12 @@ export function Tex({ src, block }: { src: string; block?: boolean }) {
 }
 
 /** Render text with inline $...$ math. */
-export function MathText({ text }: { text: string }) {
+/** Text with $…$ maths; plain-text calculations are typeset automatically and numbers use the maths font. */
+export function MathText({ text, plain }: { text: string; plain?: boolean }) {
   const parts = text.split(/(\$[^$]+\$)/g);
-  return <>{parts.map((p, i) => (p.startsWith('$') && p.endsWith('$') && p.length > 2 ? <Tex key={i} src={p.slice(1, -1)} /> : <span key={i}>{p}</span>))}</>;
+  return <>{parts.map((p, i) => (p.startsWith('$') && p.endsWith('$') && p.length > 2 ? <Tex key={i} src={p.slice(1, -1)} />
+    : plain ? <span key={i}>{p}</span>
+    : autoMath(p).map((g, k) => g.tex ? <Tex key={`${i}.${k}`} src={g.v} /> : g.num ? <span key={`${i}.${k}`} className="mnum">{g.v}</span> : <span key={`${i}.${k}`}>{g.v}</span>)))}</>;
 }
 
 export function Tiles({ items }: { items: { k: ReactNode; v: ReactNode; cls?: string }[] }) {
