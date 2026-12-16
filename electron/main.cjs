@@ -4,9 +4,11 @@
  * bundled files, external links open in the system browser, single instance, window size remembered.
  * Everything runs offline; progress lives in Chromium storage under the app's userData folder.
  */
-const { app, BrowserWindow, shell, ipcMain, screen } = require('electron');
+const { app, BrowserWindow, shell, ipcMain, screen, session } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+
+ ['disable-component-update', 'disable-background-networking', 'disable-domain-reliability', 'no-pings'].forEach((f) => app.commandLine.appendSwitch(f));
 
 // The app was called "Spread Desk" before it became "Trading Interview". Chromium storage (all progress) lives in
 // the userData folder, whose default name follows the product name. Pin it to the original folder so the rename
@@ -84,6 +86,11 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', () => { const w = BrowserWindow.getAllWindows()[0]; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
   app.whenReady().then(() => {
+    // Privacy: the app is fully offline. No spell-check dictionary downloads and no network request of any kind
+    // leaves the renderer (only the bundled file:// pages load; links open in the system browser instead).
+    const ses = session.defaultSession;
+    try { ses.setSpellCheckerEnabled(false); ses.setSpellCheckerDictionaryDownloadURL('http://127.0.0.1:9/'); } catch { /* older Electron */ }
+    ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (_d, cb) => cb({ cancel: true }));
     app.on('web-contents-created', (_e, wc) => wc.session.setPermissionRequestHandler((_wc, _perm, cb) => cb(false)));
     createWindow();
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
