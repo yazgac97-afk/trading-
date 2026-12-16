@@ -20,6 +20,8 @@ export interface TradeRow {
   realized?: number;            // override: realised P&L
   note?: B;
 }
+/** Signed number that never shows a minus zero after rounding. */
+const sg = (x: number, d: number) => signed(Math.abs(x) < 0.5 * 10 ** -d ? 0 : x, d);
 const dir = (s: TradeRow['side']) => (s === 'buy' ? 1 : s === 'sell' ? -1 : 0);
 export const edgeOf = (r: TradeRow) => r.edge ?? dir(r.side) * (r.fair - r.px) * r.qty;
 export const pnlOf = (r: TradeRow) => r.realized ?? dir(r.side) * (r.settle - r.px) * r.qty;
@@ -36,8 +38,8 @@ function explain(r: TradeRow, d: number, t: (en: string, tr: string) => string):
   const e = edgeOf(r), p = pnlOf(r), luck = p - e;
   const verb = r.side === 'buy' ? t(`Bought ${r.qty} at ${fmt(r.px, d)}`, `${fmt(r.px, d)}'dan ${r.qty} aldınız`) : t(`Sold ${r.qty} at ${fmt(r.px, d)}`, `${fmt(r.px, d)}'dan ${r.qty} sattınız`);
   const q = e > 0 ? t('a good decision', 'iyi bir karar') : e < 0 ? t('a negative-edge decision', 'eksi avantajlı bir karar') : t('a zero-edge decision', 'sıfır avantajlı bir karar');
-  return t(`${verb} with fair ${fmt(r.fair, d)}: expected ${signed(+e.toFixed(d))} (${q}). Settled at ${fmt(r.settle, d)} for ${signed(+p.toFixed(d))}; luck ${signed(+luck.toFixed(d))}.`,
-    `${verb}, adil değer ${fmt(r.fair, d)}: beklenen ${signed(+e.toFixed(d))} (${q}). ${fmt(r.settle, d)}'dan uzlaştı, sonuç ${signed(+p.toFixed(d))}; şans payı ${signed(+luck.toFixed(d))}.`);
+  return t(`${verb} with fair ${fmt(r.fair, d)}: expected ${sg(e, d)} (${q}). Settled at ${fmt(r.settle, d)} for ${sg(p, d)}; luck ${sg(luck, d)}.`,
+    `${verb}, adil değer ${fmt(r.fair, d)}: beklenen ${sg(e, d)} (${q}). ${fmt(r.settle, d)}'dan uzlaştı, sonuç ${sg(p, d)}; şans payı ${sg(luck, d)}.`);
 }
 
 /** Running position and P&L (average-cost method). */
@@ -66,8 +68,8 @@ export function Blotter({ rows, d = 1, showFair = true, compact }: { rows: Trade
             <td className={r.side}>{r.side === 'buy' ? t('BUY', 'AL') : r.side === 'sell' ? t('SELL', 'SAT') : t('pass', 'pas')}</td>
             <td className="r mono">{r.side === 'pass' ? '' : r.qty}</td><td className="r mono">{r.side === 'pass' ? (r.bid !== undefined ? `${r.bid}–${r.ask}` : '') : fmt(r.px, d)}</td>
             {showFair && <td className="r mono">{fmt(r.fair, d)}</td>}
-            {showFair && <td className={`r mono ${edgeOf(r) > 0 ? 'up' : edgeOf(r) < 0 ? 'down' : ''}`}>{r.side === 'pass' ? (missedEdge(r) ? `(${fmt(missedEdge(r), d)})` : '') : signed(+edgeOf(r).toFixed(d))}</td>}
-            <td className="r mono">{fmt(r.settle, d)}</td><td className={`r mono ${pnlOf(r) > 0 ? 'up' : pnlOf(r) < 0 ? 'down' : ''}`}>{r.side === 'pass' ? '' : signed(+pnlOf(r).toFixed(d))}</td></tr>
+            {showFair && <td className={`r mono ${edgeOf(r) > 0 ? 'up' : edgeOf(r) < 0 ? 'down' : ''}`}>{r.side === 'pass' ? (missedEdge(r) ? `(${fmt(missedEdge(r), d)})` : '') : sg(edgeOf(r), d)}</td>}
+            <td className="r mono">{fmt(r.settle, d)}</td><td className={`r mono ${pnlOf(r) > 0 ? 'up' : pnlOf(r) < 0 ? 'down' : ''}`}>{r.side === 'pass' ? '' : sg(pnlOf(r), d)}</td></tr>
         ))}</tbody>
       </table>
     </div>
@@ -92,14 +94,14 @@ export function TradeAnalysis({ rows, d = 1, title }: { rows: TradeRow[]; d?: nu
       <div className="panel-h">{title ?? t('Decision quality vs outcome', 'Karar kalitesi ve sonuç')}</div>
       <Tiles items={[
         { k: t('Trades', 'İşlem'), v: traded.length }, { k: t('Positive-edge decisions', 'Artı avantajlı karar'), v: traded.length ? `${good} / ${traded.length}` : '—', cls: good === traded.length && traded.length ? 'up' : '' },
-        { k: t('Expected P&L (decisions)', 'Beklenen K/Z (kararlar)'), v: signed(+E.toFixed(d)), cls: E >= 0 ? 'up' : 'down' },
-        { k: t('Realised P&L (outcome)', 'Gerçekleşen K/Z (sonuç)'), v: signed(+P.toFixed(d)), cls: P >= 0 ? 'up' : 'down' },
-        { k: t('Luck (outcome − expected)', 'Şans (sonuç − beklenen)'), v: signed(+(P - E).toFixed(d)) },
+        { k: t('Expected P&L (decisions)', 'Beklenen K/Z (kararlar)'), v: sg(E, d), cls: E >= 0 ? 'up' : 'down' },
+        { k: t('Realised P&L (outcome)', 'Gerçekleşen K/Z (sonuç)'), v: sg(P, d), cls: P >= 0 ? 'up' : 'down' },
+        { k: t('Luck (outcome − expected)', 'Şans (sonuç − beklenen)'), v: sg(P - E, d) },
         { k: t('Edge left on passes (per lot)', 'Pas geçilen avantaj (lot başı)'), v: fmt(missed, d) },
       ]} />
       {worst && edgeOf(worst) < 0 && <div className="banner warn">{t('Costliest decision', 'En pahalı karar')}: {explain(worst, d, t)}</div>}
       <div className="muted" style={{ fontSize: 12.5 }}>{t('Expected P&L uses the fair value at the moment you traded; realised P&L uses the settlement. Judge yourself on the first: it is what you control.', 'Beklenen K/Z işlem anındaki adil değeri, gerçekleşen K/Z uzlaşmayı kullanır. Kendinizi ilkine göre değerlendirin: kontrol ettiğiniz odur.')}</div>
-      <LineChart series={[{ name: 'expected', pts: cumE, color: 'var(--accent)' }, { name: 'realised', pts: cumP, color: 'var(--gold)' }]} height={150} yLabel={t('cumulative', 'kümülatif')} />
+      <div style={{ maxWidth: 900 }}><LineChart series={[{ name: 'expected', pts: cumE, color: 'var(--accent)' }, { name: 'realised', pts: cumP, color: 'var(--gold)' }]} height={150} yLabel={t('cumulative', 'kümülatif')} /></div>
       <div className="row" style={{ gap: 14, fontSize: 12 }}><span><i className="legend" style={{ background: 'var(--accent)' }} />{t('expected (decisions)', 'beklenen (kararlar)')}</span><span><i className="legend" style={{ background: 'var(--gold)' }} />{t('realised (outcome)', 'gerçekleşen (sonuç)')}</span></div>
       <div className="replay">
         <div className="row">
@@ -110,7 +112,7 @@ export function TradeAnalysis({ rows, d = 1, title }: { rows: TradeRow[]; d?: nu
           <span className="mono">{Math.min(step, rows.length)} / {rows.length}</span>
         </div>
         {cur && <div className="replay-step"><span className="mono faint">{cur.when}{cur.market ? ` · ${cur.market}` : ''}</span><div>{explain(cur, d, t)}</div>{cur.note && <div className="muted">{t(cur.note[0], cur.note[1])}</div>}
-          <div className="mono" style={{ fontSize: 12 }}>{t('Running', 'Kümülatif')}: {t('expected', 'beklenen')} {signed(+cumE[Math.min(step, rows.length) - 1].toFixed(d))} · {t('realised', 'gerçekleşen')} {signed(+cumP[Math.min(step, rows.length) - 1].toFixed(d))}</div></div>}
+          <div className="mono" style={{ fontSize: 12 }}>{t('Running', 'Kümülatif')}: {t('expected', 'beklenen')} {sg(cumE[Math.min(step, rows.length) - 1], d)} · {t('realised', 'gerçekleşen')} {sg(cumP[Math.min(step, rows.length) - 1], d)}</div></div>}
       </div>
       <details><summary className="muted" style={{ cursor: 'pointer' }}>{t('Full blotter with explanations', 'Açıklamalı tam işlem defteri')}</summary>
         <Blotter rows={rows} d={d} />
@@ -128,8 +130,8 @@ export function PositionPanel({ rows, mark, d = 1 }: { rows: TradeRow[]; mark: n
     <Tiles items={[
       { k: t('Position', 'Pozisyon'), v: p.qty > 0 ? `+${p.qty}` : p.qty, cls: p.qty > 0 ? 'up' : p.qty < 0 ? 'down' : '' },
       { k: t('Avg price', 'Ort. fiyat'), v: p.qty ? fmt(p.avg, d) : '—' },
-      { k: t('Realised', 'Gerçekleşen'), v: signed(+p.realized.toFixed(d)) },
-      { k: t('Unrealised @ fair', 'Gerçekleşmemiş @ adil'), v: signed(+p.unrealized.toFixed(d)) },
+      { k: t('Realised', 'Gerçekleşen'), v: sg(p.realized, d) },
+      { k: t('Unrealised @ fair', 'Gerçekleşmemiş @ adil'), v: sg(p.unrealized, d) },
       { k: t('Breakeven', 'Başabaş'), v: p.qty ? fmt(p.breakeven, d) : '—' },
     ]} />
   );

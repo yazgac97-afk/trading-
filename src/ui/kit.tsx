@@ -140,7 +140,7 @@ export function LineChart({ series, height = 180, yLabel }: { series: { name: st
       {ticks.map((v, i) => (
         <g key={i}>
           <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="var(--line)" strokeDasharray="3 4" />
-          <text x={L - 6} y={y(v) + 4} textAnchor="end" fontSize="10.5" fill="var(--muted)" fontFamily="Roboto Mono">{fmt(v, Math.abs(hi - lo) < 10 ? 1 : 0)}</text>
+          <text x={L - 6} y={y(v) + 4} textAnchor="end" fontSize="10.5" fill="var(--muted)" fontFamily="Roboto">{fmt(v, Math.abs(hi - lo) < 10 ? 1 : 0)}</text>
         </g>
       ))}
       {lo < 0 && hi > 0 && <line x1={L} x2={W - R} y1={y(0)} y2={y(0)} stroke="var(--line2)" />}

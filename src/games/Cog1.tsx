@@ -117,7 +117,7 @@ function ArrowRun({ mode, onDone, onAgain }: { mode: string; onDone: GameProps['
   return (
     <div className="col" style={{ maxWidth: 520, margin: '0 auto', alignItems: 'center' }}>
       <div className="mono">{i + 1} / {n}</div>
-      <div className="panel" style={{ fontSize: 34, lineHeight: 1.2, fontFamily: 'Roboto Mono', textAlign: 'center', minWidth: 300 }}>{[0, 1, 2].map((r) => <div key={r}>{[0, 1, 2, 3, 4].map((c) => <span key={c} style={{ display: 'inline-block', width: 46 }}>{ch(r, c)}</span>)}</div>)}</div>
+      <div className="panel" style={{ fontSize: 34, lineHeight: 1.2, fontFamily: 'Roboto', textAlign: 'center', minWidth: 300 }}>{[0, 1, 2].map((r) => <div key={r}>{[0, 1, 2, 3, 4].map((c) => <span key={c} style={{ display: 'inline-block', width: 46 }}>{ch(r, c)}</span>)}</div>)}</div>
       <div className="row" style={{ width: '100%' }}><button className="btn lg grow" onClick={() => { if (!answered.current) { answered.current = true; finish('L'); } }}>← Q</button><button className="btn lg grow" onClick={() => { if (!answered.current) { answered.current = true; finish('R'); } }}>P →</button></div>
     </div>
   );
@@ -197,7 +197,7 @@ function DoorRun({ onDone, onAgain }: { onDone: GameProps['onFinish']; onAgain: 
       <svg width="260" height="260" viewBox="0 0 260 260">
         <circle cx="130" cy="130" r="118" fill="var(--panel2)" stroke="var(--line2)" />
         <path d={`M130,130 L${x0},${y0} A110,110 0 ${w > 180 ? 1 : 0} 1 ${x1},${y1} Z`} fill="#2f6fc4" opacity="0.55" />
-        {Array.from({ length: 10 }, (_, k) => { const [x, y] = P(k * 36 + 18, 92); return <text key={k} x={x} y={y + 7} textAnchor="middle" fontSize="20" fontFamily="Roboto Mono" fill={k === target ? 'var(--gold)' : 'var(--text)'} fontWeight={k === target ? 700 : 400}>{k}</text>; })}
+        {Array.from({ length: 10 }, (_, k) => { const [x, y] = P(k * 36 + 18, 92); return <text key={k} x={x} y={y + 7} textAnchor="middle" fontSize="20" fontFamily="Roboto" fill={k === target ? 'var(--gold)' : 'var(--text)'} fontWeight={k === target ? 700 : 400}>{k}</text>; })}
         <circle cx="130" cy="130" r="22" fill="var(--panel3)" />
       </svg>
       <button className="btn primary lg block" onClick={press}>{t('Stop (Space)', 'Durdur (Boşluk)')}</button>
@@ -259,7 +259,7 @@ export function RtRun({ kind, n, onDone, onAgain, embedded }: { kind: 'connect' 
           <circle cx="70" cy="160" r="24" fill={c.leftBlue ? blue : red} /><circle cx="230" cy="160" r="24" fill={c.leftBlue ? red : blue} />
           {visible && <circle cx="150" cy="70" r="24" fill={c.centreBlue ? blue : red} />}</>; })() : (() => { const a = tr as { left: boolean; cong: boolean; above: boolean }; const y = a.above ? 60 : 165; const mid = a.left ? '←' : '→'; const fl = a.cong ? mid : (a.left ? '→' : '←'); return <>
           <circle cx="150" cy="112" r="12" fill={!visible && now - t0 < 200 ? red : 'var(--muted)'} />
-          {visible && <text x="150" y={y} textAnchor="middle" fontSize="38" fontFamily="Roboto Mono" fill="var(--text)">{`${fl}${fl}${mid}${fl}${fl}`}</text>}</>; })()}
+          {visible && <text x="150" y={y} textAnchor="middle" fontSize="38" fontFamily="Roboto" fill="var(--text)">{`${fl}${fl}${mid}${fl}${fl}`}</text>}</>; })()}
       </svg>
       <div className="row" style={{ width: '100%' }}><button className="btn lg grow" onClick={() => key('1')}>1 · {kind === 'connect' ? t('left', 'sol') : '←'}</button><button className="btn lg grow" onClick={() => key('0')}>0 · {kind === 'connect' ? t('right', 'sağ') : '→'}</button></div>
     </div>

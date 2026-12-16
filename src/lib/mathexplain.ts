@@ -19,6 +19,7 @@ function parseFrac(s: string): [number, number] | null {
 
 function addInt(a: number, b: number): Explain {
   const u = b % 10; const c = a + b;
+  if (u === 0) return { fast: both(`Only tens to add: ${a} + ${b} = ${c}.`, `Yalnızca onluklar eklenir: ${a} + ${b} = ${c}.`), std: both(`Column addition: ${a} + ${b} = ${c}.`, `Sütun toplama: ${a} + ${b} = ${c}.`) };
   const fast = u >= 6
     ? both(`Round ${b} up to ${b + 10 - u}: ${a} + ${b + 10 - u} = ${a + b + 10 - u}, then take back ${10 - u}: ${c}.`, `${b} sayısını ${b + 10 - u}'a yuvarla: ${a} + ${b + 10 - u} = ${a + b + 10 - u}, sonra ${10 - u} geri al: ${c}.`)
     : both(`Add the tens, then the units: ${a} + ${b - u} = ${a + b - u}, + ${u} = ${c}.`, `Önce onlukları, sonra birlikleri ekle: ${a} + ${b - u} = ${a + b - u}, + ${u} = ${c}.`);
@@ -27,9 +28,10 @@ function addInt(a: number, b: number): Explain {
 function subInt(a: number, b: number): Explain {
   const u = b % 10; const c = a - b;
   if (c < 0) return { fast: both(`${b} is bigger, so work out ${b} − ${a} = ${b - a} and make it negative: ${c}.`, `${b} daha büyük; ${b} − ${a} = ${b - a} hesapla ve eksi yap: ${c}.`), std: both(`${a} − ${b} = −(${b} − ${a}) = ${c}.`, `${a} − ${b} = −(${b} − ${a}) = ${c}.`) };
+  if (u === 0) return { fast: both(`Only tens to take away: ${a} − ${b} = ${c}.`, `Yalnızca onluklar çıkarılır: ${a} − ${b} = ${c}.`), std: both(`Column subtraction: ${a} − ${b} = ${c}.`, `Sütun çıkarma: ${a} − ${b} = ${c}.`) };
   const fast = u >= 6
     ? both(`Subtract the round number ${b + 10 - u}: ${a} − ${b + 10 - u} = ${a - b - 10 + u}, then add back ${10 - u}: ${c}.`, `Yuvarlak sayıyı çıkar: ${a} − ${b + 10 - u} = ${a - b - 10 + u}, sonra ${10 - u} geri ekle: ${c}.`)
-    : both(`Count up from ${b} to ${a}: that gap is the answer, ${c}. Or ${a} − ${b - u} = ${a - b + u}, − ${u} = ${c}.`, `${b}'den ${a}'ya yukarı say: aradaki fark cevap, ${c}. Ya da ${a} − ${b - u} = ${a - b + u}, − ${u} = ${c}.`);
+    : both(`Take the tens, then the units: ${a} − ${b - u} = ${a - b + u}, − ${u} = ${c}.`, `Önce onlukları, sonra birlikleri çıkar: ${a} − ${b - u} = ${a - b + u}, − ${u} = ${c}.`);
   return { fast, std: both(`Column subtraction with borrowing: ${a} − ${b} = ${c}.`, `Ödünç alarak sütun çıkarma: ${a} − ${b} = ${c}.`) };
 }
 function mulInt(a: number, b: number): Explain {

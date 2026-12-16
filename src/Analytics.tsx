@@ -20,6 +20,16 @@ export function dailyPlan(history: History): Plan {
   return { due: dueIds(), weak: weaknesses(rows.filter((r) => Date.now() - r.ts < 30 * 86400000)).slice(0, 3), mistakes, stale: mm?.id };
 }
 
+/** Human name of a logged question type, e.g. "int:×" → "Integers ×". */
+export function typeLabel(k: string, t: (en: string, tr: string) => string): string {
+  const [a, b, c] = k.split(':');
+  const fam: Record<string, [string, string]> = { int: ['Integers', 'Tam sayı'], dec: ['Decimals', 'Ondalık'], frac: ['Fractions', 'Kesir'], pct: ['Percent', 'Yüzde'], seq: ['Sequence', 'Dizi'], deriv: ['Derivatives', 'Türev'], fermi: ['Fermi', 'Fermi'], abc: ['ABC', 'ABC'], reaction: ['Reaction', 'Tepki'], arrow: ['Arrows', 'Oklar'], connect: ['Connect', 'Bağlantı'], attention: ['Attention', 'Dikkat'] };
+  const lv: Record<string, [string, string]> = { easy: ['easy', 'kolay'], medium: ['medium', 'orta'], hard: ['hard', 'zor'], letter: ['letters', 'harfler'], frac: ['fractions', 'kesirler'], estimate: ['estimate', 'tahmin'], fact: ['fact', 'bilgi'], congruent: ['congruent', 'uyumlu'], incongruent: ['incongruent', 'uyumsuz'], match: ['match', 'eşleşme'], 'no-match': ['no match', 'eşleşmeme'], go: ['go', 'bas'], nogo: ['no-go', 'basma'] };
+  const f = fam[a]; if (!f) return k;
+  const rest = [b, c].filter(Boolean).map((x) => (lv[x!] ? t(lv[x!][0], lv[x!][1]) : x === '-' ? '−' : a === 'pct' && x === '%' ? '' : x)).filter(Boolean).join(' · ');
+  return `${t(f[0], f[1])}${rest ? ` ${rest}` : ''}`;
+}
+
 const s1 = (ms: number) => (Number.isFinite(ms) ? fmt(ms / 1000, 2) : '—');
 const pct = (x: number) => (Number.isFinite(x) ? `${fmt(x * 100, 1)}%` : '—');
 const DAY = 86400000;
@@ -84,7 +94,7 @@ export default function Analytics({ history, openGame, train, openDue }: {
         <div className="plan-grid">
           <div><b>{plan.due.length}</b> {t('library questions due for spaced review', 'kütüphane sorusu tekrar zamanı gelmiş')}<button className="btn sm" disabled={!plan.due.length} onClick={() => openDue(plan.due)}>{t('Review', 'Tekrar et')}</button></div>
           <div><b>{plan.mistakes}</b> {t('mental math mistakes not yet corrected', 'henüz düzeltilmemiş zihinden matematik hatası')}<button className="btn sm" disabled={!plan.mistakes} onClick={() => openGame('mm-custom')}>{t('Open', 'Aç')}</button></div>
-          {plan.weak.map((w) => <div key={w.g + w.k}><b>{w.k}</b> {t('in', '·')} {name(w.g)} · {pct(w.acc)} · {s1(w.medMs)} s<button className="btn sm" onClick={() => train(w.g, w.k)}>{t('Train this', 'Bunu çalış')}</button></div>)}
+          {plan.weak.map((w) => <div key={w.g + w.k}><span><b>{typeLabel(w.k, t)}</b> · {name(w.g)} · {t('accuracy', 'isabet')} {pct(w.acc)} · {t('median', 'medyan')} {s1(w.medMs)} s</span><button className="btn sm" onClick={() => train(w.g, w.k)}>{t('Train this', 'Bunu çalış')}</button></div>)}
           {!plan.weak.length && <div className="muted">{t('Weak spots appear after about six answers of one question type.', 'Zayıf noktalar bir soru tipinde yaklaşık altı cevaptan sonra görünür.')}</div>}
           {plan.stale && <div>{t('Least recently played market-making game', 'En uzun süredir oynanmayan piyasa yapıcılık oyunu')}: <b>{name(plan.stale)}</b><button className="btn sm" onClick={() => openGame(plan.stale!)}>{t('Play', 'Oyna')}</button></div>}
         </div>
@@ -147,7 +157,7 @@ export default function Analytics({ history, openGame, train, openDue }: {
                 const errs = rows.filter((r) => !r.ok); const g = groupBy(errs, (r) => r.k);
                 if (!errs.length) return <div className="muted">{t('No errors in this period.', 'Bu dönemde hata yok.')}</div>;
                 return <table className="t dense"><tbody>{[...g.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 8).map(([k, rs]) => (
-                  <tr key={k}><td className="mono">{k}</td><td className="r">{rs.length}</td><td className="r muted">{pct(rs.length / errs.length)} {t('of errors', 'hataların')}</td><td className="r muted">{rs.filter((r) => !r.u).length} {t('blank / timed out', 'boş / süre doldu')}</td></tr>))}</tbody></table>;
+                  <tr key={k}><td>{typeLabel(k, t)}</td><td className="r">{rs.length}</td><td className="r muted">{pct(rs.length / errs.length)} {t('of errors', 'hataların')}</td><td className="r muted">{rs.filter((r) => !r.u).length} {t('blank / timed out', 'boş / süre doldu')}</td></tr>))}</tbody></table>;
               })()}
             </div>
           </div>
@@ -155,7 +165,7 @@ export default function Analytics({ history, openGame, train, openDue }: {
             <div className="panel-h">{t('Weak spots (last 30 days, error rate and slowness against your own median)', 'Zayıf noktalar (son 30 gün, hata oranı ve kendi medyanınıza göre yavaşlık)')}</div>
             {(() => { const w = weaknesses(rows); return w.length ? (
               <table className="t dense"><thead><tr><th>{t('Game', 'Oyun')}</th><th>{t('Type', 'Tip')}</th><th className="r">n</th><th className="r">{t('Accuracy', 'İsabet')}</th><th className="r">{t('Median s', 'Medyan sn')}</th><th className="r">{t('vs your median', 'medyanınıza göre')}</th><th /></tr></thead>
-                <tbody>{w.slice(0, 10).map((x) => <tr key={x.g + x.k}><td>{name(x.g)}</td><td className="mono">{x.k}</td><td className="r">{x.n}</td><td className="r">{pct(x.acc)}</td><td className="r">{s1(x.medMs)}</td><td className="r">×{fmt(x.rel, 2)}</td><td><button className="btn sm" onClick={() => train(x.g, x.k)}>{t('Train this', 'Bunu çalış')}</button></td></tr>)}</tbody></table>
+                <tbody>{w.slice(0, 10).map((x) => <tr key={x.g + x.k}><td>{name(x.g)}</td><td>{typeLabel(x.k, t)}</td><td className="r">{x.n}</td><td className="r">{pct(x.acc)}</td><td className="r">{s1(x.medMs)}</td><td className="r">×{fmt(x.rel, 2)}</td><td><button className="btn sm" onClick={() => train(x.g, x.k)}>{t('Train this', 'Bunu çalış')}</button></td></tr>)}</tbody></table>
             ) : <div className="muted">{t('Needs about six answers per question type.', 'Soru tipi başına yaklaşık altı cevap gerekir.')}</div>; })()}
           </div>
         </>
@@ -166,9 +176,9 @@ export default function Analytics({ history, openGame, train, openDue }: {
           <div className="panel-h">{t('By game', 'Oyuna göre')}</div>
           {table(groupBy(rows, (r) => r.g), name)}
           <div className="panel-h">{t('By question type / operation', 'Soru tipi / işleme göre')}</div>
-          {table(groupBy(rows, (r) => r.k), (k) => k, (k, rs) => <button className="btn sm ghost" onClick={() => train(rs[rs.length - 1].g, k)}>{t('Train', 'Çalış')}</button>)}
+          {table(groupBy(rows, (r) => r.k), (k) => typeLabel(k, t), (k, rs) => <button className="btn sm ghost" onClick={() => train(rs[rs.length - 1].g, k)}>{t('Train', 'Çalış')}</button>)}
           <div className="panel-h">{t('By difficulty', 'Zorluğa göre')}</div>
-          {table(groupBy(rows, (r) => r.d || '—'), (k) => k)}
+          {table(groupBy(rows, (r) => r.d || '—'), (k) => ({ easy: t('easy', 'kolay'), medium: t('medium', 'orta'), hard: t('hard', 'zor'), int: t('integers preset', 'tam sayı ayarı'), dec: t('decimals preset', 'ondalık ayarı'), frac: t('fractions preset', 'kesir ayarı'), full: t('full preset', 'tam ayar'), firm: t('firm test', 'firma testi'), custom: t('custom', 'özel') } as Record<string, string>)[k] ?? k)}
           <div className="panel-h">{t('By mode', 'Moda göre')}</div>
           {table(groupBy(rows, (r) => r.m), (k) => { const m = MODES.find((x) => x.id === k); return m ? t(m.name[0], m.name[1]) : k; })}
         </>

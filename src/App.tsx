@@ -15,7 +15,7 @@ import { MODES, ModeCtx, withMode, type Mode } from './lib/mode';
 import { clearAttempts } from './lib/attempts';
 import { loadPrefs, savePrefs } from './lib/store';
 import { ContextMenu, Palette, type Cmd, type MenuItem } from './ui/Palette';
-import { dailyPlan } from './Analytics';
+import { dailyPlan, typeLabel } from './Analytics';
 import { exportAll, importAll, restoreSnapshot, runMigrations, snapshotInfo, storageReport } from './lib/backup';
 
 runMigrations();
@@ -486,7 +486,7 @@ function Home({ history, query, open, openLib, openAnalytics }: { history: Histo
               <span className="k">{t('Today', 'Bugün')}</span>
               <span>{plan.due.length} {t('questions due', 'soru tekrar zamanı')}</span>
               <span>{plan.mistakes} {t('math mistakes to fix', 'düzeltilecek matematik hatası')}</span>
-              {plan.weak[0] && <span>{t('weakest', 'en zayıf')}: <b className="mono">{plan.weak[0].k}</b></span>}
+              {plan.weak[0] && <span>{t('weakest', 'en zayıf')}: <b>{typeLabel(plan.weak[0].k, t)}</b></span>}
               <button className="btn sm" onClick={openAnalytics}>{t('Open plan and analytics', 'Plan ve analizi aç')}</button>
             </div>
             <div className="lib-tiles">
