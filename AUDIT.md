@@ -1,4 +1,4 @@
-# Spread Desk — per-game audit (Dec 2026 upgrade)
+# Trading Interview — per-game audit (Dec 2026 upgrade)
 
 Every game was opened in all three modes (Reference, Coach, Custom), started, played for several answers or
 actions, finished where possible, and its rules page opened, in a headless Chromium run (156 runs, 0 page errors,
@@ -12,7 +12,7 @@ analysis, study extensions) is labelled as an enhancement in the interface.
 |---|---|---|---|---|---|---|---|
 | `mmm` | Make Me a Market - Facts & Guesstimates | ~10 min | generic (rules docked in Coach; own setup in Custom) | — | yes | engines.test (dice/cards SD, card EV, value of information, fruit events, MoC averages, basketball totals, marble side bets), phase2/generators (probability betting exact probabilities, Kelly, fermi log scoring) | Adverse-selection analysis of every trade added after the game. |
 | `probbet` | Probability Betting Game | ~5 min | generic (rules docked in Coach; own setup in Custom) | — | — | engines.test (dice/cards SD, card EV, value of information, fruit events, MoC averages, basketball totals, marble side bets), phase2/generators (probability betting exact probabilities, Kelly, fermi log scoring) | — |
-| `cards` | Cards Market Making Game | ~6 min | dedicated | yes | yes | engines.test (dice/cards SD, card EV, value of information, fruit events, MoC averages, basketball totals, marble side bets), phase2/generators (probability betting exact probabilities, Kelly, fermi log scoring) | Reference now hides the EV hint (it was a Spread Desk practice aid, not part of the original); Coach always shows it. |
+| `cards` | Cards Market Making Game | ~6 min | dedicated | yes | yes | engines.test (dice/cards SD, card EV, value of information, fruit events, MoC averages, basketball totals, marble side bets), phase2/generators (probability betting exact probabilities, Kelly, fermi log scoring) | Reference now hides the EV hint (it was a Trading Interview practice aid, not part of the original); Coach always shows it. |
 | `dicecards` | Dice and Cards Game | ~8 min | dedicated | yes | yes | engines.test (dice/cards SD, card EV, value of information, fruit events, MoC averages, basketball totals, marble side bets), phase2/generators (probability betting exact probabilities, Kelly, fermi log scoring) | Same hint handling as Cards. |
 | `fruit` | Fruit Market Making Game | 2–10 min | generic (rules docked in Coach; own setup in Custom) | — | yes | engines.test (dice/cards SD, card EV, value of information, fruit events, MoC averages, basketball totals, marble side bets), phase2/generators (probability betting exact probabilities, Kelly, fermi log scoring) | — |
 | `nextcard` | Next Card Betting | ~5 min | generic (rules docked in Coach; own setup in Custom) | — | — | engines.test (dice/cards SD, card EV, value of information, fruit events, MoC averages, basketball totals, marble side bets), phase2/generators (probability betting exact probabilities, Kelly, fermi log scoring) | — |
@@ -65,7 +65,7 @@ analysis, study extensions) is labelled as an enhancement in the interface.
 
 ## Findings fixed during the audit
 - Result screens compared a run with every earlier run of the game; they now compare within the same mode only.
-- The EV hint in Cards and Dice & Cards was a Spread Desk addition shown in the original format; it is now off in Reference.
+- The EV hint in Cards and Dice & Cards was a Trading Interview addition shown in the original format; it is now off in Reference.
 - Market games did not keep the fair value at the moment of a trade (Basketball, Marble, Market of Cards); they do now, which
   makes the expected-vs-realised attribution possible.
 - History was capped at 500 runs per game (old runs silently dropped); the cap is now 5,000, and the answer log folds

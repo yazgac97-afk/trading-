@@ -1,4 +1,4 @@
-# Spread Desk
+# Trading Interview
 
 Private trading-interview game simulator for Windows and Android (Galaxy Z Fold friendly), EN/TR, TT Dark / TT Light themes.
 Every game runs offline; results stay on the device (Settings → Backup exports/imports them).

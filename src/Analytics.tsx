@@ -1,13 +1,14 @@
 // Analytics built only from this device's own logs: per-question attempts and per-run results.
 // No peer rankings or percentiles: there is no population data to compare with, so none is shown.
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { GAMES, gameById } from './catalog';
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { CATEGORIES, GAMES, gameById } from './catalog';
+import { explainMath } from './lib/mathexplain';
 import { attemptsVersion, groupBy, loadAgg, loadAttempts, quantile, stats, subscribeAttempts, weaknesses, type Attempt, type Mode } from './lib/attempts';
 import { MODES } from './lib/mode';
 import { dueIds } from './lib/srs';
 import { useLang, useT, type History } from './lib/store';
 import { fmt, fmtAuto, mean } from './lib/util';
-import { LineChart, Tiles } from './ui/kit';
+import { LineChart, MathText, Seg, Tiles } from './ui/kit';
 
 export interface Plan { due: number[]; weak: ReturnType<typeof weaknesses>; mistakes: number; stale?: string }
 const MATH = ['mm-int', 'mm-dec', 'mm-frac', 'mm-full', 'mm-custom', 'mt-akuna', 'mt-ao', 'mt-flow'];
@@ -37,19 +38,30 @@ const dayKey = (ts: number) => new Date(ts).toISOString().slice(0, 10);
 const weekKey = (ts: number) => { const d = new Date(ts); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return `W ${d.toISOString().slice(0, 10)}`; };
 const monthKey = (ts: number) => new Date(ts).toISOString().slice(0, 7);
 
-export default function Analytics({ history, openGame, train, openDue }: {
-  history: History; openGame: (id: string) => void; train: (g: string, k: string) => void; openDue: (ids: number[]) => void;
+export default function Analytics({ history, openGame, train, openDue, initialTab, retryMath }: {
+  history: History; openGame: (id: string) => void; train: (g: string, k: string) => void; openDue: (ids: number[]) => void; initialTab?: string; retryMath?: (qs: { text: string; display: string }[]) => void;
 }) {
   const t = useT(); const lang = useLang();
   useSyncExternalStore(subscribeAttempts, attemptsVersion);
   const all = loadAttempts();
   const [game, setGame] = useState('');
   const [mode, setMode] = useState<'' | Mode>('');
-  const [days, setDays] = useState(30);
-  const [tab, setTab] = useState<'overview' | 'types' | 'time' | 'sessions' | 'questions' | 'results'>('overview');
+  const [days, setDays] = useState<string>('30');
+  const [from, setFrom] = useState(''); const [to, setTo] = useState('');
+  const [tab, setTab] = useState<'overview' | 'types' | 'time' | 'sessions' | 'questions' | 'results'>(initialTab === 'sessions' || initialTab === 'replay' ? 'sessions' : 'overview');
   const [session, setSession] = useState<string | null>(null);
   const [qFind, setQFind] = useState('');
-  const rows = useMemo(() => all.filter((r) => (!game || r.g === game) && (!mode || r.m === mode) && (!days || Date.now() - r.ts < days * DAY)), [all, all.length, game, mode, days]); // eslint-disable-line react-hooks/exhaustive-deps
+  const range = useMemo((): [number, number] => {
+    const d0 = new Date(); d0.setHours(0, 0, 0, 0); const today = d0.getTime();
+    switch (days) {
+      case 'today': return [today, Infinity]; case 'yesterday': return [today - DAY, today];
+      case 'ytd': return [new Date(new Date().getFullYear(), 0, 1).getTime(), Infinity];
+      case 'all': return [0, Infinity];
+      case 'custom': return [from ? new Date(from).getTime() : 0, to ? new Date(to).getTime() + DAY : Infinity];
+      default: return [Date.now() - +days * DAY, Infinity];
+    }
+  }, [days, from, to]);
+  const rows = useMemo(() => all.filter((r) => (!game || r.g === game) && (!mode || r.m === mode) && r.ts >= range[0] && r.ts < range[1]), [all, all.length, game, mode, range]); // eslint-disable-line react-hooks/exhaustive-deps
   const st = stats(rows);
   const plan = dailyPlan(history);
   const gamesWithData = [...new Set(all.map((r) => r.g))];
@@ -109,9 +121,10 @@ export default function Analytics({ history, openGame, train, openDue }: {
           <option value="">{t('All modes', 'Tüm modlar')}</option>
           {MODES.map((m) => <option key={m.id} value={m.id}>{t(m.name[0], m.name[1])}</option>)}
         </select>
-        <select className="field" value={days} onChange={(e) => setDays(+e.target.value)} aria-label={t('Period', 'Dönem')}>
-          {[[7, t('Last 7 days', 'Son 7 gün')], [30, t('Last 30 days', 'Son 30 gün')], [90, t('Last 90 days', 'Son 90 gün')], [0, t('All time', 'Tüm zamanlar')]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        <select className="field" value={days} onChange={(e) => setDays(e.target.value)} aria-label={t('Period', 'Dönem')}>
+          {[['today', t('Today', 'Bugün')], ['yesterday', t('Yesterday', 'Dün')], ['7', t('7 days', '7 gün')], ['14', t('14 days', '14 gün')], ['30', t('30 days', '30 gün')], ['90', t('90 days', '90 gün')], ['ytd', t('Year to date', 'Yılbaşından beri')], ['all', t('All time', 'Tüm zamanlar')], ['custom', t('Custom range', 'Özel aralık')]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
+        {days === 'custom' && <><input className="field" type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label={t('From', 'Başlangıç')} /><input className="field" type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label={t('To', 'Bitiş')} /></>}
       </div>
       <div className="tabs">
         {([['overview', t('Overview', 'Genel')], ['types', t('By type', 'Tipe göre')], ['time', t('Day / week / month', 'Gün / hafta / ay')], ['sessions', t('Sessions & replay', 'Oturumlar ve tekrar izleme')], ['questions', t('Question history', 'Soru geçmişi')], ['results', t('Game results', 'Oyun sonuçları')]] as const).map(([k, l]) => (
@@ -131,6 +144,8 @@ export default function Analytics({ history, openGame, train, openDue }: {
             { k: t('Consistency (CV)', 'Tutarlılık (CV)'), v: Number.isFinite(st.sdMs / st.meanMs) ? fmt(st.sdMs / st.meanMs, 2) : '—' },
             { k: t('Sessions', 'Oturum'), v: sessions.length },
           ]} />
+          <StatGrid rows={rows} />
+          <SessionBars sessions={sessions.slice(0, 60).reverse()} onPick={(sid) => { setTab('sessions'); setSession(sid); }} />
           <div className="an-grid">
             <div className="panel"><div className="panel-h">{t('Daily accuracy %', 'Günlük isabet %')}</div><LineChart series={[{ name: 'acc', pts: daily.map(([, rs]) => (rs.filter((r) => r.ok).length / rs.length) * 100), color: 'var(--up)' }]} height={150} /></div>
             <div className="panel"><div className="panel-h">{t('Daily median response (s)', 'Günlük medyan cevap süresi (sn)')}</div><LineChart series={[{ name: 'med', pts: daily.map(([, rs]) => quantile(rs.map((r) => r.ms), 0.5) / 1000), color: 'var(--gold)' }]} height={150} /></div>
@@ -175,6 +190,10 @@ export default function Analytics({ history, openGame, train, openDue }: {
         <>
           <div className="panel-h">{t('By game', 'Oyuna göre')}</div>
           {table(groupBy(rows, (r) => r.g), name)}
+          <div className="panel-h">{t('By category', 'Kategoriye göre')}</div>
+          {table(groupBy(rows, (r) => gameById(r.g)?.cat ?? '?'), (k) => { const c = CATEGORIES.find((x) => x.id === k); return c ? t(c.name, c.tr) : k; })}
+          {rows.some((r) => gameById(r.g)?.cat === 'company') && <><div className="panel-h">{t('By firm', 'Firmaya göre')}</div>
+          {table(groupBy(rows.filter((r) => ['company', 'mathtest', 'seqtest'].includes(gameById(r.g)?.cat ?? '')), (r) => r.g), name)}</>}
           <div className="panel-h">{t('By question type / operation', 'Soru tipi / işleme göre')}</div>
           {table(groupBy(rows, (r) => r.k), (k) => typeLabel(k, t), (k, rs) => <button className="btn sm ghost" onClick={() => train(rs[rs.length - 1].g, k)}>{t('Train', 'Çalış')}</button>)}
           <div className="panel-h">{t('By difficulty', 'Zorluğa göre')}</div>
@@ -205,18 +224,7 @@ export default function Analytics({ history, openGame, train, openDue }: {
       )}
       {tab === 'sessions' && session && (() => {
         const x = sessions.find((y) => y.s === session); if (!x) return null;
-        const t0 = x.rs[0].ts - x.rs[0].ms; const maxMs = Math.max(...x.rs.map((r) => r.ms));
-        return (
-          <div className="col">
-            <div className="row"><button className="btn sm" onClick={() => setSession(null)}>← {t('All sessions', 'Tüm oturumlar')}</button><b>{name(x.g)}</b><span className="muted">{new Date(x.ts).toLocaleString()}</span></div>
-            <Tiles items={[{ k: t('Answers', 'Cevap'), v: x.st.n }, { k: t('Accuracy', 'İsabet'), v: pct(x.st.acc) }, { k: t('Median s', 'Medyan sn'), v: s1(x.st.medMs) }, { k: 'P90 s', v: s1(x.st.p90Ms) }, { k: t('✓/min', '✓/dk'), v: fmtAuto(x.st.cpm, 1) }]} />
-            <div className="panel"><div className="panel-h">{t('Response time by question (s)', 'Soruya göre cevap süresi (sn)')}</div><LineChart series={[{ name: 'ms', pts: x.rs.map((r) => r.ms / 1000), color: 'var(--gold)' }]} height={140} /></div>
-            <div className="panel scroll-x" style={{ padding: 0 }}>
-              <table className="t dense"><thead><tr><th>#</th><th className="r">{t('at', 'an')}</th><th>{t('Question', 'Soru')}</th><th className="r">{t('You', 'Siz')}</th><th className="r">{t('Answer', 'Cevap')}</th><th className="r">s</th><th style={{ width: 160 }} /></tr></thead>
-                <tbody>{x.rs.map((r, i) => <tr key={i}><td className="faint">{i + 1}</td><td className="r faint mono">{fmt((r.ts - t0) / 1000, 0)}s</td><td className="mono">{r.q}</td><td className={`r mono ${r.ok ? 'up' : 'down'}`}>{r.u || '—'}</td><td className="r mono">{r.a}</td><td className="r mono">{s1(r.ms)}</td><td><div className="bar"><i style={{ width: `${(r.ms / maxMs) * 100}%`, background: r.ok ? 'var(--up)' : 'var(--down)' }} /></div></td></tr>)}</tbody></table>
-            </div>
-          </div>
-        );
+        return <Replay rows={x.rs} title={`${name(x.g)} · ${new Date(x.ts).toLocaleString()}`} onBack={() => setSession(null)} train={train} retryMath={retryMath} />;
       })()}
 
       {tab === 'questions' && rows.length > 0 && (() => {
@@ -245,6 +253,92 @@ export default function Analytics({ history, openGame, train, openDue }: {
           </table>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Trading-style statistics grid for response times and accuracy. */
+function StatGrid({ rows }: { rows: Attempt[] }) {
+  const t = useT();
+  const ms = rows.filter((r) => r.ms > 0).map((r) => r.ms / 1000); if (ms.length < 5) return null;
+  const mu = mean(ms); const sd = Math.sqrt(ms.reduce((a, b) => a + (b - mu) ** 2, 0) / (ms.length - 1));
+  const cells: [string, string][] = [[t('Mean', 'Ortalama'), fmt(mu, 2)], [t('Median', 'Medyan'), fmt(quantile(ms, 0.5), 2)], [t('Std dev', 'Std sapma'), fmt(sd, 2)], ['P10', fmt(quantile(ms, 0.1), 2)], ['P25', fmt(quantile(ms, 0.25), 2)], ['P75', fmt(quantile(ms, 0.75), 2)], ['P90', fmt(quantile(ms, 0.9), 2)], ['P95', fmt(quantile(ms, 0.95), 2)], [t('Best', 'En iyi'), fmt(Math.min(...ms), 2)], [t('Worst', 'En kötü'), fmt(Math.max(...ms), 2)], ['n', String(ms.length)]];
+  return (
+    <div className="panel" style={{ padding: 0 }}>
+      <div className="panel-h" style={{ margin: 0 }}>{t('Response time statistics (seconds)', 'Cevap süresi istatistikleri (saniye)')}</div>
+      <div className="stat-grid">{cells.map(([k, v]) => <div key={k}><span>{k}</span><b className="mono">{v}</b></div>)}</div>
+    </div>
+  );
+}
+/** One bar per session (height = accuracy); click opens the session replay. */
+function SessionBars({ sessions, onPick }: { sessions: { s: string; ts: number; g: string; st: ReturnType<typeof stats> }[]; onPick: (s: string) => void }) {
+  const t = useT();
+  if (sessions.length < 2) return null;
+  return (
+    <div className="panel">
+      <div className="panel-h">{t('Sessions (height = accuracy, click to replay)', 'Oturumlar (yükseklik = isabet, izlemek için tıklayın)')}</div>
+      <div className="sess-bars">{sessions.map((x) => (
+        <button key={x.s} onClick={() => onPick(x.s)} title={`${gameById(x.g)?.name ?? x.g} · ${new Date(x.ts).toLocaleString()} · ${pct(x.st.acc)} · n=${x.st.n}`}>
+          <i style={{ height: `${Math.max(4, (Number.isFinite(x.st.acc) ? x.st.acc : 0) * 100)}%`, background: x.st.acc >= 0.9 ? 'var(--up)' : x.st.acc < 0.7 ? 'var(--down)' : 'var(--chart-1)' }} />
+        </button>
+      ))}</div>
+    </div>
+  );
+}
+
+/** Event-by-event replay of a stored session. It reads only what was saved, never regenerates a question. */
+export function Replay({ rows, title, onBack, train, retryMath }: { rows: Attempt[]; title: string; onBack: () => void; train: (g: string, k: string) => void; retryMath?: (qs: { text: string; display: string }[]) => void }) {
+  const t = useT();
+  const [i, setI] = useState(0); const [playing, setPlaying] = useState(false); const [speed, setSpeed] = useState(1);
+  const r = rows[Math.min(i, rows.length - 1)];
+  useEffect(() => {
+    if (!playing) return;
+    if (i >= rows.length - 1) { setPlaying(false); return; }
+    const wait = Math.max(150, Math.min(6000, (rows[i + 1].ms || 800)) / speed);
+    const id = setTimeout(() => setI((x) => x + 1), wait);
+    return () => clearTimeout(id);
+  }, [playing, i, speed, rows]);
+  const jump = (pred: (x: Attempt) => boolean) => { const j = rows.findIndex((x, k) => k > i && pred(x)); if (j >= 0) setI(j); };
+  const t0 = rows[0].ts - rows[0].ms;
+  const score = rows.slice(0, i + 1).filter((x) => x.ok).length - rows.slice(0, i + 1).filter((x) => !x.ok).length;
+  const isMath = /^(int|dec|frac|pct):/.test(r.k);
+  const ex = isMath ? explainMath(r.q, r.a) : null;
+  const maxMs = Math.max(...rows.map((x) => x.ms), 1);
+  return (
+    <div className="col">
+      <div className="row"><button className="btn sm" onClick={onBack}>← {t('All sessions', 'Tüm oturumlar')}</button><b>{title}</b></div>
+      <div className="panel col replay-player">
+        <div className="row">
+          <button className="btn sm" onClick={() => { setI(0); setPlaying(false); }} title={t('Restart', 'Baştan')}>⏮</button>
+          <button className="btn sm" onClick={() => setI((x) => Math.max(0, x - 1))} title={t('Previous event', 'Önceki olay')}>‹</button>
+          <button className="btn sm primary" onClick={() => setPlaying((p) => !p)}>{playing ? t('Pause', 'Duraklat') : t('Play', 'Oynat')}</button>
+          <button className="btn sm" onClick={() => setI((x) => Math.min(rows.length - 1, x + 1))} title={t('Next event', 'Sonraki olay')}>›</button>
+          <Seg value={speed} options={[0.25, 0.5, 1, 2, 4].map((v) => ({ v, label: `${v}×` }))} onChange={setSpeed} />
+          <button className="btn sm ghost" onClick={() => jump((x) => !x.ok)}>{t('Next mistake', 'Sonraki hata')}</button>
+          <button className="btn sm ghost" onClick={() => jump((x) => x.k.startsWith('mm:'))}>{t('Next trade', 'Sonraki işlem')}</button>
+          <button className="btn sm ghost" onClick={() => jump((x) => !x.u)}>{t('Next timeout', 'Sonraki süre aşımı')}</button>
+          <span className="mono">{i + 1} / {rows.length}</span>
+        </div>
+        <input type="range" min={0} max={rows.length - 1} value={i} onChange={(e) => setI(+e.target.value)} aria-label={t('Event', 'Olay')} />
+        <div className="replay-card">
+          <div className="row" style={{ justifyContent: 'space-between' }}><span className="mono faint">{t('time', 'zaman')} {fmt((r.ts - t0) / 1000, 1)} s · {typeLabel(r.k, t)}{r.d ? ` · ${r.d}` : ''}{r.h ? ` · ${t('hint used', 'ipucu kullanıldı')}` : ''}</span><span className="mono">{t('running score', 'kümülatif skor')} <b className={score >= 0 ? 'up' : 'down'}>{score}</b></span></div>
+          <div className="qbig" style={{ padding: '10px 0' }}>{r.q}</div>
+          <div className="row" style={{ justifyContent: 'center', gap: 28 }}>
+            <span>{t('You', 'Siz')}: <b className={`mono ${r.ok ? 'up' : 'down'}`}>{r.u || '—'}</b></span>
+            <span>{t('Correct', 'Doğru')}: <b className="mono gold">{r.a}</b></span>
+            {r.ms > 0 && <span>{t('Time', 'Süre')}: <b className="mono">{fmt(r.ms / 1000, 2)} s</b></span>}
+            {r.x && <span className="mono muted">{t('edge', 'avantaj')} {fmt(r.x.edge, 2)} · P&L {fmt(r.x.pnl, 2)}</span>}
+            <span className="muted">{t('score contribution', 'skora katkı')}: <b className={r.ok ? 'up' : 'down'}>{r.ok ? '+1' : r.u ? '−1' : '0'}</b></span>
+          </div>
+          {ex && <div className="muted" style={{ textAlign: 'center' }}><MathText text={t(ex.fast[0], ex.fast[1])} /></div>}
+          <div className="row" style={{ justifyContent: 'center' }}>
+            {isMath && retryMath && <button className="btn sm" onClick={() => retryMath([{ text: r.q, display: r.a }])}>{t('Retry this question', 'Bu soruyu tekrar çöz')}</button>}
+            <button className="btn sm" onClick={() => train(r.g, r.k)}>{t('Practise similar questions', 'Benzer sorular çalış')}</button>
+          </div>
+          <p className="faint" style={{ textAlign: 'center', fontSize: 11.5, margin: 0 }}>{t('Shown from the saved record; the original session is never changed. Retries run as new practice.', 'Kayıttan gösterilir; orijinal oturum asla değişmez. Tekrarlar yeni pratik olarak çalışır.')}</p>
+        </div>
+        <div className="replay-strip">{rows.map((x, k) => <button key={k} className={k === i ? 'on' : ''} onClick={() => setI(k)} style={{ height: `${20 + (x.ms / maxMs) * 80}%`, background: x.ok ? 'var(--up)' : 'var(--down)' }} title={`${k + 1}: ${x.q}`} />)}</div>
+      </div>
     </div>
   );
 }

@@ -1,7 +1,8 @@
 // Firms and articles: company profiles, firm interview guides, prop firm lists, industry overviews, blog articles and videos.
 import raw from '../content/library/reading.json';
 import { toggleBookmark, useBookmarks } from '../lib/ui';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { NotesBox } from './Notes';
 import { loadRead, saveRead, useT } from '../lib/store';
 import { Md, registerImages } from '../ui/Md';
 import type { LibNav, LibView, ReadTab } from './nav';
@@ -64,6 +65,7 @@ function ReadingList({ tab, nav }: { tab: ReadTab; nav: LibNav }) {
 }
 
 function Article({ i, nav }: { i: number; nav: LibNav }) {
+  const textRef = useRef<HTMLElement>(null);
   const t = useT();
   const bm = useBookmarks();
   const p = PAGES[i];
@@ -76,7 +78,8 @@ function Article({ i, nav }: { i: number; nav: LibNav }) {
       <div className="ghead"><div>
         <div className="crumb"><button onClick={() => nav.go({ page: 'read', tab })}>{t('Firms and articles', 'Firmalar ve makaleler')}</button><span className="faint">›</span><span>{p.g}</span></div>
         <h1>{p.t} <button className={`star ${bm[`a:${i}`] ? 'on' : ''}`} onClick={() => toggleBookmark(`a:${i}`, p.t)} title={t('Bookmark', 'Yer imi')} aria-label={t('Bookmark', 'Yer imi')}>{bm[`a:${i}`] ? '★' : '☆'}</button></h1></div></div>
-      <article className="panel reader"><Md text={p.b} /></article>
+      <article ref={textRef} className="panel reader"><Md text={p.b} /></article>
+      <NotesBox id={`a:${i}`} title={p.t} target={textRef} />
       <div className="panel tight mark-bar">
         <button className={`btn ${isRead ? 'buy' : ''}`} onClick={toggle}>{isRead ? t('Read ✓', 'Okundu ✓') : t('Mark as read', 'Okundu olarak işaretle')}</button>
         <span style={{ flex: 1 }} />

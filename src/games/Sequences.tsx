@@ -129,7 +129,7 @@ function Drill({ conf, onDone, onAgain, onSetup }: { conf: Conf; onDone: GamePro
     const ms = Date.now() - shownAt;
     const next = [...log, { q: cur.q, given: a, ok, ms }];
     setLog(next);
-    log$({ k: `seq:${cur.q.level}${cur.q.kind !== 'num' ? `:${cur.q.kind}` : ''}`, d: cur.q.level, q: cur.q.terms.join(', '), a: cur.q.answer, u: a, ok, ms, c: `${conf.levels.join('/')}` });
+    log$({ k: `seq:${cur.q.level}${cur.q.kind !== 'num' ? `:${cur.q.kind}` : ''}`, d: cur.q.level, q: cur.q.terms.join(', '), a: cur.q.answer, u: a, ok, ms, c: `${conf.levels.join('/')}`, ...(hint ? { h: 1 as const } : {}) });
     if (conf.adaptive) {
       const last = next.slice(-4);
       if (last.length === 4 && last.every((x) => x.ok)) setLvl((l) => LV[Math.min(2, LV.indexOf(l) + 1)]);

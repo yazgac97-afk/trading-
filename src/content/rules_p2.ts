@@ -1,7 +1,7 @@
 import type { B } from '../catalog';
 import type { Rules } from './types';
 
-// Rules for Company Assessments, Derivatives Exercises and Cognitive Tests (Spread Desk's own implementations).
+// Rules for Company Assessments, Derivatives Exercises and Cognitive Tests (Trading Interview's own implementations).
 const probTricks: B[] = [
   ['Complement first: P(at least one) = 1 − P(none).', 'Önce tümleyen: P(en az bir) = 1 − P(hiç).'],
   ['Linearity of expectation needs no independence: count expected matches, records or pairs one indicator at a time.', 'Beklenenin doğrusallığı bağımsızlık istemez: beklenen eşleşme, rekor veya çiftleri tek tek gösterge ile sayın.'],

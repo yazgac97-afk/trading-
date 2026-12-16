@@ -1,12 +1,36 @@
 /**
- * Spread Desk — Electron shell for Windows. Loads the bundled web app from dist/.
+ * Trading Interview — Electron shell for Windows. Loads the bundled web app from dist/.
  * Hardened: context isolation + sandbox, no Node in the renderer, navigation locked to the
  * bundled files, external links open in the system browser, single instance, window size remembered.
  * Everything runs offline; progress lives in Chromium storage under the app's userData folder.
  */
-const { app, BrowserWindow, shell } = require('electron');
+const { app, BrowserWindow, shell, ipcMain, screen } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+
+// The app was called "Spread Desk" before it became "Trading Interview". Chromium storage (all progress) lives in
+// the userData folder, whose default name follows the product name. Pin it to the original folder so the rename
+// never hides existing history.
+app.setPath('userData', path.join(app.getPath('appData'), 'Spread Desk'));
+
+// Disk backups written by the renderer (rotating, newest 14 kept) in userData/backups.
+const backupDir = () => path.join(app.getPath('userData'), 'backups');
+ipcMain.handle('ti:backup-save', (_e, json) => {
+  try {
+    if (typeof json !== 'string' || json.length > 200e6) return { ok: false };
+    fs.mkdirSync(backupDir(), { recursive: true });
+    const name = `trading-interview-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+    fs.writeFileSync(path.join(backupDir(), name), json);
+    const files = fs.readdirSync(backupDir()).filter((f) => f.endsWith('.json')).sort();
+    for (const f of files.slice(0, Math.max(0, files.length - 14))) fs.unlinkSync(path.join(backupDir(), f));
+    return { ok: true, name, dir: backupDir() };
+  } catch (err) { return { ok: false, err: String(err) }; }
+});
+ipcMain.handle('ti:backup-list', () => { try { return fs.readdirSync(backupDir()).filter((f) => f.endsWith('.json')).sort().reverse(); } catch { return []; } });
+ipcMain.handle('ti:backup-read', (_e, name) => {
+  try { if (!/^trading-interview-[\w-]+\.json$/.test(name)) return null; return fs.readFileSync(path.join(backupDir(), name), 'utf8'); } catch { return null; }
+});
+ipcMain.handle('ti:backup-dir', () => backupDir());
 
 const APP_ROOT = path.join(__dirname, '..', 'dist');
 const INDEX = path.join(APP_ROOT, 'index.html');
@@ -15,7 +39,14 @@ const stateFile = () => path.join(app.getPath('userData'), 'window-state.json');
 function loadBounds() {
   try {
     const b = JSON.parse(fs.readFileSync(stateFile(), 'utf8'));
-    if ([b.width, b.height].every((n) => Number.isFinite(n) && n >= 380 && n <= 10000)) return b;
+    if ([b.width, b.height].every((n) => Number.isFinite(n) && n >= 380 && n <= 10000)) {
+      // a monitor that was unplugged: only reuse the position if it is still on a connected display
+      if (Number.isFinite(b.x) && Number.isFinite(b.y)) {
+        const on = screen.getAllDisplays().some((d) => { const w = d.workArea; return b.x + 80 > w.x && b.y + 40 > w.y && b.x < w.x + w.width - 80 && b.y < w.y + w.height - 40; });
+        if (!on) { delete b.x; delete b.y; b.maximized = false; }
+      }
+      return b;
+    }
   } catch { /* first run */ }
   return { width: 1440, height: 920 };
 }
@@ -31,11 +62,12 @@ function createWindow() {
   const win = new BrowserWindow({
     width: b.width, height: b.height,
     ...(Number.isFinite(b.x) && Number.isFinite(b.y) ? { x: b.x, y: b.y } : {}),
-    minWidth: 380, backgroundColor: '#0E0F11', title: 'Spread Desk', autoHideMenuBar: true,
+    minWidth: 380, backgroundColor: '#0E0F11', title: 'Trading Interview', autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true,
       allowRunningInsecureContent: false, spellcheck: false,
       backgroundThrottling: false, // real-time games keep their clocks when the window is in the background
+      preload: path.join(__dirname, 'preload.cjs'),
     },
   });
   if (b.maximized) win.maximize();

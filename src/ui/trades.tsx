@@ -1,7 +1,8 @@
 // Trade blotter, position summary, decision-quality attribution and session replay for the market-making games.
 // Decision quality = edge against the fair value at the moment of the trade; outcome = P&L at settlement.
 // Their difference is the luck of the draw, so a good decision with a bad outcome is shown as such.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useAttemptLog } from '../lib/mode';
 import type { B } from '../catalog';
 import { useT } from '../lib/store';
 import { fmt, signed } from '../lib/util';
@@ -38,8 +39,8 @@ function explain(r: TradeRow, d: number, t: (en: string, tr: string) => string):
   const e = edgeOf(r), p = pnlOf(r), luck = p - e;
   const verb = r.side === 'buy' ? t(`Bought ${r.qty} at ${fmt(r.px, d)}`, `${fmt(r.px, d)}'dan ${r.qty} aldınız`) : t(`Sold ${r.qty} at ${fmt(r.px, d)}`, `${fmt(r.px, d)}'dan ${r.qty} sattınız`);
   const q = e > 0 ? t('a good decision', 'iyi bir karar') : e < 0 ? t('a negative-edge decision', 'eksi avantajlı bir karar') : t('a zero-edge decision', 'sıfır avantajlı bir karar');
-  return t(`${verb} with fair ${fmt(r.fair, d)}: expected ${sg(e, d)} (${q}). Settled at ${fmt(r.settle, d)} for ${sg(p, d)}; luck ${sg(luck, d)}.`,
-    `${verb}, adil değer ${fmt(r.fair, d)}: beklenen ${sg(e, d)} (${q}). ${fmt(r.settle, d)}'dan uzlaştı, sonuç ${sg(p, d)}; şans payı ${sg(luck, d)}.`);
+  return t(`${verb} with fair ${fmt(r.fair, d)}: expected ${sg(e, d)} (${q}). Settled at ${fmt(r.settle, d)} for ${sg(p, d)}; outcome − expected ${sg(luck, d)}.`,
+    `${verb}, adil değer ${fmt(r.fair, d)}: beklenen ${sg(e, d)} (${q}). ${fmt(r.settle, d)}'dan uzlaştı, sonuç ${sg(p, d)}; sonuç − beklenen ${sg(luck, d)}.`);
 }
 
 /** Running position and P&L (average-cost method). */
@@ -80,6 +81,17 @@ export function Blotter({ rows, d = 1, showFair = true, compact }: { rows: Trade
 export function TradeAnalysis({ rows, d = 1, title }: { rows: TradeRow[]; d?: number; title?: string }) {
   const t = useT();
   const [step, setStep] = useState(rows.length);
+  const log$ = useAttemptLog();
+  const logged = useRef(false);
+  // every trade and pass goes into the permanent log (decision quality = edge at decision time ≥ 0)
+  useEffect(() => {
+    if (logged.current || !rows.length) return; logged.current = true;
+    for (const r of rows) {
+      const e = r.side === 'pass' ? -missedEdge(r) : edgeOf(r);
+      log$({ k: `mm:${r.side === 'pass' ? 'pass' : 'trade'}`, q: `${r.when}${r.market ? ` ${r.market}` : ''}${r.bid !== undefined ? ` ${r.bid}–${r.ask}` : ''}`, a: Number.isFinite(r.fair) ? String(+r.fair.toFixed(d)) : '', u: r.side === 'pass' ? 'pass' : `${r.side} ${r.qty}@${Number.isFinite(r.px) ? r.px : ''}`, ok: e >= 0, ms: 0,
+        x: { edge: +e.toFixed(4), pnl: r.side === 'pass' ? 0 : +pnlOf(r).toFixed(4), qty: r.qty, px: Number.isFinite(r.px) ? r.px : 0, fair: Number.isFinite(r.fair) ? r.fair : 0, settle: Number.isFinite(r.settle) ? r.settle : 0 } });
+    }
+  }, [rows, d, log$]);
   if (!rows.length) return null;
   const traded = rows.filter((r) => r.side !== 'pass');
   const E = traded.reduce((s, r) => s + edgeOf(r), 0), P = traded.reduce((s, r) => s + pnlOf(r), 0);
@@ -96,11 +108,12 @@ export function TradeAnalysis({ rows, d = 1, title }: { rows: TradeRow[]; d?: nu
         { k: t('Trades', 'İşlem'), v: traded.length }, { k: t('Positive-edge decisions', 'Artı avantajlı karar'), v: traded.length ? `${good} / ${traded.length}` : '—', cls: good === traded.length && traded.length ? 'up' : '' },
         { k: t('Expected P&L (decisions)', 'Beklenen K/Z (kararlar)'), v: sg(E, d), cls: E >= 0 ? 'up' : 'down' },
         { k: t('Realised P&L (outcome)', 'Gerçekleşen K/Z (sonuç)'), v: sg(P, d), cls: P >= 0 ? 'up' : 'down' },
-        { k: t('Luck (outcome − expected)', 'Şans (sonuç − beklenen)'), v: sg(P - E, d) },
+        { k: t('Outcome − expected', 'Sonuç − beklenen'), v: sg(P - E, d) },
         { k: t('Edge left on passes (per lot)', 'Pas geçilen avantaj (lot başı)'), v: fmt(missed, d) },
       ]} />
+      <Attribution rows={rows} d={d} />
       {worst && edgeOf(worst) < 0 && <div className="banner warn">{t('Costliest decision', 'En pahalı karar')}: {explain(worst, d, t)}</div>}
-      <div className="muted" style={{ fontSize: 12.5 }}>{t('Expected P&L uses the fair value at the moment you traded; realised P&L uses the settlement. Judge yourself on the first: it is what you control.', 'Beklenen K/Z işlem anındaki adil değeri, gerçekleşen K/Z uzlaşmayı kullanır. Kendinizi ilkine göre değerlendirin: kontrol ettiğiniz odur.')}</div>
+      <div className="muted" style={{ fontSize: 12.5 }}>{t('Expected P&L uses the fair value at the moment you traded (only what was known then); realised P&L uses the settlement. The gap is not pure luck: it also contains model error wherever the fair value itself is an estimate (for example a naive fair value that ignores other players\' information). Judge yourself mainly on decisions.', 'Beklenen K/Z işlem anındaki adil değeri (yalnızca o an bilineni) kullanır; gerçekleşen K/Z uzlaşmayı kullanır. Aradaki fark yalnızca şans değildir: adil değerin kendisi bir tahmin olduğunda (örneğin diğer oyuncuların bilgisini yok sayan basit adil değer) model hatasını da içerir. Kendinizi esas olarak kararlarınızla değerlendirin.')}</div>
       <div style={{ maxWidth: 900 }}><LineChart series={[{ name: 'expected', pts: cumE, color: 'var(--accent)' }, { name: 'realised', pts: cumP, color: 'var(--gold)' }]} height={150} yLabel={t('cumulative', 'kümülatif')} /></div>
       <div className="row" style={{ gap: 14, fontSize: 12 }}><span><i className="legend" style={{ background: 'var(--accent)' }} />{t('expected (decisions)', 'beklenen (kararlar)')}</span><span><i className="legend" style={{ background: 'var(--gold)' }} />{t('realised (outcome)', 'gerçekleşen (sonuç)')}</span></div>
       <div className="replay">
@@ -134,5 +147,47 @@ export function PositionPanel({ rows, mark, d = 1 }: { rows: TradeRow[]; mark: n
       { k: t('Unrealised @ fair', 'Gerçekleşmemiş @ adil'), v: sg(p.unrealized, d) },
       { k: t('Breakeven', 'Başabaş'), v: p.qty ? fmt(p.breakeven, d) : '—' },
     ]} />
+  );
+}
+
+/** Transaction-level attribution: volumes, prices, inventory, drawdown, win/loss profile and the four
+ *  decision/outcome quadrants. Decisions are judged with the fair value known when they were made. */
+export function attribution(rows: TradeRow[]) {
+  const tr = rows.filter((r) => r.side !== 'pass');
+  const buys = tr.filter((r) => r.side === 'buy'), sells = tr.filter((r) => r.side === 'sell');
+  const vol = (xs: TradeRow[]) => xs.reduce((s, r) => s + r.qty, 0);
+  const vwap = (xs: TradeRow[]) => { const q = vol(xs); return q ? xs.reduce((s, r) => s + r.qty * r.px, 0) / q : NaN; };
+  let inv = 0, maxInv = 0, cum = 0, peak = 0, dd = 0;
+  for (const r of tr) { inv += dir(r.side) * r.qty; maxInv = Math.max(maxInv, Math.abs(inv)); cum += pnlOf(r); peak = Math.max(peak, cum); dd = Math.max(dd, peak - cum); }
+  const pn = tr.map(pnlOf); const wins = pn.filter((x) => x > 0), losses = pn.filter((x) => x < 0);
+  const q = { gg: 0, gb: 0, bg: 0, bb: 0 };
+  for (const r of tr) { const g = edgeOf(r) > 0, o = pnlOf(r) > 0; q[g ? (o ? 'gg' : 'gb') : (o ? 'bg' : 'bb')]++; }
+  return {
+    n: tr.length, buyVol: vol(buys), sellVol: vol(sells), avgBuy: vwap(buys), avgSell: vwap(sells), maxInv, endInv: inv, maxDD: dd,
+    hit: tr.length ? wins.length / tr.length : NaN, avgWin: wins.length ? wins.reduce((a, b) => a + b, 0) / wins.length : NaN,
+    avgLoss: losses.length ? losses.reduce((a, b) => a + b, 0) / losses.length : NaN,
+    pf: losses.length ? wins.reduce((a, b) => a + b, 0) / -losses.reduce((a, b) => a + b, 0) : NaN,
+    missed: rows.filter((r) => missedEdge(r) > 0).length, unnecessary: tr.filter((r) => edgeOf(r) <= 0).length, quad: q,
+  };
+}
+function Attribution({ rows, d }: { rows: TradeRow[]; d: number }) {
+  const t = useT(); const a = attribution(rows);
+  if (!a.n && !a.missed) return null;
+  const f = (x: number, dd = d) => (Number.isFinite(x) ? fmt(x, dd) : '—');
+  return (
+    <div className="attr">
+      <table className="t dense"><tbody>
+        <tr><td>{t('Buy / sell volume', 'Alış / satış hacmi')}</td><td className="r">{a.buyVol} / {a.sellVol}</td><td>{t('Average buy / sell price', 'Ortalama alış / satış fiyatı')}</td><td className="r">{f(a.avgBuy)} / {f(a.avgSell)}</td></tr>
+        <tr><td>{t('Max inventory / final position', 'En yüksek envanter / son pozisyon')}</td><td className="r">{a.maxInv} / {a.endInv > 0 ? `+${a.endInv}` : a.endInv}</td><td>{t('Max drawdown (realised path)', 'En büyük düşüş (gerçekleşen yol)')}</td><td className="r">{f(a.maxDD)}</td></tr>
+        <tr><td>{t('Hit ratio', 'İsabet oranı')}</td><td className="r">{Number.isFinite(a.hit) ? `${fmt(a.hit * 100, 0)}%` : '—'}</td><td>{t('Average win / loss', 'Ortalama kazanç / kayıp')}</td><td className="r">{f(a.avgWin)} / {f(a.avgLoss)}</td></tr>
+        <tr><td>{t('Profit factor', 'Kâr faktörü')}</td><td className="r">{f(a.pf, 2)}</td><td>{t('Missed opportunities / unnecessary trades', 'Kaçırılan fırsat / gereksiz işlem')}</td><td className="r">{a.missed} / {a.unnecessary}</td></tr>
+      </tbody></table>
+      <div className="quad">
+        <div className="up"><b>{a.quad.gg}</b>{t('good decision, good outcome', 'iyi karar, iyi sonuç')}</div>
+        <div><b>{a.quad.gb}</b>{t('good decision, bad outcome', 'iyi karar, kötü sonuç')}</div>
+        <div><b>{a.quad.bg}</b>{t('bad decision, good outcome', 'kötü karar, iyi sonuç')}</div>
+        <div className="down"><b>{a.quad.bb}</b>{t('bad decision, bad outcome', 'kötü karar, kötü sonuç')}</div>
+      </div>
+    </div>
   );
 }

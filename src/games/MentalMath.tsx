@@ -74,6 +74,14 @@ export default function MentalMath({ gameId, onFinish }: GameProps) {
   const [conf, setConf] = useState<Conf | null>(null);
   const [runKey, setRunKey] = useState(0);
   const mistakes = useMemo(() => mistakeQueue(), [phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a retry handed over from Mistakes / Session replay starts immediately as a review (never changes history)
+  useEffect(() => {
+    if (gameId !== 'mm-custom') return;
+    let qs: { text: string; display: string }[] = [];
+    try { qs = JSON.parse(sessionStorage.getItem('ti.pendingReview') || '[]'); sessionStorage.removeItem('ti.pendingReview'); } catch { /* none */ }
+    const review: MathQ[] = qs.map((q) => ({ text: q.text, display: q.display, answer: parseNum(q.display) ?? NaN, frac: q.display.includes('/'), kind: (q.display.includes('/') ? 'frac' : q.display.includes('.') ? 'dec' : q.text.includes('%') ? 'pct' : 'int') as MathQ['kind'], op: (q.text.match(/[+−×÷%]/)?.[0]?.replace('−', '-') ?? '+') as MathQ['op'] })).filter((q) => Number.isFinite(q.answer));
+    if (review.length) start(review);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const start = (review?: MathQ[]) => {
     savePrefs(gameId, prefs);
@@ -241,7 +249,7 @@ function Runner({ conf, onDone, onAgain, onSetup, onReview }: { conf: Conf; onDo
     const ms = Date.now() - shownAt;
     const a: Answered = { q, given, ok, ms, timedOut };
     setLog((l) => [...l, a]);
-    log$({ k: `${q.kind}:${q.op}`, d: conf.preset ?? 'custom', q: q.text, a: q.display, u: given, ok, ms, c: label });
+    log$({ k: `${q.kind}:${q.op}`, d: conf.preset ?? 'custom', q: q.text, a: q.display, u: given, ok, ms, c: label, ...(hint ? { h: 1 as const } : {}) });
     // adaptive difficulty: last five answers decide
     if (conf.adaptive) {
       const last = [...log, a].slice(-5);

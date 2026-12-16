@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { CATEGORIES, GAMES, catById, gameById, type GameMeta } from './catalog';
 import { RULES } from './content/rules';
 import type { Rules } from './content/types';
@@ -8,19 +8,30 @@ import { setSound, sfx } from './lib/sound';
 import { fmt, fmtAuto, mean } from './lib/util';
 import { Check, GameHistoryCtx, LineChart, MathText, Seg, Tex, Tiles } from './ui/kit';
 import { App as CapApp } from '@capacitor/app';
-import iconUrl from './assets/icon.svg';
+import iconUrl from './assets/icon.png';
 import type { LibNav, LibView } from './library/nav';
-import { DEFAULT_COLS as DEFAULT_COLS_UI, loadBookmarks as loadBm, DENSITIES, applyWorkspace, cycleDensity, deleteWorkspace, saveWorkspace, setUi, togglePanel, togglePin, toggleBookmark, useBookmarks, useUi, type ColId } from './lib/ui';
+import { applyTypo, DEFAULT_COLS as DEFAULT_COLS_UI, loadBookmarks as loadBm, DENSITIES, applyWorkspace, cycleDensity, deleteWorkspace, saveWorkspace, setUi, togglePanel, togglePin, toggleBookmark, useBookmarks, useUi, type ColId } from './lib/ui';
 import { MODES, ModeCtx, withMode, type Mode } from './lib/mode';
-import { clearAttempts } from './lib/attempts';
+import { attemptsVersion, clearAttempts, loadAttempts, stats, subscribeAttempts } from './lib/attempts';
 import { loadPrefs, savePrefs } from './lib/store';
 import { ContextMenu, Palette, type Cmd, type MenuItem } from './ui/Palette';
+import { DiceDefs, TableDefs } from './ui/table';
+import { loadNotes } from './library/Notes';
+import { WatchLearn } from './ui/WatchLearn';
 import { dailyPlan, typeLabel } from './Analytics';
 import { exportAll, importAll, restoreSnapshot, runMigrations, snapshotInfo, storageReport } from './lib/backup';
+import { clearActive, collectInterrupted, dailyDiskBackup, desktop, loadNav, mirrorToIdb, recoverFromIdb, saveNav } from './lib/persist';
 
 runMigrations();
 
 const Analytics = lazy(() => import('./Analytics'));
+const Appearance = lazy(() => import('./Appearance'));
+const Perf = { Index: lazy(() => import('./Performance').then((m) => ({ default: m.IndexPage }))), Plan: lazy(() => import('./Performance').then((m) => ({ default: m.PlanPage }))),
+  Mistakes: lazy(() => import('./Performance').then((m) => ({ default: m.MistakesPage }))), Calendar: lazy(() => import('./Performance').then((m) => ({ default: m.CalendarPage }))),
+  Records: lazy(() => import('./Performance').then((m) => ({ default: m.RecordsPage }))), Reports: lazy(() => import('./Performance').then((m) => ({ default: m.ReportsPage }))),
+  Score: lazy(() => import('./Performance').then((m) => ({ default: m.ScorePanel }))) };
+const Formulas = lazy(() => import('./library/Extras').then((m) => ({ default: m.FormulaLibrary })));
+const MShort = lazy(() => import('./library/Extras').then((m) => ({ default: m.MentalShortcuts })));
 
 const IQ = lazy(() => import('./library/IQ'));
 const Courses = lazy(() => import('./library/Courses'));
@@ -30,10 +41,30 @@ type LibSection = 'iq' | 'plans' | 'courses' | 'read';
 const libSection = (v: View): LibSection | undefined => (LIB_PAGES as Record<string, LibSection>)[v.page];
 
 type Tab = 'play' | 'rules' | 'history';
-type View = { page: 'home' } | { page: 'cat'; cat: string } | { page: 'game'; id: string; tab: Tab; mode?: Mode } | { page: 'progress' } | { page: 'settings' } | { page: 'analytics' } | { page: 'bookmarks' } | LibView;
+type Simple = 'home' | 'progress' | 'settings' | 'bookmarks' | 'daily' | 'favorites' | 'recent' | 'formulas' | 'mshort' | 'mistakes' | 'index' | 'calendar' | 'records' | 'reports' | 'appearance' | 'workspaces' | 'backup' | 'keys';
+type View = { page: Simple } | { page: 'cat'; cat: string } | { page: 'game'; id: string; tab: Tab; mode?: Mode } | { page: 'analytics'; tab?: string } | LibView;
 
 // ---- small drawn glyphs for the categories ----
 const G = (d: ReactNode) => <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
+
+/** Consistent stroke icon set (16 px grid, 1.5 px stroke). */
+const IC = {
+  dash: G(<><rect x="2" y="2" width="5" height="5" /><rect x="9" y="2" width="5" height="5" /><rect x="2" y="9" width="5" height="5" /><rect x="9" y="9" width="5" height="5" /></>),
+  play: G(<path d="M5 3l8 5-8 5z" />), plan: G(<><rect x="2.5" y="3" width="11" height="11" rx="1" /><path d="M2.5 6.5h11M5.5 1.5v3M10.5 1.5v3M5 9.5l1.5 1.5L10 8" /></>),
+  star: G(<path d="M8 2l1.8 3.8 4.2.5-3.1 2.9.8 4.1L8 11.3 4.3 13.3l.8-4.1L2 6.3l4.2-.5z" />), clock: G(<><circle cx="8" cy="8" r="6" /><path d="M8 4.5V8l2.5 1.5" /></>),
+  firm: G(<><path d="M2.5 14V4l5-2v12M7.5 14V6.5l6 2V14M1.5 14h13" /><path d="M4.5 6v.01M4.5 9v.01M10 10v.01M10 12v.01" /></>),
+  bookmark: G(<path d="M4 2h8v12l-4-3-4 3z" />), sigma: G(<path d="M12 3H4l4.5 5L4 13h8" />), bolt: G(<path d="M9 1.5L3.5 9H8l-1 5.5L12.5 7H8z" />),
+  chart: G(<><path d="M2 14h12" /><path d="M4 11V7M8 11V3M12 11V8" /></>), trophy: G(<><path d="M5 2.5h6v3.5a3 3 0 01-6 0z" /><path d="M5 4H2.5a2 2 0 002.6 2.4M11 4h2.5a2 2 0 01-2.6 2.4M8 9v2.5M5.5 14h5M6.5 11.5h3V14h-3z" /></>),
+  list: G(<path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01" />), x: G(<><circle cx="8" cy="8" r="6" /><path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4" /></>),
+  gauge: G(<><path d="M2.5 11a5.5 5.5 0 1111 0" /><path d="M8 11l3-4" /></>), cal: G(<><rect x="2.5" y="3" width="11" height="11" rx="1" /><path d="M2.5 6.5h11M5.5 1.5v3M10.5 1.5v3M5 9h1M7.5 9h1M10 9h1M5 11.5h1M7.5 11.5h1" /></>),
+  replay: G(<><path d="M2.5 8a5.5 5.5 0 105.5-5.5H5" /><path d="M6.5 1L5 2.5 6.5 4" /><path d="M7 6v4l3-2z" /></>), doc: G(<><path d="M4 1.5h5.5l3 3V14.5H4z" /><path d="M9.5 1.5v3h3M6 8h5M6 10.5h5" /></>),
+  gear: G(<><circle cx="8" cy="8" r="2.2" /><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" /></>),
+  palette: G(<><path d="M8 2a6 6 0 100 12c1 0 1.3-.8.9-1.5-.6-1 .1-2 1.2-2H12a2 2 0 002-2A6 6 0 008 2z" /><path d="M5 7h.01M7 4.5h.01M10.5 5h.01" /></>),
+  layout: G(<><rect x="2" y="2.5" width="12" height="11" rx="1" /><path d="M6 2.5v11M6 7.5h8" /></>), save: G(<><path d="M3 2.5h8l2 2v9H3z" /><path d="M5.5 2.5v3.5h5V2.5M5.5 13.5V9.5h5v4" /></>),
+  key: G(<><circle cx="5.5" cy="10.5" r="3" /><path d="M7.6 8.4L13.5 2.5M11.5 4.5l1.5 1.5M10 6l1.2 1.2" /></>),
+};
+/** Training section names (same eight categories as before). */
+const TRAIN_NAME: Record<string, [string, string]> = { mm: ['Market making', 'Piyasa yapıcılık'], mental: ['Mental mathematics', 'Zihinden matematik'], mathtest: ['Mathematical assessments', 'Matematik testleri'], seqprac: ['Sequences', 'Diziler'], seqtest: ['Sequence assessments', 'Dizi testleri'], company: ['Firm assessments', 'Firma testleri'], deriv: ['Derivatives', 'Türevler'], cog: ['Cognitive training', 'Bilişsel antrenman'] };
 const CAT_ICON: Record<string, ReactNode> = {
   mm: G(<><path d="M2 4h6M2 7h4M2 10h5" /><path d="M14 6h-5M14 9h-3M14 12h-4" /></>),
   mental: G(<><path d="M3 5h4M5 3v4M9 11h4M10 4l3 3M13 4l-3 3M3 11h4" /></>),
@@ -63,7 +94,19 @@ const ago = (ts: number, tr: boolean) => {
 
 export default function App() {
   const [settings, setSettings] = useState<Settings>(loadSettings);
-  const [stack, setStack] = useState<View[]>([{ page: 'home' }]);
+  // the place you were last is restored at start-up (a game opens on its setup screen, never mid-run)
+  const [stack, setStack] = useState<View[]>(() => loadNav<View[]>() ?? [{ page: 'home' }]);
+  useEffect(() => { saveNav(stack); }, [stack]);
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    const it = collectInterrupted();
+    if (it) setNotice(`${gameById(it.g)?.name ?? it.g} · ${new Date(it.ts).toLocaleString()}`);
+    recoverFromIdb().then((n) => { if (n) location.reload(); });
+    const mirror = () => { mirrorToIdb(); };
+    const id = setInterval(mirror, 60_000); window.addEventListener('beforeunload', mirror);
+    setTimeout(() => { mirror(); dailyDiskBackup(); }, 4000);
+    return () => { clearInterval(id); window.removeEventListener('beforeunload', mirror); };
+  }, []);
   const [history, setHistory] = useState<History>(loadHistory);
   const [playKey, setPlayKey] = useState(0);
   const [query, setQuery] = useState('');
@@ -73,7 +116,14 @@ export default function App() {
   const view = stack[stack.length - 1];
 
   useEffect(() => { document.documentElement.dataset.theme = settings.theme; document.documentElement.lang = settings.lang; saveSettings(settings); setSound(settings.sound); }, [settings]);
-  useEffect(() => { document.documentElement.dataset.density = ui.density; }, [ui.density]);
+  useEffect(() => { document.documentElement.dataset.density = ui.density; applyTypo(ui.type, ui.density); }, [ui.density, ui.type]);
+  useEffect(() => { document.documentElement.dataset.felt = ui.table.felt; }, [ui.table.felt]);
+  // custom theme: start from a base theme and override CSS variables
+  useEffect(() => {
+    const st = document.documentElement.style;
+    for (const k of Object.keys(ui.customVars)) st.removeProperty(k);
+    if (settings.theme === 'custom') { document.documentElement.dataset.theme = ui.customBase; for (const [k, v] of Object.entries(ui.customVars)) st.setProperty(k, v); }
+  }, [settings.theme, ui.customBase, ui.customVars]);
 
   // A new page starts at the top; going back returns to where you were on the previous page.
   const scrolls = useRef<number[]>([]);
@@ -98,12 +148,23 @@ export default function App() {
     return () => remove?.();
   }, []);
 
-  const onFinish = useCallback((gameId: string, mode: Mode, r: Omit<Result, 'ts'>) => { setHistory(addResult(gameId, { ...r, label: withMode(mode, r.label), ts: Date.now() })); sfx.end(); }, []);
+  const runStart = useRef<Record<string, number>>({});
+  const onFinish = useCallback((gameId: string, mode: Mode, r: Omit<Result, 'ts'>) => {
+    // session length: from the first recorded answer of this run (or from game start) to the finish
+    let dur = 0;
+    try { const a = JSON.parse(localStorage.getItem('spreaddesk.v1.active') || 'null'); if (a?.g === gameId && a.ts) dur = (Date.now() - a.ts) / 1000; } catch { /* none */ }
+    if (!dur && runStart.current[gameId]) dur = (Date.now() - runStart.current[gameId]) / 1000;
+    clearActive(gameId);
+    setHistory(addResult(gameId, { ...r, label: withMode(mode, r.label), ts: Date.now(), extra: dur > 0 && dur < 6 * 3600 ? { ...(r.extra ?? {}), dur: Math.round(dur) } : r.extra }));
+    runStart.current[gameId] = Date.now();
+    sfx.end();
+  }, []);
+
 
   const lang = settings.lang;
   const t = (en: string, tr: string) => (lang === 'tr' ? tr : en);
   const activeCat = view.page === 'cat' ? view.cat : view.page === 'game' ? gameById(view.id)?.cat : undefined;
-  const openGame = useCallback((id: string, mode?: Mode, tab: Tab = 'play') => { setQuery(''); go({ page: 'game', id, tab, mode }); }, [go]);
+  const openGame = useCallback((id: string, mode?: Mode, tab: Tab = 'play') => { setQuery(''); runStart.current[id] = Date.now(); go({ page: 'game', id, tab, mode }); }, [go]);
   const libNav: LibNav = useMemo(() => ({ go: (v) => go(v), replace: (v) => replace(v), openGame: (id) => go({ page: 'game', id, tab: 'play' }) }), [go, replace]);
   const sec = libSection(view);
   const libRoot = (v: LibView) => root(v);
@@ -128,7 +189,24 @@ export default function App() {
     return [
       ...GAMES.map((g) => ({ id: `g-${g.id}`, label: g.name, sub: lang === 'tr' ? catById(g.cat).tr : catById(g.cat).name, group: G_, run: () => openGame(g.id) })),
       ...GAMES.map((g) => ({ id: `gc-${g.id}`, label: `${g.name} · ${t('Coach mode', 'Koç modu')}`, group: G_, run: () => openGame(g.id, 'coach') })),
-      { id: 'p-home', label: t('All games', 'Tüm oyunlar'), group: P_, keys: 'Alt+H', run: home },
+      ...ui.pinned.map((id) => gameById(id)).filter(Boolean).map((g) => ({ id: `fav-${g!.id}`, label: g!.name, group: t('Favorites', 'Favoriler'), run: () => openGame(g!.id) })),
+      ...GAMES.flatMap((g) => (RULES[g.id]?.formulas ?? []).map((f, i) => ({ id: `f-${g.id}-${i}`, label: `${f.note ? t(f.note[0], f.note[1]) : ''} ${f.tex}`.trim(), sub: `${t('Formula', 'Formül')} · ${g.name}`, group: t('Formulas', 'Formüller'), run: () => root({ page: 'formulas' }) }))),
+      { id: 'p-home', label: t('Dashboard', 'Kontrol paneli'), group: P_, keys: 'Alt+H', run: home },
+      { id: 'p-daily', label: t('Daily training plan', 'Günlük antrenman planı'), group: P_, keys: 'Alt+P', run: () => root({ page: 'daily' }) },
+      { id: 'p-cont', label: t('Continue training', 'Antrenmana devam'), group: P_, keys: 'Alt+C', run: () => { const g = lastGameId(); if (g) openGame(g); else root({ page: 'daily' }); } },
+      { id: 'p-fav', label: t('Favorites', 'Favoriler'), group: P_, run: () => root({ page: 'favorites' }) },
+      { id: 'p-recent', label: t('Recent games', 'Son oyunlar'), group: P_, run: () => root({ page: 'recent' }) },
+      { id: 'p-index', label: t('Performance index and skills', 'Performans endeksi ve beceriler'), group: P_, run: () => root({ page: 'index' }) },
+      { id: 'p-mist', label: t('Mistake analysis', 'Hata analizi'), group: P_, keys: 'Alt+M', run: () => root({ page: 'mistakes' }) },
+      { id: 'p-cal', label: t('Training calendar', 'Antrenman takvimi'), group: P_, run: () => root({ page: 'calendar' }) },
+      { id: 'p-rec', label: t('Personal records', 'Kişisel rekorlar'), group: P_, run: () => root({ page: 'records' }) },
+      { id: 'p-rep', label: t('Progress reports and exports', 'İlerleme raporları ve dışa aktarma'), group: P_, run: () => root({ page: 'reports' }) },
+      { id: 'p-replay', label: t('Session replay', 'Oturum tekrarı'), group: P_, run: () => root({ page: 'analytics', tab: 'replay' }) },
+      { id: 'p-form', label: t('Formula library', 'Formül kütüphanesi'), group: P_, run: () => root({ page: 'formulas' }) },
+      { id: 'p-short', label: t('Mental shortcuts', 'Zihinsel kısayollar'), group: P_, run: () => root({ page: 'mshort' }) },
+      { id: 'p-theme', label: t('Themes and appearance', 'Temalar ve görünüm'), group: P_, run: () => root({ page: 'appearance' }) },
+      { id: 'p-keys', label: t('Keyboard shortcuts', 'Klavye kısayolları'), group: P_, run: () => root({ page: 'keys' }) },
+      { id: 'p-backup', label: t('Backup and restore', 'Yedekleme ve geri yükleme'), group: P_, run: () => root({ page: 'backup' }) },
       ...CATEGORIES.map((c) => ({ id: `c-${c.id}`, label: lang === 'tr' ? c.tr : c.name, group: P_, run: () => root({ page: 'cat', cat: c.id }) })),
       { id: 'p-iq', label: t('Interview questions', 'Mülakat soruları'), group: P_, run: () => root({ page: 'iq', tab: 'cats' }) },
       { id: 'p-plans', label: t('Study plans', 'Çalışma planları'), group: P_, run: () => root({ page: 'plans' }) },
@@ -148,32 +226,29 @@ export default function App() {
       { id: 'a-help', label: t('Keyboard shortcuts', 'Klavye kısayolları'), group: A_, keys: '?', run: () => setHelp(true) },
       ...ui.workspaces.map((w) => ({ id: `w-${w.name}`, label: `${t('Workspace', 'Çalışma alanı')}: ${w.name}`, group: A_, run: () => { const th = applyWorkspace(w.name); if (th) setSettings((s) => ({ ...s, theme: th as Settings['theme'] })); } })),
     ];
-  }, [lang, ui.workspaces, openGame, root]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lang, ui.workspaces, ui.pinned, openGame, root]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ---- keyboard shortcuts ----
+  // ---- keyboard shortcuts (configurable in System → Keyboard shortcuts) ----
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLElement && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT' || e.target.isContentEditable);
-      const k = e.key.toLowerCase();
-      if ((e.ctrlKey || e.metaKey) && k === 'k') { e.preventDefault(); setPalette((p) => !p); return; }
       if (e.key === 'Escape') { if (palette) setPalette(false); else if (help) setHelp(false); else if (ui.focus) setUi({ focus: false }); return; }
-      if (e.altKey && !e.ctrlKey && !e.metaKey) {
-        const map: Record<string, () => void> = {
-          h: home, a: () => root({ page: 'analytics' }), f: () => setUi((u) => ({ focus: !u.focus })), b: () => setUi((u) => ({ sidebarCollapsed: !u.sidebarCollapsed })),
-          l: () => setSettings((s) => ({ ...s, lang: s.lang === 'tr' ? 'en' : 'tr' })), d: cycleDensity, arrowleft: back,
-        };
-        if (view.page === 'game') { map['1'] = () => replace({ ...view, tab: 'play' }); map['2'] = () => replace({ ...view, tab: 'rules' }); map['3'] = () => replace({ ...view, tab: 'history' }); map.r = () => setUi((u) => ({ rulesDock: !u.rulesDock })); }
-        const f = map[k] || map[e.code.replace('Digit', '')];
-        if (f) { e.preventDefault(); f(); }
-        return;
-      }
-      if (typing) return;
-      if (e.key === '?' ) { e.preventDefault(); setHelp((x) => !x); }
-      else if (e.key === '/') { e.preventDefault(); setPalette(true); }
+      const combo = keyCombo(e); if (!combo) return;
+      const act = keyMap()[combo];
+      if (!act) { if (!typing && e.key === '/') { e.preventDefault(); setPalette(true); } return; }
+      if (typing && !e.altKey && !e.ctrlKey && !e.metaKey) return; // plain keys type into fields
+      const g = view.page === 'game' ? view : null;
+      const run: Record<string, () => void> = {
+        palette: () => setPalette((p) => !p), help: () => setHelp((x) => !x), home, analytics: () => root({ page: 'analytics' }), plan: () => root({ page: 'daily' }), mistakes: () => root({ page: 'mistakes' }),
+        continue: continueTraining, back, focus: () => setUi((u) => ({ focus: !u.focus })), sidebar: () => setUi((u) => ({ sidebarCollapsed: !u.sidebarCollapsed })), density: cycleDensity,
+        lang: () => setSettings((s) => ({ ...s, lang: s.lang === 'tr' ? 'en' : 'tr' })),
+        tab1: () => g && replace({ ...g, tab: 'play' }), tab2: () => g && replace({ ...g, tab: 'rules' }), tab3: () => g && replace({ ...g, tab: 'history' }), dock: () => g && setUi((u) => ({ rulesDock: !u.rulesDock })),
+      };
+      if (run[act]) { e.preventDefault(); run[act](); }
     };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  }, [palette, help, ui.focus, view, back, replace, root]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [palette, help, ui.focus, view, back, replace, root, history]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- sidebar resize ----
   const dragging = useRef(false);
@@ -186,6 +261,14 @@ export default function App() {
   const sideW = ui.sidebarCollapsed ? 52 : ui.sidebarW;
   const bm = useBookmarks();
   const nb = Object.keys(bm).length;
+  const group = (id: string, title: string, body: ReactNode) => (<>
+    <h6 className="sec" onClick={() => togglePanel(`side-${id}`)}>{title}<span>{ui.collapsed[`side-${id}`] ? '+' : '−'}</span></h6>
+    {!ui.collapsed[`side-${id}`] && body}
+  </>);
+  const lastGameId = () => { let best = ''; let ts = 0; for (const [g, rs] of Object.entries(history)) { const x = rs[rs.length - 1]?.ts ?? 0; if (x > ts) { ts = x; best = g; } } return best; };
+  /** Replay given maths questions in a mental-math review (history is never touched). */
+  const retryMath = (qs: { text: string; display: string }[]) => { try { sessionStorage.setItem('ti.pendingReview', JSON.stringify(qs)); } catch { /* ignore */ } setStack([{ page: 'home' }, { page: 'game', id: 'mm-custom', tab: 'play' }]); };
+  const continueTraining = () => { const g = lastGameId(); if (g) openGame(g); else root({ page: 'daily' }); };
   const nav = (active: boolean, ico: ReactNode, label: string, count: ReactNode, onClick: () => void, extra?: ReactNode) => (
     <button className={`navitem ${active ? 'active' : ''}`} onClick={onClick} title={ui.sidebarCollapsed ? label : undefined}><span className="ico">{ico}</span><span className="lbl">{label}</span><span className="count">{count}</span>{extra}</button>
   );
@@ -196,7 +279,7 @@ export default function App() {
         <header className="topbar">
           <div className="brand" onClick={home} role="button" tabIndex={0}>
             <img src={iconUrl} alt="" />
-            <div>Spread Desk<small>{t('Trading interview simulator', 'Trading mülakat simülatörü')}</small></div>
+            <div className="brand-name">TRADING INTERVIEW<small>{t('Quantitative trading training', 'Kantitatif trading eğitimi')}</small></div>
           </div>
           <div className="lead">
             {stack.length > 1 && <button className="iconbtn" onClick={back} aria-label={t('Back', 'Geri')} title={`${t('Back', 'Geri')} (Alt+←)`}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M10 3L5 8l5 5" /></svg></button>}
@@ -219,29 +302,50 @@ export default function App() {
         </header>
         <div className="body">
           <nav className={`sidebar ${ui.sidebarCollapsed ? 'collapsed' : ''}`}>
-            {nav(view.page === 'home', G(<><rect x="2" y="2" width="5" height="5" /><rect x="9" y="2" width="5" height="5" /><rect x="2" y="9" width="5" height="5" /><rect x="9" y="9" width="5" height="5" /></>), t('All games', 'Tüm oyunlar'), GAMES.length, home)}
-            <h6 className="sec" onClick={() => togglePanel('side-cats')}>{t('Categories', 'Kategoriler')}<span>{ui.collapsed['side-cats'] ? '+' : '−'}</span></h6>
-            {!ui.collapsed['side-cats'] && CATEGORIES.map((c) => {
+            {group('ws', t('Workspace', 'Çalışma alanı'), <>
+              {nav(view.page === 'home', IC.dash, t('Dashboard', 'Kontrol paneli'), '', home)}
+              {nav(false, IC.play, t('Continue training', 'Antrenmana devam'), '', continueTraining)}
+              {nav(view.page === 'daily', IC.plan, t('Daily plan', 'Günlük plan'), '', () => root({ page: 'daily' }))}
+              {nav(view.page === 'favorites', IC.star, t('Favorites', 'Favoriler'), ui.pinned.length || '', () => root({ page: 'favorites' }))}
+              {nav(view.page === 'recent', IC.clock, t('Recent games', 'Son oyunlar'), '', () => root({ page: 'recent' }))}
+            </>)}
+            {group('train', t('Training', 'Antrenman'), CATEGORIES.map((c) => {
               const gs = GAMES.filter((g) => g.cat === c.id);
               const played = gs.filter((g) => history[g.id]?.length).length;
-              return <span key={c.id}>{nav(activeCat === c.id, CAT_ICON[c.id], lang === 'tr' ? c.tr : c.name, played ? `${played}/${gs.length}` : gs.length, () => root({ page: 'cat', cat: c.id }), <span className={`prog ${played ? '' : 'empty'}`}><i style={{ width: `${(played / gs.length) * 100}%` }} /></span>)}</span>;
-            })}
-            <h6 className="sec" onClick={() => togglePanel('side-lib')}>{t('Library', 'Kütüphane')}<span>{ui.collapsed['side-lib'] ? '+' : '−'}</span></h6>
-            {!ui.collapsed['side-lib'] && ([['iq', t('Interview questions', 'Mülakat soruları'), '1,071', { page: 'iq', tab: 'cats' }], ['plans', t('Study plans', 'Çalışma planları'), '4', { page: 'plans' }],
-              ['courses', t('Courses', 'Kurslar'), '13', { page: 'courses' }], ['read', t('Firms and articles', 'Firmalar ve makaleler'), '125', { page: 'read', tab: 'profiles' }]] as [LibSection, string, string, LibView][]).map(([k, label, n, v]) => (
-              <span key={k}>{nav(sec === k, LIB_ICON[k], label, n, () => libRoot(v))}</span>
-            ))}
-            {!ui.collapsed['side-lib'] && nav(view.page === 'bookmarks', G(<path d="M4 2h8v12l-4-3-4 3z" />), t('Bookmarks', 'Yer imleri'), nb || '', () => root({ page: 'bookmarks' }))}
-            <h6 className="sec" onClick={() => togglePanel('side-you')}>{t('You', 'Siz')}<span>{ui.collapsed['side-you'] ? '+' : '−'}</span></h6>
-            {!ui.collapsed['side-you'] && <>
-              {nav(view.page === 'analytics', G(<><path d="M2 14h12" /><path d="M4 11V7M8 11V3M12 11V8" /></>), t('Analytics', 'Analiz'), '', () => root({ page: 'analytics' }))}
-              {nav(view.page === 'progress', G(<path d="M2 13l4-5 3 3 5-7" />), t('Progress', 'İlerleme'), '', () => root({ page: 'progress' }))}
-              {nav(view.page === 'settings', G(<><circle cx="8" cy="8" r="2.2" /><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" /></>), t('Settings & backup', 'Ayarlar ve yedek'), '', () => root({ page: 'settings' }))}
-            </>}
+              return <span key={c.id}>{nav(activeCat === c.id, CAT_ICON[c.id], t(TRAIN_NAME[c.id][0], TRAIN_NAME[c.id][1]), played ? `${played}/${gs.length}` : gs.length, () => root({ page: 'cat', cat: c.id }), <span className={`prog ${played ? '' : 'empty'}`}><i style={{ width: `${(played / gs.length) * 100}%` }} /></span>)}</span>;
+            }))}
+            {group('lib', t('Library', 'Kütüphane'), <>
+              {nav(sec === 'iq', LIB_ICON.iq, t('Interview questions', 'Mülakat soruları'), '1,071', () => libRoot({ page: 'iq', tab: 'cats' }))}
+              {nav(sec === 'plans', LIB_ICON.plans, t('Study plans', 'Çalışma planları'), '4', () => libRoot({ page: 'plans' }))}
+              {nav(sec === 'courses', LIB_ICON.courses, t('Courses', 'Kurslar'), '13', () => libRoot({ page: 'courses' }))}
+              {nav(sec === 'read' && (view as { tab?: string }).tab === 'profiles', IC.firm, t('Companies', 'Firmalar'), '', () => libRoot({ page: 'read', tab: 'profiles' }))}
+              {nav(sec === 'read' && (view as { tab?: string }).tab !== 'profiles', LIB_ICON.read, t('Articles and guides', 'Makaleler ve rehberler'), '', () => libRoot({ page: 'read', tab: 'articles' }))}
+              {nav(view.page === 'bookmarks', IC.bookmark, t('Bookmarks', 'Yer imleri'), nb || '', () => root({ page: 'bookmarks' }))}
+              {nav(view.page === 'formulas', IC.sigma, t('Formula library', 'Formül kütüphanesi'), '', () => root({ page: 'formulas' }))}
+              {nav(view.page === 'mshort', IC.bolt, t('Mental shortcuts', 'Zihinsel kısayollar'), '', () => root({ page: 'mshort' }))}
+            </>)}
+            {group('perf', t('Performance', 'Performans'), <>
+              {nav(view.page === 'analytics' && !(view as { tab?: string }).tab, IC.chart, t('Overview', 'Genel bakış'), '', () => root({ page: 'analytics' }))}
+              {nav(view.page === 'records', IC.trophy, t('Personal records', 'Kişisel rekorlar'), '', () => root({ page: 'records' }))}
+              {nav(view.page === 'analytics' && (view as { tab?: string }).tab === 'sessions', IC.list, t('Historical sessions', 'Geçmiş oturumlar'), '', () => root({ page: 'analytics', tab: 'sessions' }))}
+              {nav(view.page === 'mistakes', IC.x, t('Mistake analysis', 'Hata analizi'), '', () => root({ page: 'mistakes' }))}
+              {nav(view.page === 'index', IC.gauge, t('Skill development', 'Beceri gelişimi'), '', () => root({ page: 'index' }))}
+              {nav(view.page === 'calendar', IC.cal, t('Training calendar', 'Antrenman takvimi'), '', () => root({ page: 'calendar' }))}
+              {nav(view.page === 'analytics' && (view as { tab?: string }).tab === 'replay', IC.replay, t('Session replay', 'Oturum tekrarı'), '', () => root({ page: 'analytics', tab: 'replay' }))}
+              {nav(view.page === 'reports' || view.page === 'progress', IC.doc, t('Progress reports', 'İlerleme raporları'), '', () => root({ page: 'reports' }))}
+            </>)}
+            {group('sys', t('System', 'Sistem'), <>
+              {nav(view.page === 'settings', IC.gear, t('Settings', 'Ayarlar'), '', () => root({ page: 'settings' }))}
+              {nav(view.page === 'appearance', IC.palette, t('Themes', 'Temalar'), '', () => root({ page: 'appearance' }))}
+              {nav(view.page === 'workspaces', IC.layout, t('Workspaces', 'Çalışma alanları'), '', () => root({ page: 'workspaces' }))}
+              {nav(view.page === 'backup', IC.save, t('Backup and restore', 'Yedekleme ve geri yükleme'), '', () => root({ page: 'backup' }))}
+              {nav(view.page === 'keys', IC.key, t('Keyboard shortcuts', 'Klavye kısayolları'), '', () => root({ page: 'keys' }))}
+            </>)}
             <button className="side-collapse" onClick={() => setUi((u) => ({ sidebarCollapsed: !u.sidebarCollapsed }))} title={`${ui.sidebarCollapsed ? t('Expand', 'Genişlet') : t('Collapse', 'Daralt')} (Alt+B)`}>{ui.sidebarCollapsed ? '»' : '«'}</button>
           </nav>
           {!ui.sidebarCollapsed && <div className="side-resizer" onPointerDown={(e) => { dragging.current = true; document.body.classList.add('resizing'); e.preventDefault(); }} onDoubleClick={() => setUi({ sidebarW: 248 })} title={t('Drag to resize, double-click to reset', 'Boyutlandırmak için sürükleyin, sıfırlamak için çift tıklayın')} />}
           <main className="main">
+            {notice && <div className="banner warn" style={{ marginBottom: 12 }}>{t('The app was closed during a session. It is kept as an interrupted session; no extra time was added to the test.', 'Uygulama bir oturum sırasında kapandı. Oturum yarıda kalmış olarak saklandı; teste ek süre verilmedi.')} <span className="muted">{notice}</span> <button className="btn sm ghost" onClick={() => setNotice(null)}>×</button></div>}
             {view.page === 'home' && <Home history={history} query={query} open={openGame} openLib={libRoot} openAnalytics={() => root({ page: 'analytics' })} />}
             {view.page === 'cat' && <CategoryPage cat={view.cat} history={history} open={openGame} />}
             {view.page === 'game' && (
@@ -258,7 +362,7 @@ export default function App() {
             {view.page === 'progress' && <Progress history={history} open={(id) => go({ page: 'game', id, tab: 'history' })} />}
             {view.page === 'analytics' && (
               <Suspense fallback={<div className="muted">{t('Loading…', 'Yükleniyor…')}</div>}>
-                <Analytics history={history} openGame={(id) => openGame(id)} train={train} openDue={(ids) => go({ page: 'q', id: ids[0], list: ids, session: true })} />
+                <Analytics key={(view as { tab?: string }).tab ?? 'o'} initialTab={(view as { tab?: string }).tab} history={history} openGame={(id) => openGame(id)} train={train} retryMath={retryMath} openDue={(ids) => go({ page: 'q', id: ids[0], list: ids, session: true })} />
               </Suspense>
             )}
             {view.page === 'bookmarks' && <BookmarksPage open={(k) => {
@@ -272,9 +376,26 @@ export default function App() {
                 {sec === 'read' && <Reading view={view as LibView} nav={libNav} />}
               </Suspense>
             )}
-            {view.page === 'settings' && <SettingsPage settings={settings} setSettings={setSettings} onImported={() => setHistory(loadHistory())} />}
+            {view.page === 'settings' && <SettingsPage section="general" settings={settings} setSettings={setSettings} onImported={() => setHistory(loadHistory())} />}
+            {view.page === 'workspaces' && <SettingsPage section="workspaces" settings={settings} setSettings={setSettings} onImported={() => setHistory(loadHistory())} />}
+            {view.page === 'backup' && <SettingsPage section="backup" settings={settings} setSettings={setSettings} onImported={() => setHistory(loadHistory())} />}
+            {view.page === 'keys' && <KeysPage />}
+            {view.page === 'favorites' && <FavoritesPage history={history} open={openGame} />}
+            {view.page === 'recent' && <RecentPage history={history} open={openGame} />}
+            <Suspense fallback={<div className="muted">{t('Loading…', 'Yükleniyor…')}</div>}>
+              {view.page === 'appearance' && <Appearance settings={settings} setSettings={setSettings} />}
+              {view.page === 'index' && <Perf.Index history={history} />}
+              {view.page === 'daily' && <Perf.Plan history={history} openGame={openGame} train={train} openDue={(ids) => go({ page: 'q', id: ids[0], list: ids, session: true })} openCourse={(c) => go({ page: 'course', c } as LibView)} />}
+              {view.page === 'mistakes' && <Perf.Mistakes train={train} retryMath={retryMath} />}
+              {view.page === 'calendar' && <Perf.Calendar history={history} />}
+              {view.page === 'records' && <Perf.Records history={history} openGame={openGame} />}
+              {view.page === 'reports' && <Perf.Reports history={history} />}
+              {view.page === 'formulas' && <Formulas openGame={openGame} />}
+              {view.page === 'mshort' && <MShort practise={() => openGame('mm-full', 'coach')} />}
+            </Suspense>
           </main>
         </div>
+        <TableDefs /><DiceDefs />
         <StatusBar history={history} view={view} />
         <Palette open={palette} onClose={() => setPalette(false)} cmds={cmds}
           openQuestion={(id) => root({ page: 'q', id })} openLesson={(c, i) => root({ page: 'lesson', c, i })} openArticle={(i) => root({ page: 'article', i })} />
@@ -312,6 +433,7 @@ function BookmarksPage({ open }: { open: (k: string) => void }) {
   const t = useT();
   const bm = useBookmarks();
   const rows = Object.entries(bm).sort((a, b) => b[1].ts - a[1].ts);
+  const notes = Object.entries(loadNotes()).sort((a, b) => b[1].ts - a[1].ts);
   const kindName = (k: string) => ({ q: t('Question', 'Soru'), l: t('Lesson', 'Ders'), a: t('Article', 'Makale'), g: t('Game', 'Oyun') } as Record<string, string>)[k.split(':')[0]] ?? '';
   return (
     <div className="col">
@@ -321,6 +443,11 @@ function BookmarksPage({ open }: { open: (k: string) => void }) {
         <thead><tr><th>{t('Type', 'Tür')}</th><th>{t('Title', 'Başlık')}</th><th>{t('Added', 'Eklendi')}</th><th /></tr></thead>
         <tbody>{rows.map(([k, v]) => <tr key={k} className="click" onClick={() => open(k)}><td className="muted">{kindName(k)}</td><td>{v.t}</td><td className="muted">{new Date(v.ts).toLocaleDateString()}</td><td className="r"><button className="btn sm ghost" onClick={(e) => { e.stopPropagation(); toggleBookmark(k, v.t); }}>{t('Remove', 'Kaldır')}</button></td></tr>)}</tbody>
       </table></div>}
+      {notes.length > 0 && <><h2>{t('My notes and highlights', 'Notlarım ve vurgularım')}</h2>
+      <div className="panel" style={{ padding: 0 }}><table className="t dense">
+        <thead><tr><th>{t('Type', 'Tür')}</th><th>{t('Title', 'Başlık')}</th><th>{t('Note', 'Not')}</th><th className="r">{t('Highlights', 'Vurgu')}</th><th>{t('Updated', 'Güncellendi')}</th></tr></thead>
+        <tbody>{notes.map(([k, v]) => <tr key={k} className="click" onClick={() => open(k)}><td className="muted">{kindName(k)}</td><td>{v.title}</td><td className="muted" style={{ maxWidth: 420, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.text}</td><td className="r mono">{v.hl.length}</td><td className="muted">{new Date(v.ts).toLocaleDateString()}</td></tr>)}</tbody>
+      </table></div></>}
     </div>
   );
 }
@@ -546,16 +673,20 @@ function GamePage({ meta, tab, setTab, history, playKey, restart, onFinish, onCl
   const bkey = `g:${meta.id}`;
   const generic = !MODE_DEDICATED.has(meta.id) && mode !== 'reference';
   const dock = (ui.rulesDock || (generic && mode === 'coach')) && tab === 'play' && !!RULES[meta.id];
-  const dragging = useRef(false);
+  const dragging = useRef<false | 'rules' | 'stats'>(false);
+  const side = !dock && ui.statsPane && tab === 'play';
+  const [watch, setWatch] = useState(false);
+  const [since, setSince] = useState(() => Date.now());
+  useEffect(() => setSince(Date.now()), [playKey, modeKey]);
   useEffect(() => {
-    const move = (e: PointerEvent) => { if (dragging.current) setUi({ rulesW: Math.min(900, Math.max(280, window.innerWidth - e.clientX - 12)) }); };
+    const move = (e: PointerEvent) => { if (!dragging.current) return; const w = Math.min(900, Math.max(220, window.innerWidth - e.clientX - 12)); setUi(dragging.current === 'stats' ? { statsW: w } : { rulesW: w }); };
     const up = () => { dragging.current = false; document.body.classList.remove('resizing'); };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
     return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
   }, []);
   const m = MODES.find((x) => x.id === mode)!;
   return (
-    <div className="gamepage">
+    <div className={`gamepage ${ui.boardMax ? 'board-max' : ''}`}>
       <div className="ghead">
         <div>
           <div className="crumb"><span style={{ color: 'var(--accent)', display: 'grid' }}>{CAT_ICON[meta.cat]}</span><button onClick={() => openCat(meta.cat)}>{lang === 'tr' ? c.tr : c.name}</button></div>
@@ -577,14 +708,20 @@ function GamePage({ meta, tab, setTab, history, playKey, restart, onFinish, onCl
         <button className={tab === 'rules' ? 'on' : ''} onClick={() => setTab('rules')} title="Alt+2">{t('Rules & tricks', 'Kurallar ve taktikler')}</button>
         <button className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')} title="Alt+3">{t('History', 'Geçmiş')}{history.length ? ` (${history.length})` : ''}</button>
         <span style={{ flex: 1 }} />
+        {RULES[meta.id] && <button className="btn sm" style={{ alignSelf: 'center' }} onClick={() => setWatch(true)} title={t('Animated walkthrough of the rules, scoring and strategy — pause, rewind or take control at any time', 'Kuralların, puanlamanın ve stratejinin animasyonlu anlatımı — istediğiniz an durdurun, geri alın veya kontrolü alın')}>▶ {t('Watch and learn', 'İzle ve öğren')}</button>}
         {tab === 'play' && RULES[meta.id] && <button className={`btn ghost sm hide-m ${ui.rulesDock ? 'sel' : ''}`} style={{ alignSelf: 'center' }} onClick={() => setUi((u) => ({ rulesDock: !u.rulesDock }))} title={t('Show the rules next to the game without stopping it (Alt+R)', 'Kuralları oyunu durdurmadan yanında göster (Alt+R)')}>{t('Rules alongside', 'Kurallar yanda')}</button>}
+        {tab === 'play' && <div className="seg sm hide-m" style={{ alignSelf: 'center' }} role="group" aria-label={t('Table layout', 'Masa düzeni')}>
+          <button className={ui.statsPane ? 'on' : ''} onClick={() => setUi((u) => ({ statsPane: !u.statsPane }))} title={t('Live statistics to the right of the board', 'Tahtanın sağında canlı istatistikler')}>{t('Stats', 'İstatistik')}</button>
+          <button className={ui.blotter ? 'on' : ''} onClick={() => setUi((u) => ({ blotter: !u.blotter }))} title={t('Blotter of this session’s answers under the board', 'Bu oturumun cevap defteri tahtanın altında')}>{t('Blotter', 'Defter')}</button>
+          <button className={ui.boardMax ? 'on' : ''} onClick={() => setUi((u) => ({ boardMax: !u.boardMax }))} title={t('Wide table: the board uses the whole window width', 'Geniş masa: tahta tüm pencere genişliğini kullanır')}>{t('Wide', 'Geniş')}</button>
+        </div>}
         {tab === 'play' && <button className="btn ghost sm" style={{ alignSelf: 'center' }} onClick={restart}>{t('Restart', 'Yeniden başlat')}</button>}
       </div>
       {generic && tab === 'play' && <div className={`mode-note m-${mode}`} style={{ marginBottom: 10 }}><b>{t(m.name[0], m.name[1])}</b><span>{mode === 'coach'
         ? t('In this game Coach mode keeps the rules, formulas and strategy docked next to the board and adds the decision analysis at the end; the game itself runs with its original rules.', 'Bu oyunda Koç modu kuralları, formülleri ve stratejiyi tahtanın yanında açık tutar ve sonda karar analizini ekler; oyunun kendisi orijinal kurallarıyla çalışır.')
         : t('In this game Custom mode uses every parameter of the game’s own setup screen; results are stored separately from Reference runs.', 'Bu oyunda Özel mod, oyunun kendi ayar ekranındaki tüm parametreleri kullanır; sonuçlar Referans oyunlarından ayrı saklanır.')}</span></div>}
       {/* The game stays mounted while you read the rules, so a running game is not lost. */}
-      <div className={dock ? 'dock' : ''} style={dock ? { gridTemplateColumns: `minmax(0, 1fr) 6px ${ui.rulesW}px` } : undefined}>
+      <div className={dock || side ? 'dock' : ''} style={dock ? { gridTemplateColumns: `minmax(0, 1fr) 6px ${ui.rulesW}px` } : side ? { gridTemplateColumns: `minmax(0, 1fr) 6px ${ui.statsW}px` } : undefined}>
         <div style={{ display: tab === 'play' ? 'block' : 'none', minWidth: 0 }}>
           {Comp ? (
             <ModeCtx.Provider value={{ mode, gameId: meta.id }}>
@@ -596,11 +733,15 @@ function GamePage({ meta, tab, setTab, history, playKey, restart, onFinish, onCl
             </ModeCtx.Provider>
           ) : <div className="banner">{t('Not available yet.', 'Henüz yok.')}</div>}
         </div>
-        {dock && <div className="dock-resizer" onPointerDown={(e) => { dragging.current = true; document.body.classList.add('resizing'); e.preventDefault(); }} />}
+        {dock && <div className="dock-resizer" onPointerDown={(e) => { dragging.current = 'rules'; document.body.classList.add('resizing'); e.preventDefault(); }} />}
         {dock && <aside className="dock-rules panel"><RulesView id={meta.id} meta={meta} compact /></aside>}
+        {side && <div className="dock-resizer" onPointerDown={(e) => { dragging.current = 'stats'; document.body.classList.add('resizing'); e.preventDefault(); }} />}
+        {side && <aside className="dock-rules panel"><LiveStats gameId={meta.id} since={since} history={modeHist} lower={meta.higherIsBetter === false} /></aside>}
       </div>
+      {tab === 'play' && ui.blotter && <Blotter gameId={meta.id} since={since} />}
+      {watch && RULES[meta.id] && <WatchLearn rules={RULES[meta.id]} gameId={meta.id} onClose={() => setWatch(false)} takeControl={() => setTab('play')} />}
       {tab === 'rules' && <RulesView id={meta.id} meta={meta} />}
-      {tab === 'history' && <HistoryView history={history} onClear={onClear} lower={meta.higherIsBetter === false} />}
+      {tab === 'history' && <><Suspense fallback={null}><Perf.Score gameId={meta.id} history={history} lower={meta.higherIsBetter === false} /></Suspense><HistoryView history={history} onClear={onClear} lower={meta.higherIsBetter === false} /></>}
     </div>
   );
 }
@@ -744,7 +885,7 @@ function Progress({ history, open }: { history: History; open: (id: string) => v
   );
 }
 
-function SettingsPage({ settings, setSettings, onImported }: { settings: Settings; setSettings: (s: Settings) => void; onImported: () => void }) {
+function SettingsPage({ settings, setSettings, onImported, section }: { settings: Settings; setSettings: (s: Settings) => void; onImported: () => void; section: 'general' | 'workspaces' | 'backup' }) {
   const t = useT(); const ui = useUi();
   const [msg, setMsg] = useState('');
   const [text, setText] = useState('');
@@ -762,14 +903,14 @@ function SettingsPage({ settings, setSettings, onImported }: { settings: Setting
   const stamp = () => new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
   const doExport = async () => {
     const data = exportAll();
-    const ok = download(data, `spread-desk-backup-${stamp()}.json`);
+    const ok = download(data, `trading-interview-backup-${stamp()}.json`);
     try { await navigator.clipboard.writeText(data); setMsg(t('Full backup saved as a file and copied to the clipboard.', 'Tam yedek dosya olarak kaydedildi ve panoya kopyalandı.')); }
     catch { if (!ok) { setText(data); setMsg(t('Copy the text below to keep your backup.', 'Yedeği saklamak için aşağıdaki metni kopyalayın.')); } else setMsg(t('Full backup saved as a file.', 'Tam yedek dosya olarak kaydedildi.')); }
   };
   const doImport = (s: string) => {
-    download(exportAll(), `spread-desk-before-import-${stamp()}.json`); // a copy of what is here now, always, before anything changes
+    download(exportAll(), `trading-interview-before-import-${stamp()}.json`); // a copy of what is here now, always, before anything changes
     const r = importAll(s);
-    setMsg(r.ok ? t('Backup merged. Nothing already here was removed; a snapshot of the previous state was kept and also downloaded.', 'Yedek birleştirildi. Buradaki hiçbir veri silinmedi; önceki durumun anlık görüntüsü saklandı ve ayrıca indirildi.') : t('That is not a Spread Desk backup. Export one from Settings on the other device.', 'Bu bir Spread Desk yedeği değil. Diğer cihazda Ayarlar\'dan dışa aktarın.'));
+    setMsg(r.ok ? t('Backup merged. Nothing already here was removed; a snapshot of the previous state was kept and also downloaded.', 'Yedek birleştirildi. Buradaki hiçbir veri silinmedi; önceki durumun anlık görüntüsü saklandı ve ayrıca indirildi.') : t('That is not a Trading Interview backup. Export one from Settings on the other device.', 'Bu bir Trading Interview yedeği değil. Diğer cihazda Ayarlar\'dan dışa aktarın.'));
     if (r.ok) { onImported(); setTimeout(() => location.reload(), 600); }
   };
   const snap = snapshotInfo();
@@ -777,7 +918,8 @@ function SettingsPage({ settings, setSettings, onImported }: { settings: Setting
   const Row = ({ label, children }: { label: string; children: ReactNode }) => <div className="ticket-row"><span className="lbl">{label}</span><div>{children}</div></div>;
   return (
     <div className="col" style={{ maxWidth: 820 }}>
-      <h1>{t('Settings & backup', 'Ayarlar ve yedek')}</h1>
+      <h1>{section === 'general' ? t('Settings', 'Ayarlar') : section === 'workspaces' ? t('Workspaces', 'Çalışma alanları') : t('Backup and restore', 'Yedekleme ve geri yükleme')}</h1>
+      {section === 'general' && <>
       <div className="panel" style={{ paddingTop: 6, paddingBottom: 6 }}>
         <Row label={t('Language', 'Dil')}><Seg value={settings.lang} options={[{ v: 'en', label: 'English' }, { v: 'tr', label: 'Türkçe' }]} onChange={(v) => setSettings({ ...settings, lang: v })} /></Row>
         <Row label={t('Theme', 'Tema')}>
@@ -797,7 +939,8 @@ function SettingsPage({ settings, setSettings, onImported }: { settings: Setting
         </Row>
         <Row label={t('Sound', 'Ses')}><Seg value={settings.sound} options={[{ v: true, label: t('On', 'Açık') }, { v: false, label: t('Off', 'Kapalı') }]} onChange={(v) => setSettings({ ...settings, sound: v })} /></Row>
       </div>
-      <div className="panel col">
+      </>}
+      {section === 'workspaces' && <div className="panel col">
         <div className="panel-h">{t('Workspaces', 'Çalışma alanları')}</div>
         <p className="muted" style={{ margin: 0 }}>{t('A workspace stores the layout: density, sidebar width, panels, columns, pinned games and the theme.', 'Çalışma alanı düzeni saklar: yoğunluk, kenar çubuğu genişliği, paneller, sütunlar, sabitlenen oyunlar ve tema.')}</p>
         <div className="row">
@@ -805,8 +948,8 @@ function SettingsPage({ settings, setSettings, onImported }: { settings: Setting
           <input className="field" style={{ width: 180 }} placeholder={t('Name for current layout', 'Mevcut düzen için ad')} value={wsName} onChange={(e) => setWsName(e.target.value)} />
           <button className="btn sm" disabled={!wsName.trim()} onClick={() => { saveWorkspace(wsName.trim(), settings.theme); setWsName(''); }}>{t('Save layout', 'Düzeni kaydet')}</button>
         </div>
-      </div>
-      <div className="panel col">
+      </div>}
+      {section === 'backup' && <div className="panel col">
         <div className="panel-h">{t('Backup and restore', 'Yedekleme ve geri yükleme')}</div>
         <p className="muted" style={{ margin: 0 }}>{t('Everything lives only on this device: results, every logged answer, library progress, bookmarks, spaced-repetition schedule, settings and layouts. The backup file contains all of it. Importing merges: nothing already here is removed, and before every import the current state is downloaded and kept as a snapshot.', 'Her şey yalnızca bu cihazda durur: sonuçlar, kaydedilen her cevap, kütüphane ilerlemesi, yer imleri, aralıklı tekrar takvimi, ayarlar ve düzenler. Yedek dosyası hepsini içerir. İçe aktarma birleştirir: buradaki hiçbir şey silinmez ve her içe aktarmadan önce mevcut durum indirilir ve anlık görüntü olarak saklanır.')}</p>
         <div className="row">
@@ -821,13 +964,136 @@ function SettingsPage({ settings, setSettings, onImported }: { settings: Setting
           <summary className="muted">{t('Storage on this device', 'Bu cihazdaki depolama')}: {fmt(rep.total / 1024, 0)} KB{rep.snap ? ` + ${t('snapshot', 'anlık görüntü')} ${fmt(rep.snap / 1024, 0)} KB` : ''}</summary>
           <table className="t dense"><tbody>{rep.rows.map((r) => <tr key={r.k}><td className="mono">{r.k}</td><td className="r mono">{fmt(r.bytes / 1024, 1)} KB</td></tr>)}</tbody></table>
         </details>
-      </div>
-      <div className="panel col">
+        <DiskBackups onRestore={(json) => doImport(json)} />
+        <p className="faint" style={{ margin: 0, fontSize: 12 }}>{t('Also automatic: every answer is saved the moment it is given; all data is mirrored to a second local store (IndexedDB) every minute and restored from it if the main store is ever lost; the Windows app writes a daily backup file to disk (14 kept). Importing the same backup twice never duplicates anything.', 'Ayrıca otomatik: her cevap verildiği anda kaydedilir; tüm veriler dakikada bir ikinci bir yerel depoya (IndexedDB) kopyalanır ve ana depo kaybolursa oradan geri yüklenir; Windows uygulaması diske günlük yedek dosyası yazar (14 tanesi saklanır). Aynı yedeği iki kez içe aktarmak hiçbir şeyi çoğaltmaz.')}</p>
+      </div>}
+      {section === 'general' && <div className="panel col">
         <div className="panel-h">{t('Privacy', 'Gizlilik')}</div>
-        <p className="muted" style={{ margin: 0 }}>{t('Spread Desk makes no network requests: no analytics, tracking, telemetry, cloud sync or AI services. Fonts, maths rendering and images are bundled. The only way out is a link you click yourself (the YouTube videos open in your browser).', 'Spread Desk hiçbir ağ isteği yapmaz: analiz, izleme, telemetri, bulut senkronizasyonu veya yapay zekâ servisi yok. Yazı tipleri, matematik gösterimi ve görseller pakete dahil. Dışarı çıkmanın tek yolu kendiniz tıkladığınız bağlantılardır (YouTube videoları tarayıcınızda açılır).')}</p>
-        <div><button className="btn sm ghost" onClick={() => { if (confirm(t('Delete every logged answer (analytics)? Game results stay. Export a backup first if unsure.', 'Kaydedilen tüm cevaplar (analiz) silinsin mi? Oyun sonuçları kalır. Emin değilseniz önce yedek alın.'))) { download(exportAll(), `spread-desk-before-clear-${stamp()}.json`); clearAttempts(); force((x) => x + 1); } }}>{t('Clear answer log', 'Cevap kaydını temizle')}</button></div>
-      </div>
-      <div className="faint" style={{ fontSize: 12 }}>Spread Desk {__APP_VERSION__}, {GAMES.length} {t('games', 'oyun')} · {t('data schema', 'veri şeması')} 2</div>
+        <p className="muted" style={{ margin: 0 }}>{t('Trading Interview makes no network requests: no analytics, tracking, telemetry, cloud sync or AI services. Fonts, maths rendering and images are bundled. The only way out is a link you click yourself (the YouTube videos open in your browser).', 'Trading Interview hiçbir ağ isteği yapmaz: analiz, izleme, telemetri, bulut senkronizasyonu veya yapay zekâ servisi yok. Yazı tipleri, matematik gösterimi ve görseller pakete dahil. Dışarı çıkmanın tek yolu kendiniz tıkladığınız bağlantılardır (YouTube videoları tarayıcınızda açılır).')}</p>
+        <div><button className="btn sm ghost" onClick={() => { if (confirm(t('Delete every logged answer (analytics)? Game results stay. Export a backup first if unsure.', 'Kaydedilen tüm cevaplar (analiz) silinsin mi? Oyun sonuçları kalır. Emin değilseniz önce yedek alın.'))) { download(exportAll(), `trading-interview-before-clear-${stamp()}.json`); clearAttempts(); force((x) => x + 1); } }}>{t('Clear answer log', 'Cevap kaydını temizle')}</button></div>
+      </div>}
+      <div className="faint" style={{ fontSize: 12 }}>Trading Interview {__APP_VERSION__}, {GAMES.length} {t('games', 'oyun')} · {t('data schema', 'veri şeması')} 2</div>
+    </div>
+  );
+}
+
+/** Windows app only: daily disk backups in the app's data folder, with restore (merge). */
+function DiskBackups({ onRestore }: { onRestore: (json: string) => void }) {
+  const t = useT();
+  const [list, setList] = useState<string[] | null>(null);
+  const [dir, setDir] = useState('');
+  const d = desktop();
+  useEffect(() => { if (d) { d.listBackups().then(setList); d.backupDir().then(setDir); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!d) return null;
+  return (
+    <div className="col" style={{ gap: 6 }}>
+      <div className="row"><b>{t('Disk backups', 'Disk yedekleri')}</b><span className="faint mono" style={{ fontSize: 12 }}>{dir}</span>
+        <button className="btn sm" onClick={async () => { await dailyDiskBackup(true); d.listBackups().then(setList); }}>{t('Back up now', 'Şimdi yedekle')}</button></div>
+      {list?.slice(0, 14).map((n) => <div key={n} className="row" style={{ gap: 8 }}><span className="mono" style={{ fontSize: 12 }}>{n}</span><button className="btn sm ghost" onClick={async () => { const j = await d.readBackup(n); if (j) onRestore(j); }}>{t('Restore (merge)', 'Geri yükle (birleştir)')}</button></div>)}
+    </div>
+  );
+}
+
+const KEY_ACTIONS: { id: string; en: string; tr: string; def: string }[] = [
+  { id: 'palette', en: 'Command palette', tr: 'Komut paleti', def: 'Ctrl+K' }, { id: 'help', en: 'Shortcut list', tr: 'Kısayol listesi', def: '?' },
+  { id: 'home', en: 'Dashboard', tr: 'Kontrol paneli', def: 'Alt+H' }, { id: 'analytics', en: 'Performance overview', tr: 'Performans genel bakış', def: 'Alt+A' },
+  { id: 'plan', en: 'Daily plan', tr: 'Günlük plan', def: 'Alt+P' }, { id: 'mistakes', en: 'Mistake analysis', tr: 'Hata analizi', def: 'Alt+M' },
+  { id: 'continue', en: 'Continue training', tr: 'Antrenmana devam', def: 'Alt+C' }, { id: 'back', en: 'Back', tr: 'Geri', def: 'Alt+ArrowLeft' },
+  { id: 'focus', en: 'Focus mode', tr: 'Odak modu', def: 'Alt+F' }, { id: 'sidebar', en: 'Collapse sidebar', tr: 'Kenar çubuğunu daralt', def: 'Alt+B' },
+  { id: 'density', en: 'Cycle density', tr: 'Yoğunluğu değiştir', def: 'Alt+D' }, { id: 'lang', en: 'English / Türkçe', tr: 'English / Türkçe', def: 'Alt+L' },
+  { id: 'tab1', en: 'Game: Play tab', tr: 'Oyun: Oyna sekmesi', def: 'Alt+1' }, { id: 'tab2', en: 'Game: Rules tab', tr: 'Oyun: Kurallar sekmesi', def: 'Alt+2' },
+  { id: 'tab3', en: 'Game: History tab', tr: 'Oyun: Geçmiş sekmesi', def: 'Alt+3' }, { id: 'dock', en: 'Game: rules alongside', tr: 'Oyun: kurallar yanda', def: 'Alt+R' },
+];
+export const keyCombo = (e: KeyboardEvent) => { const k = e.key.length === 1 ? e.key.toUpperCase() : e.key; if (['Control', 'Alt', 'Shift', 'Meta'].includes(k)) return ''; return `${e.ctrlKey || e.metaKey ? 'Ctrl+' : ''}${e.altKey ? 'Alt+' : ''}${e.shiftKey && k.length > 1 ? 'Shift+' : ''}${/^Digit\d$/.test(e.code) && e.altKey ? e.code.slice(5) : k}`; };
+export const keyMap = (): Record<string, string> => { const m: Record<string, string> = {}; const custom = loadPrefs('keys', {} as Record<string, string>); for (const a of KEY_ACTIONS) m[custom[a.id] ?? a.def] = a.id; return m; };
+
+function KeysPage() {
+  const t = useT();
+  const [custom, setCustom] = useState<Record<string, string>>(() => loadPrefs('keys', {} as Record<string, string>));
+  const [rec, setRec] = useState<string | null>(null);
+  useEffect(() => {
+    if (!rec) return;
+    const h = (e: KeyboardEvent) => { e.preventDefault(); e.stopPropagation(); if (e.key === 'Escape') { setRec(null); return; } const c = keyCombo(e); if (!c) return; const n = { ...custom, [rec]: c }; setCustom(n); savePrefs('keys', n); setRec(null); };
+    window.addEventListener('keydown', h, true); return () => window.removeEventListener('keydown', h, true);
+  }, [rec, custom]);
+  const combo = (id: string) => custom[id] ?? KEY_ACTIONS.find((a) => a.id === id)!.def;
+  const clash = (id: string) => KEY_ACTIONS.some((a) => a.id !== id && combo(a.id) === combo(id));
+  return (
+    <div className="col" style={{ maxWidth: 760 }}>
+      <h1>{t('Keyboard shortcuts', 'Klavye kısayolları')}</h1>
+      <p className="muted" style={{ margin: 0 }}>{t('Click Change, then press the new combination (Esc cancels). Enter, 1–4 and Esc inside games are fixed.', 'Değiştir’e tıklayın, sonra yeni tuş birleşimine basın (Esc iptal eder). Oyun içindeki Enter, 1–4 ve Esc sabittir.')}</p>
+      <div className="panel" style={{ padding: 0 }}><table className="t dense"><tbody>{KEY_ACTIONS.map((a) => (
+        <tr key={a.id}><td>{t(a.en, a.tr)}</td><td><kbd className={clash(a.id) ? 'down' : ''}>{rec === a.id ? t('press keys…', 'tuşlara basın…') : combo(a.id)}</kbd>{clash(a.id) && <span className="down" style={{ fontSize: 12, marginLeft: 6 }}>{t('used twice', 'iki kez kullanılmış')}</span>}</td>
+          <td className="r"><button className="btn sm" onClick={() => setRec(a.id)}>{t('Change', 'Değiştir')}</button>{custom[a.id] && <button className="btn sm ghost" onClick={() => { const n = { ...custom }; delete n[a.id]; setCustom(n); savePrefs('keys', n); }}>{t('Default', 'Varsayılan')}</button>}</td></tr>
+      ))}</tbody></table></div>
+    </div>
+  );
+}
+
+function FavoritesPage({ history, open }: { history: History; open: (id: string) => void }) {
+  const t = useT(); const ui = useUi(); const bm = useBookmarks();
+  const ids = [...new Set([...ui.pinned, ...Object.keys(bm).filter((k) => k.startsWith('g:')).map((k) => k.slice(2))])];
+  return (
+    <div className="col">
+      <h1>{t('Favorites', 'Favoriler')}</h1>
+      {!ids.length && <div className="banner info">{t('Pin a game (right-click a game row) or star it on its page to keep it here.', 'Bir oyunu sabitleyin (oyun satırına sağ tıklayın) veya sayfasında yıldızlayın; burada durur.')}</div>}
+      {ids.length > 0 && <Watchlist catId="pinned" title={t('Favorite games', 'Favori oyunlar')} games={ids.map((i) => gameById(i)!).filter(Boolean)} history={history} open={open} />}
+    </div>
+  );
+}
+function RecentPage({ history, open }: { history: History; open: (id: string) => void }) {
+  const t = useT();
+  const last = Object.entries(history).map(([g, rs]) => ({ g, ts: rs[rs.length - 1]?.ts ?? 0 })).filter((x) => x.ts).sort((a, b) => b.ts - a.ts).slice(0, 20);
+  return (
+    <div className="col">
+      <h1>{t('Recent games', 'Son oyunlar')}</h1>
+      {!last.length && <div className="banner info">{t('Nothing played yet.', 'Henüz oyun oynanmadı.')}</div>}
+      {last.length > 0 && <Watchlist catId="pinned" title={t('Last played first', 'En son oynanan önce')} games={last.map((x) => gameById(x.g)!).filter(Boolean)} history={history} open={open} />}
+    </div>
+  );
+}
+
+/** Live statistics of the run in progress (read from the answer log, so nothing is recomputed or invented). */
+function LiveStats({ gameId, since, history, lower }: { gameId: string; since: number; history: Result[]; lower: boolean }) {
+  const t = useT(); useSyncExternalStore(subscribeAttempts, attemptsVersion);
+  const rows = loadAttempts().filter((r) => r.g === gameId && r.ts >= since);
+  const st = stats(rows);
+  const ok = rows.filter((r) => r.ok).length;
+  const scores = history.map((r) => r.score);
+  const best = scores.length ? (lower ? Math.min(...scores) : Math.max(...scores)) : null;
+  const last5 = scores.slice(-5); const avg5 = last5.length ? last5.reduce((a, b) => a + b, 0) / last5.length : null;
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      <div className="panel-h" style={{ margin: 0 }}>{t('This run', 'Bu oyun')}</div>
+      <table className="t dense"><tbody>
+        <tr><td>{t('Answers', 'Cevap')}</td><td className="r mono">{rows.length}</td></tr>
+        <tr><td>{t('Correct', 'Doğru')}</td><td className="r mono up">{ok}</td></tr>
+        <tr><td>{t('Wrong / skipped', 'Yanlış / boş')}</td><td className="r mono down">{rows.length - ok}</td></tr>
+        <tr><td>{t('Accuracy', 'İsabet')}</td><td className="r mono">{rows.length ? `${fmt(st.acc * 100, 0)}%` : '–'}</td></tr>
+        <tr><td>{t('Median time', 'Medyan süre')}</td><td className="r mono">{Number.isFinite(st.medMs) ? `${fmt(st.medMs / 1000, 2)} s` : '–'}</td></tr>
+        <tr><td>P90</td><td className="r mono">{Number.isFinite(st.p90Ms) ? `${fmt(st.p90Ms / 1000, 2)} s` : '–'}</td></tr>
+        <tr><td>{t('Correct per minute', 'Dakikada doğru')}</td><td className="r mono">{Number.isFinite(st.cpm) ? fmt(st.cpm, 1) : '–'}</td></tr>
+      </tbody></table>
+      <div className="panel-h" style={{ margin: 0 }}>{t('This mode', 'Bu mod')}</div>
+      <table className="t dense"><tbody>
+        <tr><td>{t('Runs', 'Oyun')}</td><td className="r mono">{scores.length}</td></tr>
+        <tr><td>{t('Personal record', 'Kişisel rekor')}</td><td className="r mono gold">{best !== null ? fmtAuto(best, 1) : '–'}</td></tr>
+        <tr><td>{t('Last 5 average', 'Son 5 ortalama')}</td><td className="r mono">{avg5 !== null ? fmtAuto(avg5, 1) : '–'}</td></tr>
+      </tbody></table>
+      <div className="rt-strip">{rows.slice(-40).map((r, i) => <i key={i} title={`${r.q} · ${fmt(r.ms / 1000, 2)} s`} style={{ height: `${Math.min(100, 10 + r.ms / 150)}%`, background: r.ok ? 'var(--up)' : 'var(--down)' }} />)}</div>
+      <p className="faint" style={{ fontSize: 11.5, margin: 0 }}>{t('Bars: response time of the last 40 answers (green correct, red wrong).', 'Çubuklar: son 40 cevabın süresi (yeşil doğru, kırmızı yanlış).')}</p>
+    </div>
+  );
+}
+function Blotter({ gameId, since }: { gameId: string; since: number }) {
+  const t = useT(); useSyncExternalStore(subscribeAttempts, attemptsVersion);
+  const rows = loadAttempts().filter((r) => r.g === gameId && r.ts >= since).slice(-60).reverse();
+  return (
+    <div className="panel blotter" style={{ padding: 0, marginTop: 10 }}>
+      <div className="panel-h" style={{ margin: 0 }}>{t('Blotter', 'Defter')} · {rows.length}</div>
+      {!rows.length ? <div className="faint" style={{ padding: 10 }}>{t('Answers and trades of this run appear here as you play.', 'Bu oyunun cevapları ve işlemleri oynadıkça burada görünür.')}</div> :
+        <div style={{ maxHeight: 220, overflow: 'auto' }}><table className="t dense"><thead><tr><th>{t('time', 'saat')}</th><th>{t('Type', 'Tip')}</th><th>{t('Question', 'Soru')}</th><th className="r">{t('You', 'Siz')}</th><th className="r">{t('Answer', 'Cevap')}</th><th className="r">s</th></tr></thead>
+          <tbody>{rows.map((r, i) => <tr key={i}><td className="mono faint">{new Date(r.ts).toLocaleTimeString()}</td><td className="faint">{r.k}</td><td className="mono">{r.q}</td><td className={`r mono ${r.ok ? 'up' : 'down'}`}>{r.u || '—'}</td><td className="r mono">{r.a}</td><td className="r mono">{r.ms > 0 ? fmt(r.ms / 1000, 2) : '–'}</td></tr>)}</tbody></table></div>}
     </div>
   );
 }

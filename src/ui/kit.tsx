@@ -64,20 +64,7 @@ export function Keypad({ value, onChange, onEnter, allowNeg = true, allowFrac = 
   );
 }
 
-export function PlayingCard({ card, back, small, mark }: { card?: Card; back?: boolean; small?: boolean; mark?: 'win' | 'loss' }) {
-  if (back || !card) return <div className={`pcard back ${small ? 'sm' : ''}`} />;
-  return (
-    <div className={`pcard ${isRed(card) ? 'red' : ''} ${small ? 'sm' : ''} ${mark ?? ''}`}>
-      <span className="r">{rankLabel(card.r)}</span><span className="s">{SUITS[card.s]}</span>
-    </div>
-  );
-}
-
-const PIPS: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-export function Die({ v, back }: { v?: number; back?: boolean }) {
-  if (back || !v) return <div className="die back" />;
-  return <div className="die">{Array.from({ length: 9 }, (_, i) => <i key={i} className={PIPS[v].includes(i) ? 'on' : ''} />)}</div>;
-}
+export { PlayingCard, Die } from './table';
 
 export function Quote({ bid, ask, d = 0, bidLabel, askLabel }: { bid: number; ask: number; d?: number; bidLabel?: string; askLabel?: string }) {
   const t = useT();
@@ -140,7 +127,7 @@ export function LineChart({ series, height = 180, yLabel }: { series: { name: st
       {ticks.map((v, i) => (
         <g key={i}>
           <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="var(--line)" strokeDasharray="3 4" />
-          <text x={L - 6} y={y(v) + 4} textAnchor="end" fontSize="10.5" fill="var(--muted)" fontFamily="Roboto">{fmt(v, Math.abs(hi - lo) < 10 ? 1 : 0)}</text>
+          <text x={L - 6} y={y(v) + 4} textAnchor="end" fontSize="10.5" fill="var(--muted)" style={{ fontFamily: 'var(--font-num)' }}>{fmt(v, Math.abs(hi - lo) < 10 ? 1 : 0)}</text>
         </g>
       ))}
       {lo < 0 && hi > 0 && <line x1={L} x2={W - R} y1={y(0)} y2={y(0)} stroke="var(--line2)" />}

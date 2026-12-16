@@ -1,4 +1,4 @@
-# Spread Desk — upgrade checklist (persistent)
+# Trading Interview — upgrade checklist (persistent)
 
 Source of the requirements: Eray's upgrade instruction of 15 Dec 2026 (12 sections). This file is the single
 place that tracks what is done. Update it after every module. Status: [ ] todo, [~] in progress, [x] done and tested.

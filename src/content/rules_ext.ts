@@ -1,4 +1,4 @@
-// Education extensions for every game (upgrade, Dec 2026): what is original and what Spread Desk adds, why firms use
+// Education extensions for every game (upgrade, Dec 2026): what is original and what Trading Interview adds, why firms use
 // the exercise, every parameter, strategy by level, time management, edge cases and self-check questions.
 // The original rules, steps, scoring, formulas and tricks stay in rules_mm / rules_math / rules_p2 untouched.
 import type { B } from '../catalog';
@@ -8,8 +8,8 @@ type Ext = Partial<Pick<Rules, 'origin' | 'why' | 'params' | 'vars' | 'derivatio
 const P = (en: string, tr: string, v: string, den: string, dtr: string) => ({ n: [en, tr] as B, v, d: [den, dtr] as B });
 
 // ---------- shared texts ----------
-const ORIGIN_GAME: B = ['Reference mode is the game as described on the source site’s game page: the counts, clocks and scoring listed under Scoring. Spread Desk adds Coach and Custom modes, the decision analysis with replay after market games, per-answer timing in Analytics and these study notes. Anything not on the source page is marked as an enhancement.',
-  'Referans mod, oyunun kaynak sitedeki oyun sayfasında anlatıldığı haliyle çalışır: Puanlama başlığındaki sayılar, süreler ve puanlar. Spread Desk; Koç ve Özel modları, piyasa oyunlarından sonra tekrar izlemeli karar analizini, Analiz’deki cevap başı süreleri ve bu çalışma notlarını ekler. Kaynak sayfada olmayan her şey geliştirme olarak işaretlidir.'];
+const ORIGIN_GAME: B = ['Reference mode is the game as described on the source site’s game page: the counts, clocks and scoring listed under Scoring. Trading Interview adds Coach and Custom modes, the decision analysis with replay after market games, per-answer timing in Analytics and these study notes. Anything not on the source page is marked as an enhancement.',
+  'Referans mod, oyunun kaynak sitedeki oyun sayfasında anlatıldığı haliyle çalışır: Puanlama başlığındaki sayılar, süreler ve puanlar. Trading Interview; Koç ve Özel modları, piyasa oyunlarından sonra tekrar izlemeli karar analizini, Analiz’deki cevap başı süreleri ve bu çalışma notlarını ekler. Kaynak sayfada olmayan her şey geliştirme olarak işaretlidir.'];
 const WHY_MM: B = ['Market-making exercises are how trading firms see whether you can turn uncertainty into a price: estimate an expected value fast, quote around it, size a trade to the edge, keep track of your position and P&L, and update when the other side’s trades tell you something. Interviewers watch the reasoning as much as the result.',
   'Piyasa yapıcılık egzersizleri, trading firmalarının belirsizliği fiyata çevirip çeviremediğinizi görme yoludur: beklenen değeri hızla tahmin etmek, etrafında kotasyon vermek, işlemi avantaja göre boyutlamak, pozisyon ve K/Z’yi takip etmek ve karşı tarafın işlemleri bir şey söylediğinde güncellemek. Mülakatçılar sonuç kadar akıl yürütmeyi de izler.'];
 const WHY_MATH: B = ['Timed arithmetic is the most common first-round filter at market makers (Optiver, Flow Traders, IMC, Akuna, All Options). Traders price and hedge in their heads all day; speed with accuracy is a proxy for that. The +1 / −1 scoring punishes guessing, so the test also measures judgement about when to slow down.',
@@ -70,8 +70,8 @@ const LEVELS_COG = {
   intermediate: [['Aim for consistency rather than peak speed: most of these scores fall sharply with errors.', 'En yüksek hız yerine tutarlılığı hedefleyin: bu skorların çoğu hatalarla hızla düşer.']] as B[],
   advanced: [['Rest between attempts; fatigue shows up quickly in reaction and attention tasks.', 'Denemeler arasında dinlenin; yorgunluk tepki ve dikkat görevlerinde hemen görünür.']] as B[],
 };
-const ORIGIN_COG: B = ['Reference mode follows the mechanics described on the source site’s page for this test. The real providers do not publish their scoring formulas, so the score here is Spread Desk’s own, explained under Scoring, and is only comparable with your own earlier runs.',
-  'Referans mod, bu test için kaynak sitedeki sayfada anlatılan mekaniği izler. Gerçek sağlayıcılar puanlama formüllerini yayımlamaz; buradaki skor Spread Desk’in kendisinindir, Puanlama başlığında açıklanmıştır ve yalnızca kendi önceki denemelerinizle karşılaştırılabilir.'];
+const ORIGIN_COG: B = ['Reference mode follows the mechanics described on the source site’s page for this test. The real providers do not publish their scoring formulas, so the score here is Trading Interview’s own, explained under Scoring, and is only comparable with your own earlier runs.',
+  'Referans mod, bu test için kaynak sitedeki sayfada anlatılan mekaniği izler. Gerçek sağlayıcılar puanlama formüllerini yayımlamaz; buradaki skor Trading Interview’ın kendisinindir, Puanlama başlığında açıklanmıştır ve yalnızca kendi önceki denemelerinizle karşılaştırılabilir.'];
 
 const mental = (en: string, tr: string, params: ReturnType<typeof P>[]): Ext => ({ origin: ORIGIN_GAME, why: [en, tr], params, levels: LEVELS_MATH, time: TIME_MATH, edge: EDGE_MATH, practice: PRACTICE_MATH });
 const seq = (params: ReturnType<typeof P>[]): Ext => ({ origin: ORIGIN_GAME, why: WHY_SEQ, params, levels: LEVELS_SEQ, time: TIME_SEQ, edge: EDGE_SEQ, practice: PRACTICE_SEQ });

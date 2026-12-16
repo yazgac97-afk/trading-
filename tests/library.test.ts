@@ -25,7 +25,7 @@ describe('library data', () => {
     for (const x of Q.questions) for (const k of x.bt?.r ?? []) expect(keys.has(k)).toBe(true);
     expect(Q.rules.length).toBe(47);
   });
-  it('course games open real Spread Desk games', () => {
+  it('course games open real Trading Interview games', () => {
     const C = c as unknown as { courses: { items: { g?: string }[] }[] };
     expect(C.courses.length).toBe(13);
     for (const co of C.courses) for (const it of co.items) if (it.g) expect(CATALOG_IDS).toContain(it.g);

@@ -17,6 +17,10 @@ function loadLibIndex(): Promise<LibIndex> {
   return libIndex;
 }
 
+const RKEY = 'spreaddesk.v1.palette.recent';
+const loadRecent = (): string[] => { try { const r = JSON.parse(localStorage.getItem(RKEY) || '[]'); return Array.isArray(r) ? r : []; } catch { return []; } };
+const pushRecent = (id: string) => { try { localStorage.setItem(RKEY, JSON.stringify([id, ...loadRecent().filter((x) => x !== id)].slice(0, 12))); } catch { /* ignore */ } };
+
 const norm = (s: string) => s.toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i');
 /** Every word of the query must appear; earlier and word-start matches rank higher. */
 function score(text: string, words: string[]): number {
@@ -40,8 +44,14 @@ export function Palette({ open, onClose, cmds, openQuestion, openLesson, openArt
 
   const items: Cmd[] = useMemo(() => {
     const words = norm(q.trim()).split(/\s+/).filter(Boolean);
-    if (!words.length) return cmds.slice(0, 60);
-    const ranked = cmds.map((c) => ({ c, s: score(`${c.label} ${c.sub ?? ''} ${c.group}`, words) })).filter((x) => x.s >= 0).sort((a, b) => b.s - a.s).map((x) => x.c);
+    if (!words.length) {
+      const byId = new Map(cmds.map((c) => [c.id, c]));
+      const rec = loadRecent().map((id) => byId.get(id)).filter((c): c is Cmd => !!c).map((c) => ({ ...c, group: t('Recent', 'Son kullanılanlar') }));
+      const fav = cmds.filter((c) => c.id.startsWith('fav-'));
+      const seen = new Set([...rec, ...fav].map((c) => c.id));
+      return [...rec, ...fav, ...cmds.filter((c) => !seen.has(c.id) && !c.id.startsWith('fav-') && !c.id.startsWith('f-'))].slice(0, 80);
+    }
+    const ranked = cmds.filter((c) => !c.id.startsWith('fav-')).map((c) => ({ c, s: score(`${c.label} ${c.sub ?? ''} ${c.group}`, words) })).filter((x) => x.s >= 0).sort((a, b) => b.s - a.s).map((x) => x.c);
     if (lib && q.trim().length >= 2) {
       const qs = lib.q.map((x) => ({ x, s: score(`${x.t} ${x.c}`, words) })).filter((y) => y.s >= 0).sort((a, b) => b.s - a.s).slice(0, 25)
         .map(({ x }) => ({ id: `q${x.id}`, label: x.t, sub: x.c, group: t('Interview questions', 'Mülakat soruları'), run: () => openQuestion(x.id) }));
@@ -57,7 +67,7 @@ export function Palette({ open, onClose, cmds, openQuestion, openLesson, openArt
   useEffect(() => { setSel(0); }, [q]);
   useEffect(() => { list.current?.querySelector('.pal-item.on')?.scrollIntoView({ block: 'nearest' }); }, [sel]);
   if (!open) return null;
-  const run = (c?: Cmd) => { if (!c) return; onClose(); c.run(); };
+  const run = (c?: Cmd) => { if (!c) return; if (!/^[qla]\d/.test(c.id)) pushRecent(c.id.replace(/^fav-/, 'g-')); onClose(); c.run(); };
   let lastGroup = '';
   return (
     <div className="overlay" onMouseDown={onClose}>

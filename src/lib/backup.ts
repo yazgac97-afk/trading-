@@ -17,7 +17,7 @@ const parse = <T,>(s: string | null | undefined, d: T): T => { try { return s ? 
 export function exportAll(): string {
   const data: Record<string, string> = {};
   for (const k of keys()) data[k.slice(P.length)] = get(k) ?? '';
-  return JSON.stringify({ app: 'spread-desk', version: SCHEMA_VERSION, exported: new Date().toISOString(), data }, null, 0);
+  return JSON.stringify({ app: 'trading-interview', version: SCHEMA_VERSION, exported: new Date().toISOString(), data }, null, 0);
 }
 
 /** Save every current key into one snapshot entry (replaces the previous snapshot). */
@@ -53,7 +53,7 @@ function mergeHistory(cur: Record<string, { ts: number }[]>, inc: Record<string,
 export function importAll(json: string): { ok: boolean; msg?: string } {
   let d: { app?: string; version?: number; data?: Record<string, string>; history?: unknown; qmarks?: unknown; read?: unknown; settings?: unknown };
   try { d = JSON.parse(json); } catch { return { ok: false, msg: 'not json' }; }
-  if (d?.app !== 'spread-desk') return { ok: false, msg: 'not a Spread Desk backup' };
+  if (d?.app !== 'trading-interview' && d?.app !== 'spread-desk') return { ok: false, msg: 'not a Trading Interview backup' };
   takeSnapshot();
   // version 1 backups: settings, history, qmarks, read
   const inc: Record<string, string> = d.version && d.version >= 2 && d.data ? d.data

@@ -16,6 +16,8 @@ export interface Attempt {
   ok: boolean;
   ms: number;     // response time in milliseconds
   c?: string;     // config label (results are compared within one config)
+  h?: 1;          // a hint was used
+  x?: Record<string, number>; // extra numbers (market trades: edge, pnl, qty, px, fair, settle)
 }
 export interface Agg { day: string; g: string; m: Mode; k: string; n: number; ok: number; ms: number }
 
@@ -105,11 +107,11 @@ export interface Stats {
 }
 /** Metrics over a set of attempts. Rates per minute use the summed response time (time actually spent answering). */
 export function stats(rows: Attempt[]): Stats {
-  const n = rows.length; const okRows = rows.filter((r) => r.ok); const ms = rows.map((r) => r.ms);
+  const n = rows.length; const okRows = rows.filter((r) => r.ok); const ms = rows.filter((r) => r.ms > 0).map((r) => r.ms);
   const total = ms.reduce((a, b) => a + b, 0);
-  const meanMs = n ? total / n : NaN;
-  const sd = n > 1 ? Math.sqrt(ms.reduce((a, b) => a + (b - meanMs) ** 2, 0) / (n - 1)) : NaN;
-  const okMs = okRows.map((r) => r.ms);
+  const meanMs = ms.length ? total / ms.length : NaN;
+  const sd = ms.length > 1 ? Math.sqrt(ms.reduce((a, b) => a + (b - meanMs) ** 2, 0) / (ms.length - 1)) : NaN;
+  const okMs = okRows.filter((r) => r.ms > 0).map((r) => r.ms);
   return {
     n, ok: okRows.length, acc: n ? okRows.length / n : NaN, meanMs, medMs: quantile(ms, 0.5), p90Ms: quantile(ms, 0.9),
     fastOk: okMs.length ? Math.min(...okMs) : NaN, slowOk: okMs.length ? Math.max(...okMs) : NaN,

@@ -22,7 +22,7 @@ const CSP_SINGLE = [
 ].join('; ');
 const cspSingle = () => ({
   name: 'sd-csp-single', apply: 'build' as const,
-  transformIndexHtml: (html: string) => html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${CSP_SINGLE}" />`).replace(/\s*<link rel="icon"[^>]*>/, ''),
+  transformIndexHtml: (html: string) => html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${CSP_SINGLE}" />`).replace(/\s*<link rel="icon"[^>]*>/g, '').replace('</head>', `    <link rel="icon" type="image/png" href="data:image/png;base64,${readFileSync(new URL('./src/assets/icon.png', import.meta.url)).toString('base64')}" />\n  </head>`),
 });
 
 // --mode single: one self-contained HTML file (opens from disk in any browser, no install).

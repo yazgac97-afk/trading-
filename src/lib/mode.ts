@@ -3,6 +3,7 @@
 // labels so they are never mixed in best/average statistics.
 import { createContext, useCallback, useContext, useRef } from 'react';
 import { logAttempt, newSession, type Attempt, type Mode } from './attempts';
+import { markActive } from './persist';
 import type { B } from '../catalog';
 
 export type { Mode };
@@ -23,7 +24,9 @@ export function useAttemptLog(gameId?: string) {
   const ctx = useContext(ModeCtx);
   const sid = useRef(newSession());
   const g = gameId || ctx.gameId;
+  const started = useRef(false);
   return useCallback((a: Omit<Attempt, 'ts' | 'g' | 'm' | 's'>) => {
+    if (!started.current) { started.current = true; markActive({ s: sid.current, g, m: ctx.mode, ts: Date.now() }); }
     logAttempt({ ...a, ts: Date.now(), g, m: ctx.mode, s: sid.current });
   }, [g, ctx.mode]);
 }

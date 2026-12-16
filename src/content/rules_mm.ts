@@ -1,6 +1,6 @@
 import type { Rules } from './types';
 
-// Rules, scoring and strategy for the Market Making Games, written for Spread Desk's own implementation.
+// Rules, scoring and strategy for the Market Making Games, written for Trading Interview's own implementation.
 export const RULES_MM: Record<string, Rules> = {
   mmm: {
     summary: [

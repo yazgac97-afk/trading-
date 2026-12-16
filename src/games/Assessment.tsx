@@ -159,7 +159,7 @@ function Runner({ conf, opts, label, onDone, onAgain, onSetup }: { conf: FirmCon
       {def.nav === 'free' && <div className="qnav">{sec.items.map((_, k) => <button key={k} className={`${k === cur ? 'cur' : ''} ${answers[si][k].given.trim() ? 'ans' : ''}`} onClick={() => { if (!def.mc) setAnswer(cur, draft); setCur(k); setDraft(answers[si][k].given); }}>{k + 1}</button>)}</div>}
       <div className="panel">
         {it.tag && <div className="row" style={{ gap: 6, marginBottom: 6 }}><span className="pill">{t(it.tag[0], it.tag[1])}</span></div>}
-        <div style={{ fontSize: it.big ? 28 : 16.5, lineHeight: 1.55, textAlign: it.big ? 'center' : undefined, fontFamily: it.big ? 'Roboto, sans-serif' : undefined, padding: it.big ? '14px 0' : undefined }}><MathText text={t(it.text[0], it.text[1])} /></div>
+        <div style={{ fontSize: it.big ? 28 : 16.5, lineHeight: 1.55, textAlign: it.big ? 'center' : undefined, fontFamily: it.big ? 'var(--font-q)' : undefined, padding: it.big ? '14px 0' : undefined }}><MathText text={t(it.text[0], it.text[1])} /></div>
         {card ? <CoachCard ok={card.ok} given={card.given} answer={it.answer} fast={it.sol} onNext={coachNext} /> : <div style={{ marginTop: 12 }}>
           {def.mc && it.choices ? (
             <div className="choices">{it.choices.map((c) => <button key={c} className={`btn ${answers[si][cur].given === c ? 'sel' : ''}`} onClick={() => choose(c)}>{c}</button>)}</div>

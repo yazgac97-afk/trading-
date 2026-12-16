@@ -1,7 +1,8 @@
-// The site's 13 courses as an offline reader: outline, lessons, topics, and the course games linked to Spread Desk's own versions.
+// The site's 13 courses as an offline reader: outline, lessons, topics, and the course games linked to Trading Interview's own versions.
 import raw from '../content/library/courses.json';
 import { toggleBookmark, useBookmarks } from '../lib/ui';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { NotesBox } from './Notes';
 import { loadRead, saveRead, useLang, useT, type ReadMarks } from '../lib/store';
 import { Md, registerImages } from '../ui/Md';
 import type { LibNav, LibView } from './nav';
@@ -38,7 +39,7 @@ function CourseList({ nav }: { nav: LibNav }) {
   return (
     <div className="col" style={{ gap: 14 }}>
       <div><h1>{t('Courses', 'Kurslar')}</h1>
-        <p className="muted" style={{ maxWidth: 760 }}>{t('Every lesson and topic of the site\'s 13 courses, readable offline. The games inside a course open in Spread Desk.', 'Sitedeki 13 kursun bütün ders ve konuları, çevrimdışı okunabilir. Kursların içindeki oyunlar Spread Desk\'te açılır.')}</p></div>
+        <p className="muted" style={{ maxWidth: 760 }}>{t('Every lesson and topic of the site\'s 13 courses, readable offline. The games inside a course open in Trading Interview.', 'Sitedeki 13 kursun bütün ders ve konuları, çevrimdışı okunabilir. Kursların içindeki oyunlar Trading Interview\'te açılır.')}</p></div>
       <section className="wl">
         <div className="lib-cols course"><span>{t('Course', 'Kurs')}</span><span className="r">{t('Lessons', 'Ders')}</span><span className="r">{t('Topics', 'Konu')}</span><span className="r">{t('Games', 'Oyun')}</span><span>{t('Read', 'Okunan')}</span><span /></div>
         {COURSES.map((c, ci) => {
@@ -78,7 +79,7 @@ function CourseView({ c, nav }: { c: number; nav: LibNav }) {
           <button key={i} className={`ol-row k-${it.k}`} style={{ paddingLeft: 12 + (it.dp - 1) * 22 }} onClick={() => (it.k === 'Q' && it.g && !it.b ? nav.openGame(it.g) : nav.go({ page: 'lesson', c, i }))}>
             <span className="kd">{kindLabel(it.k, t)}</span>
             <span className="nm">{it.t}</span>
-            {it.k === 'Q' && it.g && <span className="pill acc">{t('Play in Spread Desk', 'Spread Desk\'te oyna')}</span>}
+            {it.k === 'Q' && it.g && <span className="pill acc">{t('Play in Trading Interview', 'Trading Interview\'te oyna')}</span>}
             <span className="ck">{readable(it) && m[key(c, i)] ? '✓' : ''}</span>
           </button>
         ))}
@@ -88,6 +89,7 @@ function CourseView({ c, nav }: { c: number; nav: LibNav }) {
 }
 
 function LessonView({ c, i, nav }: { c: number; i: number; nav: LibNav }) {
+  const textRef = useRef<HTMLElement>(null);
   const t = useT(); const tr = useLang() === 'tr';
   const [m, setRead] = useReadMarks();
   const bm = useBookmarks();
@@ -103,11 +105,12 @@ function LessonView({ c, i, nav }: { c: number; i: number; nav: LibNav }) {
         <div>
           <div className="crumb"><button onClick={() => nav.go({ page: 'courses' })}>{t('Courses', 'Kurslar')}</button><span className="faint">›</span><button onClick={() => nav.go({ page: 'course', c })}>{courseName(course.name, tr)}</button>{parent && <><span className="faint">›</span><span>{parent.t}</span></>}</div>
           <h1>{it.t} <button className={`star ${bm[`l:${c}:${i}`] ? 'on' : ''}`} onClick={() => toggleBookmark(`l:${c}:${i}`, `${it.t} · ${course.name}`)} title={t('Bookmark', 'Yer imi')} aria-label={t('Bookmark', 'Yer imi')}>{bm[`l:${c}:${i}`] ? '★' : '☆'}</button></h1>
-          <div className="chips"><span className="pill">{kindLabel(it.k, t)}</span>{it.k === 'Q' && it.g && <button className="btn primary sm" onClick={() => nav.openGame(it.g!)}>{t('Play in Spread Desk', 'Spread Desk\'te oyna')}</button>}</div>
+          <div className="chips"><span className="pill">{kindLabel(it.k, t)}</span>{it.k === 'Q' && it.g && <button className="btn primary sm" onClick={() => nav.openGame(it.g!)}>{t('Play in Trading Interview', 'Trading Interview\'te oyna')}</button>}</div>
         </div>
         {readable(it) && <div className="gstats"><div><div className="k">{t('Status', 'Durum')}</div><div className="v" style={{ fontSize: 14 }}>{m[k] ? <span className="st st-solved">{t('Read', 'Okundu')}</span> : <span className="faint">{t('Not read', 'Okunmadı')}</span>}</div></div></div>}
       </div>
-      <article className="panel reader"><Md text={it.b || t('This page has no text of its own.', 'Bu sayfanın kendi metni yok.')} /></article>
+      <article ref={textRef} className="panel reader"><Md text={it.b || t('This page has no text of its own.', 'Bu sayfanın kendi metni yok.')} /></article>
+      {it.b && <NotesBox id={`l:${c}:${i}`} title={`${it.t} · ${course.name}`} target={textRef} />}
       <div className="panel tight mark-bar">
         {readable(it) && <button className={`btn ${m[k] ? 'buy' : ''}`} onClick={() => setRead(k, !m[k])}>{m[k] ? t('Read ✓', 'Okundu ✓') : t('Mark as read', 'Okundu olarak işaretle')}</button>}
         <span style={{ flex: 1 }} />

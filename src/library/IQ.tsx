@@ -1,5 +1,6 @@
 // Interview question bank (all 1,071 questions of the site), company tags, study plans and the brain teaser rules.
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { NotesBox } from './Notes';
 import raw from '../content/library/questions.json';
 import { loadPrefs, loadQMarks, saveQMarks, savePrefs, useLang, useT, type QMarks, type QStatus } from '../lib/store';
 import { shuffle } from '../lib/util';
@@ -248,6 +249,7 @@ const RELATED: Record<string, [string, string][]> = {
 };
 
 function QuestionView({ id, list, session, nav }: { id: number; list?: number[]; session?: boolean; nav: LibNav }) {
+  const textRef = useRef<HTMLDivElement>(null);
   const t = useT(); const lang = useLang(); const tr = lang === 'tr';
   const m = useMarks();
   const bm = useBookmarks();
@@ -298,6 +300,7 @@ function QuestionView({ id, list, session, nav }: { id: number; list?: number[];
         </div>
       </div>
 
+      <div ref={textRef} className="col" style={{ gap: 14 }}>
       <section className="panel"><div className="panel-h">{t('Question', 'Soru')}</div><Md text={q.q || ''} /></section>
       {RELATED[q.c] && <div className="related"><span className="muted">{t('Practise the skill', 'Beceriyi çalış')}:</span>{RELATED[q.c].map(([gid, name]) => <button key={gid} className="btn sm" onClick={() => nav.openGame(gid)} title={t('Opens the game; Back returns to this question', 'Oyunu açar; Geri bu soruya döner')}>{name}</button>)}</div>}
 
@@ -319,6 +322,8 @@ function QuestionView({ id, list, session, nav }: { id: number; list?: number[];
         </section>
       )}
 
+      </div>
+      <NotesBox id={`q:${id}`} title={q.t} target={textRef} />
       <div className="panel tight mark-bar">
         <span className="muted">{t('How did it go?', 'Nasıl geçti?')}</span>
         <button className={`btn ${m[id]?.s === 'solved' ? 'buy' : ''}`} onClick={() => mark('solved')}>{t('Solved', 'Çözdüm')}</button>

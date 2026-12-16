@@ -2,7 +2,7 @@
   "name": "spread-desk",
   "version": "1.0.0",
   "private": true,
-  "description": "Spread Desk — private trading-interview game simulator (EN/TR)",
+  "description": "Trading Interview — private quantitative trading interview training application (EN/TR)",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -15,7 +15,7 @@
   },
   "build": {
     "appId": "com.kumcap.spreaddesk",
-    "productName": "Spread Desk",
+    "productName": "Trading Interview",
     "files": [
       "dist/**",
       "electron/**",
@@ -60,8 +60,13 @@
   "dependencies": {
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.7.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/roboto": "^5.3.1",
     "@fontsource/roboto-mono": "^5.3.1",
+    "@fontsource/source-sans-3": "^5.3.2",
     "katex": "^0.16.47",
     "marked": "^15.0.12",
     "react": "^18.3.1",
