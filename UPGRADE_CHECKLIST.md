@@ -49,10 +49,13 @@ Durum: **✓ tamam** · **◐ kısmen** (eksik kısım yazılı) · **✗ yapıl
 - ✓ §22 Kütüphane envanteri test ile doğrulandı: 1.071 soru, 11 kategori, 67 alt kategori, 15 firma, 2.217 firma etiketi, 110 beyin jimnastiği, 47 teknik, 4 plan, 13 kurs, 237 ders, 71 oyun sayfası, 125 makale. Kişisel notlar + vurgulama (soru, ders, makale), yer imleri sayfasında listelenir.
 
 ## Faz 8 — Masaüstü ve mobil
-- ✓ §23 Pencere konumu/boyutu kaydedilir; bağlı olmayan monitördeki konum atılır (temiz geri dönüş). Tam ekran, odak modu, klavye, dokunma, Z Fold kapak/açık ekran.
+- ✓ §23 Tam ekran, odak modu, klavye, dokunma; Z Fold kapak/açık ekran testi (oturum katlama sırasında korunuyor). 1080p'de tüm sayfalar test edildi.
+- ◐ §23 Pencere konumu/boyutu kaydediliyor ve bağlı olmayan monitördeki konum atılıyor (kodlandı; çoklu monitörde gerçek Windows'ta denenmedi).
 - ◐ §23 Ayrılabilir/yüzen pencereler yok.
 
 ## Faz 9 — Test ve derleme
-- ✓ §24 Gizlilik: dış istek 0 (her testte ölçüldü), izleme/analitik/reklam yok, bulut senkronu yok, tek dosya HTML'de CSP her ağ isteğini engelliyor.
+- ✓ §24 Gizlilik: dış istek 0 (her testte ölçüldü), izleme/analitik/reklam yok, bulut senkronu yok, tek dosya HTML'de CSP her ağ isteğini engelliyor. Windows uygulamasında http/https/ws isteklerinin tamamı engellendi; Chromium'un yazım denetimi sözlüğü indirmesi kapatıldı (test sırasında yakalandı ve düzeltildi).
 - ✓ vitest (tümü geçiyor), tsc, gezinme duman testi (35 sayfa), 52×3 oyun testi, yeniden başlatma kalıcılığı, notlar/vurgular kalıcılığı.
-- ✓ Windows derlemesi (`release/`), simge ve sürüm bilgisi gömülü.
+- ✓ Windows taşınabilir exe (`Trading Interview-2.0.0-portable.exe`), simge ve sürüm bilgisi gömülü; Electron kabuğu Linux'ta çalıştırılıp başlık, veri klasörü, disk yedeği ve ağ engeli doğrulandı.
+- ◐ Kurulum programı (setup.exe) bu ortamda üretilemedi (NSIS kaldırıcı adımı Wine altında çöküyor). Taşınabilir exe kurulum gerektirmez.
+- ◐ Android APK bu sürümde derlenmedi (Eray: "şu an sadece desktop, apk sonra").
