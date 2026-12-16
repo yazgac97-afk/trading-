@@ -24,6 +24,13 @@ describe('library data', () => {
     for (const p of Q.plans) for (const i of p.items) expect(ids.has(i)).toBe(true);
     for (const x of Q.questions) for (const k of x.bt?.r ?? []) expect(keys.has(k)).toBe(true);
     expect(Q.rules.length).toBe(47);
+    // inventory reconciliation for the Trading Interview upgrade: nothing lost
+    expect(new Set(Q.questions.map((x) => x.c)).size).toBe(11);
+    expect(new Set(Q.questions.map((x) => `${x.c}|${(x as unknown as { u?: string }).u}`)).size).toBe(67);
+    const CC = c as unknown as { courses: { items: { k?: string; b?: string }[] }[] };
+    const items = CC.courses.flatMap((co) => co.items);
+    expect(items.filter((i) => i.k === 'Q').length).toBe(71);
+    expect(items.filter((i) => i.k !== 'Q').length).toBe(237);
   });
   it('course games open real Trading Interview games', () => {
     const C = c as unknown as { courses: { items: { g?: string }[] }[] };

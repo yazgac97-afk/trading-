@@ -1,88 +1,58 @@
-# Trading Interview — upgrade checklist (persistent)
+# Trading Interview — kalıcı yükseltme kontrol listesi (16 Ara 2026, "Ultimate Professional Upgrade")
 
-Source of the requirements: Eray's upgrade instruction of 15 Dec 2026 (12 sections). This file is the single
-place that tracks what is done. Update it after every module. Status: [ ] todo, [~] in progress, [x] done and tested.
+Durum: **✓ tamam** · **◐ kısmen** (eksik kısım yazılı) · **✗ yapılmadı** (neden yazılı). "Tamam" yalnızca test edilen özellik içindir; arayüzün var olması yeterli sayılmadı.
 
-Ground rules: upgrade in place; never delete games, content, history, settings or progress; everything local
-(no external requests, no telemetry, no cloud); Turkish/English everywhere in the interface; original settings
-stay available as Reference mode; enhancements are labelled as enhancements.
+## Faz 1 — Denetim, yeniden adlandırma, veri
+- ✓ §1 Kullanıcıya görünen her yerde "TRADING INTERVIEW": pencere başlığı, üst bar, ürün adı, exe/kurulum adı, kısayol, Hakkında, ayarlar, raporlar, yedek dosya adları, Android uygulama adı, belgeler.
+- ✓ §1 Logo: Eray'ın verdiği `TI_Navy_Diagonal.ico` — exe'ye gömüldü (7 boyut, bayt bayt aynı; pefile ile doğrulandı), kurulum/kaldırma simgesi, uygulama içi logo, favicon, Android başlatıcı simgeleri.
+- ✓ §1 Veri kaybı yok: localStorage anahtarları (`spreaddesk.v1.*`) korundu, Electron veri klasörü eski "Spread Desk" klasörüne sabitlendi, eski `spread-desk` yedekleri içe aktarılabiliyor (test var).
+- ✓ §2 İşlev karşılaştırma matrisi: `FUNCTIONALITY_MATRIX.md` (52 oyun; parametreler, puanlama, eğitim içeriği, kaynak notu, test sonucu). Belgelenmemiş kural "orijinal" diye eklenmedi.
+- ✓ §2 Üç mod korunuyor; yeni yardımlar (istatistik paneli, defter, geniş masa, kurallar yanda, izle-öğren) birbirinden bağımsız açılıp kapanıyor.
 
-## 0. Architecture notes (read first after a context reset)
-- Repo: /home/claude/spread-desk (Vite + React 18 + TS; Capacitor Android; Electron). Build: `npx vite build`;
-  single file: `npx vite build --mode single` -> dist-single/index.html -> /mnt/user-data/outputs/SpreadDesk.html.
-- Tests: `npx vitest run` (tests/*.test.ts). Browser smoke: /tmp/smoke.py, /tmp/smoke2.py (52 games), /tmp/lib.py.
-  Serve dist: `python3 -m http.server 4173 --directory dist` (restart with nohup each turn).
-- Storage keys (localStorage, prefix spreaddesk.v1): settings, history, prefs.<gameId>, qmarks, read, seen,
-  + new in this upgrade: ui (layout/density/columns), attempts (per-question log), bookmarks, srs.
-- Library data built by scripts/build_library.py (needs /tmp/page_imgs.json from scripts/page_images.py).
-- Game catalog: src/catalog.ts; rules: src/content/rules*.ts (RuleSet). Screens: src/App.tsx.
+## Faz 2 — Tasarım, yazı tipleri, temalar, gezinme
+- ✓ §4 Paketlenmiş yazı tipleri (çevrimdışı): Roboto, Inter, IBM Plex Sans, Source Sans 3, IBM Plex Mono, JetBrains Mono (+Roboto Mono). Arayüz / sayı / soru yazı tipi, boyut, kalınlık, satır aralığı, tablo yoğunluğu, soru boyutu, matematik boyutu ayrı ayrı. Tabular rakamlar. Ölçek %80–150.
+- ✓ §4 Varsayılan arayüz yazı tipi Roboto (Eray 16 Ara'da "fontu Roboto yap" dedi); diğerleri seçilebilir.
+- ✓ §5 6 eski tema + Midnight Gold, Graphite, Carbon Black, Institutional Navy, Amber Terminal, Custom. Özel tema düzenleyici (22 renk: arka planlar, başlık, ızgara, çizgi, metin, seçim, alış/satış, K/Z, sayaç, rekor, grafik, kart arkası, masa, zar). Tema değişimi oturumu sıfırlamaz.
+- ✓ §9 Kenar çubuğu: Çalışma alanı / Antrenman / Kütüphane / Performans / Sistem grupları, SVG simgeler. Ctrl+K: bulanık arama, son kullanılanlar, favoriler, formül, soru, ders, makale arama. Her oyun en fazla 2 eylemde. Kısayollar ayarlanabilir (çakışma uyarısı).
+- ◐ §3 Piksel düzeyinde cila: ana ekranlar, tablolar, kartlar, zarlar, boş durumlar elden geçirildi; 52 oyunun her iç ekranı tek tek yeniden çizilmedi.
 
-## 1. TT Autospreader UI
-- [x] Interface density setting (compact / normal / comfortable), CSS variables
-- [x] Tabular numerals everywhere numbers are shown
-- [x] Command palette (Ctrl/Cmd+K): games, library, pages, actions
-- [x] Keyboard shortcuts + help overlay (?)
-- [x] Focus (distraction-free) mode + fullscreen toggle
-- [x] Collapsible + resizable sidebar (persisted)
-- [x] Collapsible panels (panel-h click) persisted per panel
-- [x] Customizable watchlist columns: show/hide, drag reorder, persisted
-- [x] Right-click context menus (watchlist rows, question rows, lessons)
-- [x] Tooltips for parameters (Field hints)
-- [x] Workspaces: saved layouts (sidebar, density, theme, columns) switchable
-- [x] Linked widgets: selecting a game in watchlist shows a linked detail/inspector pane
-- [x] Status bar: mode, session timer, shortcuts hint
-- [~] Consistent hover/focus/selection states (ongoing polish)
+## Faz 3 — Kartlar, zarlar, masalar
+- ✓ §6 SVG oyun kartları: 6 tasarım (Classic Casino, Modern Minimal, Midnight, Black & Gold, High Visibility, Four-Colour), iki/dört renk, S/M/L/XL/Otomatik, doğru pip düzeni (test), aynalı köşe indeksleri, kağıt dokusu, gölge, desenli arka yüz, açılma animasyonu (kapatılabilir). Kapalı kart sayfada hiçbir değer taşımaz (erişilebilirlik etiketi "kapalı kart").
+- ✓ §7 3B zar: CSS 3B küp, eğimli köşe, gömülü pipler, ışık, gölge, 7 malzeme, boyut/süre/ışık ayarı, animasyon kapatılabilir. Sonuç önceden belirlenir, küp her zaman o yüzde durur (tüm yüzler × tüm ek turlar testte doğrulandı); karşı yüzler toplamı 7.
+- ◐ §7 WebGL yok: CSS 3B kullanıldı (her cihazda çalışır, GPU gerektirmez).
+- ✓ §8 Masa yüzeyleri (yeşil çuha, lacivert, grafit, mat siyah, bordo, özel). Bölünmüş görünüm: tahta + sağda canlı istatistik paneli (genişliği sürüklenir) + altta defter + geniş masa; hepsi kaydedilir.
+- ◐ §8 Sol yapılandırma sütunu ayrı panel olarak taşınmadı (oyunların kendi kurulum ekranı korunuyor).
 
-## 2. Audit of all 52 games (per game: rules, formulas, scoring, penalties, timers, params, generators, validation, edge cases, stats)
-(see AUDIT.md for per-game findings)
-- [x] all 52 × 3 modes smoke-tested; findings and fixes in AUDIT.md
+## Faz 4 — Oyunlar
+- ✓ 52 oyun × 3 mod otomatik test (açılış, başlatma, etkileşim, bitirme, konsol hatası, dış istek): sonuçlar matriste.
+- ◐ §20 Oyunların her biri ayrı ayrı yeniden tasarlanmadı; ortak katmanlar (kart/zar motoru, paneller, izle-öğren, skor paneli) hepsine eklendi.
 
-## 3. Market making games
-- [x] Shared trade blotter + position panel (qty, avg price, realized/unrealized P&L, breakeven)
-- [x] Per-trade explanation (fair value at the time, edge, outcome) and post-game attribution
-- [x] Decision quality (edge vs fair value) separate from realized P&L
-- [x] Session replay (store session log, step through)
+## Faz 5 — Veritabanı ve puanlama
+- ✓ §10 Her cevap/işlem/pas/ipucu/zaman aşımı anında kaydedilir; kaldığı yer (gezinme yığını) yeniden açılışta geri gelir; yarıda kalan oturum "yarıda kaldı" olarak işaretlenir, teste ek süre verilmez.
+- ✓ §11 İkinci yerel depo (IndexedDB) dakikada bir eşlenir, ana depo kaybolursa geri yükler; Windows'ta günlük disk yedeği (14 adet). Aynı yedeği iki kez içe aktarmak çoğaltmaz (test). Sorular metin + doğru cevapla saklanır; tekrar izlerken asla yeniden üretilmez.
+- ◐ §11 SQLite kullanılmadı: localStorage + IndexedDB + disk yedeği. Excel için CSV (Excel'de doğrudan açılır, `sep=;`).
+- ✓ §12 Orijinal skorlar korunuyor. Doğruluk, Hız, Tutarlılık, Karar Kalitesi, Ustalık, Kişisel Gelişim skorları formülleriyle; güncel/son/en iyi/ortalama/medyan/önceki/Δ/kayan ortalama/deneme/toplam süre. Farklı ayarlar ayrı tutulur; "düşük daha iyi" oyunlar doğru yönde.
+- ✓ §13 TRADING INTERVIEW PERFORMANCE INDEX (0–1000), 16 beceri, yöntem sayfası, güven ve örnek sayısı, "yetersiz veri", denenmeyen beceri sıfır sayılmaz, Koç modu/ipucu bağımsız sayılmaz (test). Resmi/psikometrik değildir.
 
-## 4. Rules and education
-- [x] Extend RuleSet: why firms use it, skills, parameters, variables, derivations, strategies (beginner/intermediate/advanced), edge cases, time management, interactive practice
-- [x] Rules reachable during play without losing the session (already: tab switch keeps state) — verify for all 52
+## Faz 6 — Analiz ve antrenman
+- ✓ §14 Dönemler: Bugün, Dün, 7/14/30/90 gün, yılbaşından beri, tümü, özel aralık. İstatistik ızgarası (ortalama, medyan, SS, P10/25/75/90/95, en iyi, en kötü, n). Oturum çubukları tıklanınca o oturumun tekrarını açar. Kategori, firma, mod, saat, yorgunluk, süre dağılımı, takvim ısı haritası.
+- ◐ §14 Grafiklerde yakınlaştırma ve artı imleci yok (ipucu ve tıklama var).
+- ✓ §15 Piyasa yapıcılık atfı: hacimler, ortalama giriş/çıkış, gerçekleşen K/Z, beklenen avantaj, en büyük envanter, düşüş, isabet oranı, ortalama kazanç/kayıp, kâr faktörü, kaçırılan fırsat, gereksiz işlem, 4 karar/sonuç kadranı; beklenen değerin modele bağlı olduğu yazılı.
+- ✓ §16 Oturum tekrarı: önceki/sonraki/oynat/duraklat/baştan, 0,25–4×, sonraki hataya/işleme/zaman aşımına atla, kümülatif skor; soruyu tekrar çöz (matematik), benzer sorular çalış. Orijinal kayıt hiç değişmez.
+- ◐ §16 Piyasa işlemlerini "kontrolü alıp" yeniden oynama yok (benzer çalışma var).
+- ✓ §17 Günlük plan: süre (5–90 dk/özel), odak (zihinden, kant, MM, olasılık, bilişsel, türev, karışık, zayıflık, firma), her maddenin nedeni, otomatik güncelleme.
+- ✓ §18 Hata veritabanı: otomatik sınıflama (zaman aşımı, işaret, basamak, payda, dikkatsizlik, aritmetik, örüntü, hafıza, tepki, tahmin, formül, olasılık, adil değer/yön, kaçırılan fırsat) + elle düzeltme, açıklama, önceki denemeler, aralıklı tekrar (Leitner 0/1/3/7/21/60 gün).
 
-## 5. Training modes
-- [x] Mode selector Reference / Coach / Custom on every game
-- [x] Reference = original settings locked; Coach = hints, explanations, adaptive; Custom = all parameters + saved configs
-- [x] History records mode + config; stats separated when not comparable
+## Faz 7 — Eğitim ve tekrar
+- ✓ §21 Her oyunda "İzle ve öğren": kurallar, puanlama, formül, örnek, strateji, sık hatalar animasyonlu; duraklat/geri al/hız/kontrolü al. 14 matematik ve dizi oyununda oyunun kendi üreticisinden canlı çözüm (geri alınca aynı soru).
+- ✓ §19 KaTeX çevrimdışı (sorular, kurallar, çözümler, dersler, formül kütüphanesi).
+- ✓ §22 Kütüphane envanteri test ile doğrulandı: 1.071 soru, 11 kategori, 67 alt kategori, 15 firma, 2.217 firma etiketi, 110 beyin jimnastiği, 47 teknik, 4 plan, 13 kurs, 237 ders, 71 oyun sayfası, 125 makale. Kişisel notlar + vurgulama (soru, ders, makale), yer imleri sayfasında listelenir.
 
-## 6. Mental math / quant
-- [x] Fast mental method + conventional solution for every generated question type
-- [x] Enter submits, auto-advance, focus kept, per-question ms timing logged
-- [x] More generators: square roots and fraction → decimal added to squares, ×11, ×25, two-step and percent-of
+## Faz 8 — Masaüstü ve mobil
+- ✓ §23 Pencere konumu/boyutu kaydedilir; bağlı olmayan monitördeki konum atılır (temiz geri dönüş). Tam ekran, odak modu, klavye, dokunma, Z Fold kapak/açık ekran.
+- ◐ §23 Ayrılabilir/yüzen pencereler yok.
 
-## 7. Analytics
-- [x] Attempt log (per question: game, mode, type, op, difficulty, correct, ms, given, answer)
-- [x] Analytics page: accuracy, mean/median/P90, fastest/slowest, qpm, cpm, error distribution, by difficulty/type/op, rolling averages, records, consistency, speed-vs-accuracy, daily/weekly/monthly, question history, session replay
-- [x] Weakness detection + one-click targeted session; spaced repetition; daily plan
-
-## 8. Library
-- [x] Bookmarks (questions, lessons, articles)
-- [x] Global library search
-- [x] Related links: lesson <-> game <-> questions; return to position
-- [x] Verify every button/link (library smoke /tmp/lib.py)
-
-## 9. Turkish / English
-- [x] Audit untranslated interface strings; rules TR complete
-- [x] Language switch keeps game state (verify)
-
-## 10. Desktop / Z Fold
-- [x] Fold/unfold (resize) never resets a session (verify)
-- [x] Touch targets, numeric keypad, sticky actions, adaptive tables
-
-## 11. Privacy and data
-- [x] No external requests (CSP check, YouTube links only open on click)
-- [x] Versioned backup incl. all keys; restore with automatic pre-restore snapshot; migration; history cap raised (no silent deletes)
-
-## 12. QA
-- [x] tsc, vitest (36), smoke 52×3, library smoke, viewport/fold tests, single-file build with CSP, commit
-
-
-## Log
-- 15 Dec: phase 1 (shell, modes, analytics, palette, backup v2) and phase 2 (game modes, trade analysis, study extensions, library links, fold fixes) committed.
+## Faz 9 — Test ve derleme
+- ✓ §24 Gizlilik: dış istek 0 (her testte ölçüldü), izleme/analitik/reklam yok, bulut senkronu yok, tek dosya HTML'de CSP her ağ isteğini engelliyor.
+- ✓ vitest (tümü geçiyor), tsc, gezinme duman testi (35 sayfa), 52×3 oyun testi, yeniden başlatma kalıcılığı, notlar/vurgular kalıcılığı.
+- ✓ Windows derlemesi (`release/`), simge ve sürüm bilgisi gömülü.

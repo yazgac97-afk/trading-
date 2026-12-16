@@ -309,7 +309,7 @@ export function Replay({ rows, title, onBack, train, retryMath }: { rows: Attemp
       <div className="row"><button className="btn sm" onClick={onBack}>← {t('All sessions', 'Tüm oturumlar')}</button><b>{title}</b></div>
       <div className="panel col replay-player">
         <div className="row">
-          <button className="btn sm" onClick={() => { setI(0); setPlaying(false); }} title={t('Restart', 'Baştan')}>⏮</button>
+          <button className="btn sm" onClick={() => { setI(0); setPlaying(false); }} title={t('Restart', 'Baştan')} aria-label={t('Restart', 'Baştan')}><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2h2v12H3zM14 2v12L6 8z" /></svg></button>
           <button className="btn sm" onClick={() => setI((x) => Math.max(0, x - 1))} title={t('Previous event', 'Önceki olay')}>‹</button>
           <button className="btn sm primary" onClick={() => setPlaying((p) => !p)}>{playing ? t('Pause', 'Duraklat') : t('Play', 'Oynat')}</button>
           <button className="btn sm" onClick={() => setI((x) => Math.min(rows.length - 1, x + 1))} title={t('Next event', 'Sonraki olay')}>›</button>

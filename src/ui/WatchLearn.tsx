@@ -91,7 +91,7 @@ export function WatchLearn({ rules, gameId, onClose, takeControl }: { rules: Rul
           ) : s.body && <div className="watch-body"><MathText text={t(s.body[0], s.body[1])} /></div>}
         </div>
         <div className="row" style={{ gap: 6 }}>
-          <button className="btn sm" onClick={() => { setI(0); setPlaying(true); }} title={t('Restart', 'Baştan')}>⏮</button>
+          <button className="btn sm" onClick={() => { setI(0); setPlaying(true); }} title={t('Restart', 'Baştan')} aria-label={t('Restart', 'Baştan')}><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2h2v12H3zM14 2v12L6 8z" /></svg></button>
           <button className="btn sm" onClick={() => setI((x) => Math.max(0, x - 1))} title={t('Rewind one step (←)', 'Bir adım geri (←)')}>‹</button>
           <button className="btn sm primary" onClick={() => setPlaying((p) => !p)}>{playing ? t('Pause', 'Duraklat') : t('Play', 'Oynat')}</button>
           <button className="btn sm" onClick={() => setI((x) => Math.min(slides.length - 1, x + 1))} title={t('Next step (→)', 'Sonraki adım (→)')}>›</button>

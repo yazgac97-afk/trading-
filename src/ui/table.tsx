@@ -173,6 +173,7 @@ function DieFace({ n, m, light }: { n: number; m: (typeof DICE_MATERIALS)[keyof 
     <svg viewBox="0 0 100 100" width="100%" height="100%">
       <rect x="1" y="1" width="98" height="98" rx="18" fill={m.face} stroke={m.edge} strokeWidth="2" />
       <rect x="1" y="1" width="98" height="98" rx="18" fill="url(#ti-die-light)" opacity={light} />
+      {n === 0 && <text x="50" y="66" textAnchor="middle" fontSize="44" fontWeight="600" fill={m.pip} opacity=".45" style={{ fontFamily: 'var(--font-ui)' }}>?</text>}
       {n > 0 && DIE_PIPS[n].map(([x, y], i) => (
         <g key={i}><circle cx={x} cy={y + 1} r="9" fill="#000" opacity=".25" /><circle cx={x} cy={y} r="8.4" fill={m.pip} /><circle cx={x - 2} cy={y - 2.5} r="3" fill="#000" opacity=".18" /></g>
       ))}
@@ -186,11 +187,11 @@ export function Die({ v, back, size }: { v?: number; back?: boolean; size?: numb
   const t = useT(); const { table: ts } = useUi();
   const m = DICE_MATERIALS[ts.dice]; const px = size ?? ts.diceSize;
   const covered = back || !v;
-  const [rot, setRot] = useState<[number, number]>(covered ? [-22, 28] : FACE_ROT[v!]);
+  const [rot, setRot] = useState<[number, number]>(covered ? [0, 0] : FACE_ROT[v!]);
   const [rolling, setRolling] = useState(false);
   const prev = useRef<number | undefined>(covered ? undefined : v);
   useEffect(() => {
-    if (covered) { prev.current = undefined; setRot([-22, 28]); return; }
+    if (covered) { prev.current = undefined; setRot([0, 0]); return; }
     const target = FACE_ROT[v!];
     if (!ts.anim || ts.rollMs <= 0 || prev.current === v) { setRot(target); prev.current = v; return; }
     // extra whole turns make it roll; whole turns of 360° keep the target face in front

@@ -708,7 +708,7 @@ function GamePage({ meta, tab, setTab, history, playKey, restart, onFinish, onCl
         <button className={tab === 'rules' ? 'on' : ''} onClick={() => setTab('rules')} title="Alt+2">{t('Rules & tricks', 'Kurallar ve taktikler')}</button>
         <button className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')} title="Alt+3">{t('History', 'Geçmiş')}{history.length ? ` (${history.length})` : ''}</button>
         <span style={{ flex: 1 }} />
-        {RULES[meta.id] && <button className="btn sm" style={{ alignSelf: 'center' }} onClick={() => setWatch(true)} title={t('Animated walkthrough of the rules, scoring and strategy — pause, rewind or take control at any time', 'Kuralların, puanlamanın ve stratejinin animasyonlu anlatımı — istediğiniz an durdurun, geri alın veya kontrolü alın')}>▶ {t('Watch and learn', 'İzle ve öğren')}</button>}
+        {RULES[meta.id] && <button className="btn sm" style={{ alignSelf: 'center' }} onClick={() => setWatch(true)} title={t('Animated walkthrough of the rules, scoring and strategy — pause, rewind or take control at any time', 'Kuralların, puanlamanın ve stratejinin animasyonlu anlatımı — istediğiniz an durdurun, geri alın veya kontrolü alın')}><svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style={{ marginRight: 6, verticalAlign: -1 }}><path d="M3 1.5v13L14 8z" /></svg>{t('Watch and learn', 'İzle ve öğren')}</button>}
         {tab === 'play' && RULES[meta.id] && <button className={`btn ghost sm hide-m ${ui.rulesDock ? 'sel' : ''}`} style={{ alignSelf: 'center' }} onClick={() => setUi((u) => ({ rulesDock: !u.rulesDock }))} title={t('Show the rules next to the game without stopping it (Alt+R)', 'Kuralları oyunu durdurmadan yanında göster (Alt+R)')}>{t('Rules alongside', 'Kurallar yanda')}</button>}
         {tab === 'play' && <div className="seg sm hide-m" style={{ alignSelf: 'center' }} role="group" aria-label={t('Table layout', 'Masa düzeni')}>
           <button className={ui.statsPane ? 'on' : ''} onClick={() => setUi((u) => ({ statsPane: !u.statsPane }))} title={t('Live statistics to the right of the board', 'Tahtanın sağında canlı istatistikler')}>{t('Stats', 'İstatistik')}</button>
@@ -722,7 +722,7 @@ function GamePage({ meta, tab, setTab, history, playKey, restart, onFinish, onCl
         : t('In this game Custom mode uses every parameter of the game’s own setup screen; results are stored separately from Reference runs.', 'Bu oyunda Özel mod, oyunun kendi ayar ekranındaki tüm parametreleri kullanır; sonuçlar Referans oyunlarından ayrı saklanır.')}</span></div>}
       {/* The game stays mounted while you read the rules, so a running game is not lost. */}
       <div className={dock || side ? 'dock' : ''} style={dock ? { gridTemplateColumns: `minmax(0, 1fr) 6px ${ui.rulesW}px` } : side ? { gridTemplateColumns: `minmax(0, 1fr) 6px ${ui.statsW}px` } : undefined}>
-        <div style={{ display: tab === 'play' ? 'block' : 'none', minWidth: 0 }}>
+        <div className="board" style={{ display: tab === 'play' ? 'block' : 'none', minWidth: 0 }}>
           {Comp ? (
             <ModeCtx.Provider value={{ mode, gameId: meta.id }}>
               <GameHistoryCtx.Provider value={{ scores: modeHist.map((r) => r.score), lower: meta.higherIsBetter === false }}>
