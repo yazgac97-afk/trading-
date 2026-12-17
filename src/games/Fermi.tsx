@@ -1,4 +1,5 @@
 // Fermi Questions: one numeric estimate per round, scored on a log scale.
+import { answerNow } from '../lib/gameplay';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameProps } from '../catalog';
 import { sampleFresh } from '../lib/fresh';
@@ -74,7 +75,7 @@ function Run({ qs, secs, label, onDone, onAgain, onSetup }: { qs: Scenario[]; se
     else { const { pts, factor } = fermiPoints(guess, s.a); row = { s, guess, pts, factor }; }
     tabbed.current = false;
     row.pts >= 4 ? sfx.good() : sfx.bad();
-    log$({ k: `fermi:${s.k === 'f' ? 'fact' : 'estimate'}`, d: s.c, q: s.q.slice(0, 160), a: compact(s.a), u: guess !== null ? compact(guess) : '', ok: Number.isFinite(row.factor) && row.factor <= 2, ms: Date.now() - shownAt, c: label });
+    log$({ k: `fermi:${s.k === 'f' ? 'fact' : 'estimate'}`, d: s.c, q: s.q.slice(0, 160), a: compact(s.a), u: guess !== null ? compact(guess) : '', ok: Number.isFinite(row.factor) && row.factor <= 2, ms: answerNow() - shownAt, c: label });
     setRevealed(row);
   };
   useEffect(() => { if (!revealed && !done && now >= endAt) lock(parseNum(val)); }, [now]); // eslint-disable-line react-hooks/exhaustive-deps

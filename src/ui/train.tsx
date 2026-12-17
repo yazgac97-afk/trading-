@@ -5,6 +5,7 @@ import type { B } from '../catalog';
 import { loadPrefs, savePrefs, useT } from '../lib/store';
 import { MODES, useMode } from '../lib/mode';
 import { MathText } from './kit';
+import { useGameplay } from '../lib/gameplay';
 
 /** One line under a setup panel saying which mode is active and what it changes. */
 export function ModeNote({ extra }: { extra?: ReactNode }) {
@@ -23,16 +24,20 @@ export function ModeNote({ extra }: { extra?: ReactNode }) {
 export function CoachCard({ ok, given, answer, fast, std, rule, onNext, autoNext }: {
   ok: boolean; given: string; answer: string; fast?: B; std?: B; rule?: B; onNext: () => void; autoNext?: number;
 }) {
-  const t = useT();
-  const [left, setLeft] = useState(autoNext || 0);
+  const t = useT(); const gp = useGameplay();
+  // per-game "auto next" wins; otherwise Settings → Gameplay decides how long feedback stays
+  const auto = autoNext ? autoNext : gp.feedbackMs >= 0 && (ok || !gp.holdOnMistake) ? gp.feedbackMs / 1000 : 0;
+  const instant = !autoNext && gp.feedbackMs === 0 && (ok || !gp.holdOnMistake);
+  const [left, setLeft] = useState(auto || 0);
+  useEffect(() => { if (instant) { const id = setTimeout(onNext, 0); return () => clearTimeout(id); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!autoNext) return;
-    const end = Date.now() + autoNext * 1000;
+    if (!auto) return;
+    const end = Date.now() + auto * 1000;
     const id = setInterval(() => { const l = Math.max(0, (end - Date.now()) / 1000); setLeft(l); if (l <= 0) { clearInterval(id); onNext(); } }, 100);
     return () => clearInterval(id);
-  }, [autoNext]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [auto]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onNext(); } };
+    const h = (e: KeyboardEvent) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); onNext(); } };
     // attach on the next tick so the Enter that submitted the answer does not also skip the card
     const id = setTimeout(() => window.addEventListener('keydown', h), 50);
     return () => { clearTimeout(id); window.removeEventListener('keydown', h); };
@@ -44,7 +49,7 @@ export function CoachCard({ ok, given, answer, fast, std, rule, onNext, autoNext
         {!ok && <span className="mono">{t('You', 'Siz')}: {given || '—'}</span>}
         <span className="mono">{t('Answer', 'Cevap')}: <b className="gold">{answer}</b></span>
         <span className="sp" />
-        <button className="btn primary sm" onClick={onNext} autoFocus>{t('Next', 'Sonraki')} ↵{autoNext ? ` (${Math.ceil(left)})` : ''}</button>
+        <button className="btn primary sm" onClick={onNext} autoFocus>{t('Next', 'Sonraki')} ↵{auto >= 1 ? ` (${Math.ceil(left)})` : ''}</button>
       </div>
       {fast && <div className="cc-row"><span className="k">{t('Fastest way', 'En hızlı yol')}</span><span><MathText text={t(fast[0], fast[1])} /></span></div>}
       {std && <div className="cc-row"><span className="k">{t('Written method', 'Yazılı yöntem')}</span><span className="muted"><MathText text={t(std[0], std[1])} /></span></div>}

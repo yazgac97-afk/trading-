@@ -1,5 +1,6 @@
 // Sequences Practice (Easy / Medium / Hard) and the firm Sequences Tests (Akuna Capital typed with letters,
 // All Options and Flow Traders multiple choice). Free navigation, skip = 0, +1 / −1.
+import { answerNow } from '../lib/gameplay';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameProps } from '../catalog';
 import { genSeq, normSeqAnswer, reduceFrac, seqChoices, type Level, type SeqQ } from '../lib/seqgen';
@@ -126,7 +127,7 @@ function Drill({ conf, onDone, onAgain, onSetup }: { conf: Conf; onDone: GamePro
   const submit = (a: string) => {
     if (card || !a.trim()) return;
     const ok = seqOk(cur.q, a); ok ? sfx.good() : sfx.bad();
-    const ms = Date.now() - shownAt;
+    const ms = answerNow() - shownAt;
     const next = [...log, { q: cur.q, given: a, ok, ms }];
     setLog(next);
     log$({ k: `seq:${cur.q.level}${cur.q.kind !== 'num' ? `:${cur.q.kind}` : ''}`, d: cur.q.level, q: cur.q.terms.join(', '), a: cur.q.answer, u: a, ok, ms, c: `${conf.levels.join('/')}`, ...(hint ? { h: 1 as const } : {}) });

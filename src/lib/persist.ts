@@ -47,8 +47,12 @@ export async function recoverFromIdb(): Promise<number> {
 // ---------- Windows disk backups ----------
 export interface Desktop {
   saveBackup(j: string): Promise<{ ok: boolean; name?: string; dir?: string }>; listBackups(): Promise<string[]>; readBackup(n: string): Promise<string | null>; backupDir(): Promise<string>;
-  aiSetKey?(key: string): Promise<boolean>; aiKeyInfo?(): Promise<{ set: boolean; tail?: string; encrypted?: boolean }>;
-  aiChat?(req: { model: string; max_tokens: number; system: string; messages: { role: string; content: string }[] }): Promise<{ text?: string; error?: string; status?: number }>;
+  aiSetKey?(provider: string, key: string): Promise<boolean>; aiKeyInfo?(provider: string): Promise<{ set: boolean; tail?: string; encrypted?: boolean }>;
+  aiModels?(req: { provider: string; baseUrl?: string }): Promise<{ models?: string[]; error?: string; kind?: string }>;
+  aiStream?(id: string, req: object, onChunk: (d: string) => void, onDone: (m: any) => void, onStatus?: (m: any) => void): Promise<boolean>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  aiCancel?(id: string): Promise<boolean>;
+  aiChat?(req: object): Promise<{ text?: string; error?: string; status?: number }>;
+  openWindow?(hash: string): Promise<boolean>;
 }
 export const desktop = (): Desktop | null => (typeof window !== 'undefined' && (window as unknown as { tiDesktop?: Desktop }).tiDesktop) || null;
 export async function dailyDiskBackup(force = false) {

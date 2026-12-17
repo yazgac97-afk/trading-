@@ -9,7 +9,7 @@ import { MathText, Tex } from '../ui/kit';
 
 export function FormulaLibrary({ openGame }: { openGame: (id: string) => void }) {
   const t = useT();
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(() => { try { const v = sessionStorage.getItem('ti.formulaQuery') || ''; sessionStorage.removeItem('ti.formulaQuery'); return v; } catch { return ''; } });
   const all = useMemo(() => GAMES.flatMap((g) => (RULES[g.id]?.formulas ?? []).map((f, i) => ({ id: `${g.id}-${i}`, g: g.id, tex: f.tex, note: f.note }))), []);
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = all.filter((f) => !words.length || words.every((w) => `${f.tex} ${f.note?.[0] ?? ''} ${f.note?.[1] ?? ''} ${gameById(f.g)?.name ?? ''}`.toLowerCase().includes(w)));

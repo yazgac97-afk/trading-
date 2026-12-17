@@ -1,4 +1,5 @@
 // Derivatives Exercises: quick sets of 10 with instant feedback and a worked solution after every answer.
+import { answerNow } from '../lib/gameplay';
 import { useEffect, useRef, useState } from 'react';
 import type { GameProps } from '../catalog';
 import { DERIV_SETS, type DQ } from '../lib/derivgen';
@@ -67,7 +68,7 @@ function Run({ gen, conf, label, setId, onDone, onAgain, onSetup }: { gen: () =>
   const answer = (s: string, timeout = false) => {
     if (shown || (!s.trim() && !timeout)) return;
     const ok = !timeout && derivCorrect(qs[i], s); ok ? sfx.good() : sfx.bad();
-    const ms = Date.now() - shownAt;
+    const ms = answerNow() - shownAt;
     setShown({ given: s, ok, ms });
     if (i < first) log$({ k: `deriv:${setId}`, q: qs[i].q[0].slice(0, 140), a: String(qs[i].ans), u: s, ok, ms, c: label });
   };

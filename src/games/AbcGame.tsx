@@ -1,6 +1,7 @@
 // Akuna Capital ABC Game: a 13 × 2 letter grid (A–M, N–Z). A plus bet X+ pays row(X) − winning row; a minus bet
 // X− pays winning row − row(X). 18 questions, each on its own 25–60 s clock; later questions scramble or hide the
 // letters (original positions still count). +1 right, 0 wrong or timed out.
+import { answerNow } from '../lib/gameplay';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { B, GameProps } from '../catalog';
 import { loadPrefs, savePrefs, useT } from '../lib/store';
@@ -88,7 +89,7 @@ function Game({ conf, onDone, onAgain }: { conf: { timeMul: number; coach: boole
     const q = qs[i];
     const ok = q.num !== undefined ? parseNum(given.replace('−', '-')) === q.num : given === q.ans;
     ok ? sfx.good() : sfx.bad();
-    log$({ k: `abc:${q.view}`, d: q.view, q: q.text[0], a: q.ans, u: given, ok, ms: Date.now() - shownAt, c: conf.timeMul === 1 ? '18 questions' : `time×${conf.timeMul}` });
+    log$({ k: `abc:${q.view}`, d: q.view, q: q.text[0], a: q.ans, u: given, ok, ms: answerNow() - shownAt, c: conf.timeMul === 1 ? '18 questions' : `time×${conf.timeMul}` });
     setRes((r) => [...r, { given, ok }]);
     if (conf.coach) { setCard({ given, ok }); return; }
     advance();

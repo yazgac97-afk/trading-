@@ -1,6 +1,7 @@
 // Generic online-assessment runner for the Company Assessments: sections with their own clock (whole section or
 // per question), free or one-way navigation, typed or multiple-choice answers, +1 / −1 / 0 scoring and a full
 // review with solutions.
+import { answerNow } from '../lib/gameplay';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { B, GameProps } from '../catalog';
 import { loadPrefs, savePrefs, useT } from '../lib/store';
@@ -80,7 +81,7 @@ function Runner({ conf, opts, label, onDone, onAgain, onSetup }: { conf: FirmCon
   const def = sec.def;
 
   const judge = (it: Item, s: string): boolean | null => (s.trim() ? it.check(s) : null);
-  const setAnswer = (k: number, s: string) => setAnswers((A) => A.map((row, r) => (r !== si ? row : row.map((a, j) => (j === k ? { given: s, ok: judge(sec.items[k], s), secs: a.secs + (Date.now() - shownAt) / 1000 } : a)))));
+  const setAnswer = (k: number, s: string) => setAnswers((A) => A.map((row, r) => (r !== si ? row : row.map((a, j) => (j === k ? { given: s, ok: judge(sec.items[k], s), secs: a.secs + (answerNow() - shownAt) / 1000 } : a)))));
 
   const nextSection = () => {
     if (si + 1 >= sections.length) { setDone(true); return; }

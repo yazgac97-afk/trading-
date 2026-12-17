@@ -394,3 +394,68 @@ function PlanView({ name, nav }: { name: string; nav: LibNav }) {
     </div>
   );
 }
+
+// =====================================================================================================
+// Brainteaser lab (3.0): the 110 brain teasers with a hypothesis box and a progressive hint ladder —
+// hint → which tools apply → first step → full step-by-step solution. The levels used are recorded locally.
+// =====================================================================================================
+const BTS = QS.filter((q) => q.bt).sort((a, b) => (a.bt!.n - b.bt!.n));
+const firstStep = (x: string) => { const parts = x.split(/\n(?=\* \*\*)/); return parts.length > 2 ? parts.slice(0, 2).join('\n') : parts[0]; };
+const numAnswer = (s?: string) => { if (!s) return null; const m = s.replace(/^Correct Answer:\s*/i, '').trim().match(/^[-−]?\d[\d.,]*(?:\s*\/\s*\d+)?%?$/); if (!m) return null; const t = m[0].replace('−', '-').replace(/,/g, ''); if (t.includes('/')) { const [a, b] = t.split('/').map(Number); return a / b; } return t.endsWith('%') ? parseFloat(t) / 100 : parseFloat(t); };
+export function BrainteaserLab({ askAi, openQuestion }: { askAi?: (prompt: string) => void; openQuestion: (id: number) => void }) {
+  const t = useT(); const m = useMarks();
+  const [sel, setSel] = useState<number>(() => loadPrefs('bt-lab', { id: BTS[0]?.id ?? 0 }).id);
+  const [filterS, setFilterS] = useState<'all' | 'open' | 'review'>('all'); const [qtext, setQtext] = useState('');
+  const [levels, setLevels] = useState<Record<number, number>>(() => loadPrefs('bt-hints', {} as Record<number, number>));
+  const [hyp, setHyp] = useState<Record<number, string>>(() => loadPrefs('bt-hyp', {} as Record<number, string>));
+  const [ans, setAns] = useState(''); const [verdict, setVerdict] = useState<null | boolean>(null);
+  const q = BTS.find((x) => x.id === sel) ?? BTS[0];
+  useEffect(() => { savePrefs('bt-lab', { id: sel }); setAns(''); setVerdict(null); }, [sel]);
+  if (!q) return null;
+  const lvl = levels[q.id] ?? 0;
+  const up = (n: number) => { const l = { ...levels, [q.id]: Math.max(lvl, n) }; setLevels(l); savePrefs('bt-hints', l); };
+  const rules = (q.bt?.r || []).map((k) => RULES.get(k)).filter(Boolean) as Rule[];
+  const answer = q.a || q.bt?.a; const target = numAnswer(answer);
+  const list = BTS.filter((x) => (filterS === 'all' || (filterS === 'open' ? m[x.id]?.s !== 'solved' : m[x.id]?.s === 'review')) && (!qtext || `${x.t} ${x.q}`.toLowerCase().includes(qtext.toLowerCase())));
+  const idx = list.findIndex((x) => x.id === q.id);
+  const check = () => {
+    if (target === null) return;
+    const s = ans.trim().replace('−', '-').replace(',', '.'); let v = NaN;
+    if (/^-?\d+(\.\d+)?\s*\/\s*\d+(\.\d+)?$/.test(s)) { const [a, b] = s.split('/').map(Number); v = a / b; } else if (/%$/.test(s)) v = parseFloat(s) / 100; else v = Number(s);
+    const ok = Number.isFinite(v) && Math.abs(v - target) <= Math.max(1e-6, Math.abs(target) * 1e-4); setVerdict(ok);
+    if (ok) setMark(q.id, lvl >= 4 ? 'review' : 'solved');
+  };
+  return (
+    <div className="col">
+      <h1>{t('Brainteaser lab', 'Bulmaca laboratuvarı')}</h1>
+      <p className="muted" style={{ margin: 0 }}>{t('Write your hypothesis first, then open help one level at a time: hint, the tools that apply, the first step, the full solution. A teaser solved after opening the full solution is marked “review later”.', 'Önce hipotezinizi yazın, sonra yardımı birer seviye açın: ipucu, uygulanacak araçlar, ilk adım, tam çözüm. Tam çözüm açıldıktan sonra çözülen bulmaca “tekrar bakacağım” olarak işaretlenir.')}</p>
+      <div className="lab-grid">
+        <div className="col panel" style={{ maxHeight: '75vh', overflow: 'auto', padding: 8 }}>
+          <input className="field" placeholder={t('Search teasers', 'Bulmacalarda ara')} value={qtext} onChange={(e) => setQtext(e.target.value)} />
+          <div className="seg sm">{([['all', t('All', 'Tümü')], ['open', t('Not solved', 'Çözülmemiş')], ['review', t('Review', 'Tekrar')]] as const).map(([v, l]) => <button key={v} className={filterS === v ? 'on' : ''} onClick={() => setFilterS(v)}>{l}</button>)}</div>
+          <span className="faint">{list.length} / {BTS.length} · {t('solved', 'çözülen')} {BTS.filter((x) => m[x.id]?.s === 'solved').length}</span>
+          {list.map((x) => <button key={x.id} className={`lib-row ${x.id === q.id ? 'on' : ''}`} onClick={() => setSel(x.id)}><span className="nm">#{x.bt!.n} {x.t}</span><StatusTag s={m[x.id]?.s} /></button>)}
+        </div>
+        <div className="col">
+          <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>#{q.bt!.n} {q.t}</h2><span className="row"><Diff d={q.d} /><button className="btn sm ghost" disabled={idx <= 0} onClick={() => setSel(list[idx - 1].id)}>‹</button><button className="btn sm ghost" disabled={idx < 0 || idx >= list.length - 1} onClick={() => setSel(list[idx + 1].id)}>›</button></span></div>
+          <section className="panel"><Md text={q.q || ''} /></section>
+          <label className="col" style={{ gap: 4 }}><b>{t('Your hypothesis and reasoning', 'Hipoteziniz ve akıl yürütmeniz')}</b>
+            <textarea className="field" rows={3} value={hyp[q.id] ?? ''} placeholder={t('What is going on? What would you try first?', 'Burada ne oluyor? İlk neyi denerdiniz?')} onChange={(e) => { const h = { ...hyp, [q.id]: e.target.value }; setHyp(h); savePrefs('bt-hyp', h); }} /></label>
+          {target !== null && <div className="row"><input className="field" inputMode="decimal" style={{ width: 160 }} value={ans} placeholder={t('Your answer', 'Cevabınız')} onChange={(e) => { setAns(e.target.value); setVerdict(null); }} onKeyDown={(e) => { if (e.key === 'Enter') check(); }} /><button className="btn primary" onClick={check} disabled={!ans.trim()}>{t('Check', 'Kontrol et')}</button>{verdict !== null && <span className={verdict ? 'up' : 'down'}>{verdict ? t('Correct', 'Doğru') : t('Not yet — try again or take the next hint', 'Henüz değil — tekrar deneyin veya sonraki ipucunu alın')}</span>}</div>}
+          <div className="bt-hints">
+            <div className="row" style={{ flexWrap: 'wrap' }}>
+              {[[1, t('1 · Hint', '1 · İpucu')], [2, t('2 · Tools that apply', '2 · Uygulanacak araçlar')], [3, t('3 · First step', '3 · İlk adım')], [4, t('4 · Full solution', '4 · Tam çözüm')]].map(([n, l]) => <button key={n} className={`btn sm ${lvl >= (n as number) ? 'sel' : ''}`} disabled={(n as number) > lvl + 1} onClick={() => up(n as number)}>{l}</button>)}
+              {askAi && <button className="btn sm" onClick={() => askAi(`Socratic help on this brain teaser. Do not give the answer; ask me one guiding question based on my hypothesis.\nTeaser: ${q.q}\nMy hypothesis: ${hyp[q.id] || '(none yet)'}`)}>{t('Ask the AI tutor (no answer)', 'AI öğretmene sor (cevapsız)')}</button>}
+              <button className="btn sm ghost" onClick={() => openQuestion(q.id)}>{t('Open in question bank', 'Soru bankasında aç')}</button>
+            </div>
+            {lvl >= 1 && q.h && <section className="panel"><div className="panel-h">{t('Hint', 'İpucu')}</div><Md text={q.h} /></section>}
+            {lvl >= 2 && <section className="panel"><div className="panel-h">{t('Tools that apply', 'Uygulanacak araçlar')}</div>{rules.length ? <ul>{rules.map((r) => <li key={r.key}><b>{r.name}</b> <span className="faint">({r.fam})</span>: <Md text={r.idea} className="inline" /></li>)}</ul> : <span className="faint">—</span>}</section>}
+            {lvl >= 3 && lvl < 4 && q.bt?.x && <section className="panel"><div className="panel-h">{t('First step', 'İlk adım')}</div><Md text={firstStep(q.bt.x)} /></section>}
+            {lvl >= 4 && <section className="panel ans"><div className="panel-h">{t('Answer and step-by-step solution', 'Cevap ve adım adım çözüm')}</div>{answer && <Md text={answer} />}{q.bt?.x && <Md text={q.bt.x} />}{q.bt?.k && <><h3>{t('Takeaway', 'Akılda kalsın')}</h3><Md text={q.bt.k} /></>}</section>}
+          </div>
+          <div className="row"><span className="muted">{t('Mark', 'İşaretle')}:</span><button className={`btn sm ${m[q.id]?.s === 'solved' ? 'buy' : ''}`} onClick={() => setMark(q.id, 'solved')}>{t('Solved', 'Çözdüm')}</button><button className={`btn sm ${m[q.id]?.s === 'review' ? 'sel' : ''}`} onClick={() => setMark(q.id, 'review')}>{t('Review later', 'Tekrar bakacağım')}</button></div>
+        </div>
+      </div>
+    </div>
+  );
+}

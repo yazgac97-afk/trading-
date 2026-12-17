@@ -3,6 +3,7 @@
 // Reference mode: one question at a time, no skipping, +1 / −1, the original durations and counts.
 // Coach mode (enhancement): fastest method after each answer, clock paused while reading, hints, adaptive ranges.
 // Custom mode (enhancement): every parameter open, saved configurations.
+import { answerNow } from '../lib/gameplay';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GameProps } from '../catalog';
 import { choices, genPreset, genQ, isCorrect, PRESET, type GenOpts, type MathQ, type Op } from '../lib/mathgen';
@@ -246,7 +247,7 @@ function Runner({ conf, onDone, onAgain, onSetup, onReview }: { conf: Conf; onDo
     if (over || card || (!given.trim() && !timedOut)) return;
     const ok = !timedOut && isCorrect(q, parseNum(given));
     ok ? sfx.good() : sfx.bad();
-    const ms = Date.now() - shownAt;
+    const ms = answerNow() - shownAt;
     const a: Answered = { q, given, ok, ms, timedOut };
     setLog((l) => [...l, a]);
     log$({ k: `${q.kind}:${q.op}`, d: conf.preset ?? 'custom', q: q.text, a: q.display, u: given, ok, ms, c: label, ...(hint ? { h: 1 as const } : {}) });
@@ -267,12 +268,7 @@ function Runner({ conf, onDone, onAgain, onSetup, onReview }: { conf: Conf; onDo
 
   // per-question time limit
   useEffect(() => { if (conf.perQ && !card && !over && now - shownAt > conf.perQ * 1000) submit(val, true); }, [now]); // eslint-disable-line react-hooks/exhaustive-deps
-  // number keys pick multiple-choice answers
-  useEffect(() => {
-    if (conf.format !== 'mc' || over || card) return;
-    const h = (e: KeyboardEvent) => { const i = +e.key - 1; if (i >= 0 && i < opts.length && !(e.target instanceof HTMLInputElement)) submit(opts[i]); };
-    window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h);
-  }); // eslint-disable-line react-hooks/exhaustive-deps
+  // number keys pick multiple-choice answers: handled for every game by the shared choice hotkeys (lib/hotkeys)
 
   if (over) {
     const ok = log.filter((a) => a.ok).length;

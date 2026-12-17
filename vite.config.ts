@@ -7,7 +7,7 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 
 const CSP = [
   "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:", "font-src 'self' data:", "connect-src 'self' https://api.anthropic.com",
+  "img-src 'self' data: blob:", "font-src 'self' data:", "connect-src 'self' https://api.anthropic.com https://api.openai.com http://localhost:* http://127.0.0.1:*",
   "object-src 'none'", "base-uri 'self'", "form-action 'none'", "frame-src 'none'",
 ].join('; ');
 const cspPlugin = () => ({
@@ -18,7 +18,7 @@ const cspPlugin = () => ({
 // Single-file build: everything is inline, so nothing at all may be loaded from anywhere.
 const CSP_SINGLE = [
   "default-src 'none'", "script-src 'unsafe-inline'", "style-src 'unsafe-inline'", "img-src data: blob:", "font-src data:",
-  "media-src data: blob:", "connect-src https://api.anthropic.com", "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-src 'none'",
+  "media-src data: blob:", "connect-src https://api.anthropic.com https://api.openai.com http://localhost:* http://127.0.0.1:*", "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-src 'none'",
 ].join('; ');
 const cspSingle = () => ({
   name: 'sd-csp-single', apply: 'build' as const,

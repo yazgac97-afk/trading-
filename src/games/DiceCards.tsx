@@ -173,7 +173,7 @@ function Game({ p, coach, onDone, onAgain, onSetup }: { p: Prefs; coach?: boolea
             <div style={{ width: 110 }}><label className="lbl">{t('Size', 'Miktar')} (1–{maxSize})</label><NumBox value={size} onChange={setSize} /></div>
             <button className="btn sell lg grow" onClick={() => trade('sell')}>{t('SELL', 'SAT')} {fmt(market.bid)}</button>
             <button className="btn buy lg grow" onClick={() => trade('buy')}>{t('BUY', 'AL')} {fmt(market.ask)}</button>
-            <button className="btn lg" onClick={() => trade('pass')}>{t('Pass', 'Pas')}</button>
+            <button className="btn lg pass" onClick={() => trade('pass')}>{t('Pass', 'Pas')}</button>
           </div>
         </div>
       )}

@@ -2,7 +2,7 @@
 import { createContext, useContext } from 'react';
 
 export type Lang = 'en' | 'tr';
-export type Theme = 'tt-dark' | 'tt-black' | 'tt-classic' | 'tt-midnight' | 'tt-light' | 'tt-mono' | 'midnight-gold' | 'graphite' | 'carbon' | 'navy' | 'amber' | 'custom';
+export type Theme = 'tt-dark' | 'tt-black' | 'tt-classic' | 'tt-midnight' | 'tt-light' | 'tt-mono' | 'midnight-gold' | 'graphite' | 'carbon' | 'navy' | 'amber' | 'pro-light' | 'high-contrast' | 'custom';
 export const THEMES: { id: Theme; en: string; tr: string; sw: [string, string, string, string] }[] = [
   { id: 'tt-dark', en: 'TT Dark', tr: 'TT Koyu', sw: ['#1e2125', '#2f72d6', '#d2453f', '#f0bd3c'] },
   { id: 'tt-black', en: 'TT Black', tr: 'TT Siyah', sw: ['#000000', '#1f64e0', '#e0332c', '#ffd000'] },
@@ -15,6 +15,8 @@ export const THEMES: { id: Theme; en: string; tr: string; sw: [string, string, s
   { id: 'carbon', en: 'Carbon Black', tr: 'Karbon Siyah', sw: ['#0d0d0e', '#3a86d8', '#d9453e', '#e8c14a'] },
   { id: 'navy', en: 'Institutional Navy', tr: 'Kurumsal Lacivert', sw: ['#13233d', '#3d8fe0', '#d4524b', '#e6bb52'] },
   { id: 'amber', en: 'Amber Terminal', tr: 'Amber Terminal', sw: ['#0a0805', '#e0a030', '#d8553a', '#ffcc55'] },
+  { id: 'pro-light', en: 'Professional Light', tr: 'Profesyonel Açık', sw: ['#fbfcfd', '#1d5fa8', '#b3261e', '#8a6100'] },
+  { id: 'high-contrast', en: 'High Contrast', tr: 'Yüksek Kontrast', sw: ['#000000', '#4db8ff', '#ff5c5c', '#ffe14d'] },
   { id: 'custom', en: 'Custom', tr: 'Özel', sw: ['#1e2125', '#2f72d6', '#d2453f', '#f0bd3c'] },
 ];
 export interface Settings { lang: Lang; theme: Theme; sound: boolean; name: string }

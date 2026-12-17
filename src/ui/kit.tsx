@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { autoMath } from '../lib/automath';
+import { isCompleteNumber, stepValue, useGameplay, withAnswerTime } from '../lib/gameplay';
 import katex from 'katex';
 import { type Card, isRed, rankLabel, SUITS } from '../lib/cards';
 import { fmt, mmss } from '../lib/util';
@@ -30,18 +31,60 @@ export function Check({ checked, onChange, children }: { checked: boolean; onCha
 }
 
 const coarse = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-export function NumBox({ value, onChange, onEnter, placeholder, big, autoFocus, width, disabled, padOnly }: {
+/** Number / answer box. With `onEnter` and `big` it is an answer field: it keeps focus, submits with Enter or
+ *  Numpad Enter (held keys and double presses are ignored) and, if chosen in Settings → Gameplay, submits on its
+ *  own after you stop typing — never with an unfinished number and never by peeking at the answer. */
+export function NumBox({ value, onChange, onEnter, placeholder, big, autoFocus, width, disabled, padOnly, letters }: {
   value: string; onChange: (s: string) => void; onEnter?: () => void; placeholder?: string; big?: boolean; autoFocus?: boolean; width?: number | string; disabled?: boolean;
   padOnly?: boolean; // on touch screens use the on-screen keypad instead of the system keyboard
+  letters?: boolean; // the answer may contain letters (e.g. 2.5M), so letter shortcuts never apply here
 }) {
   const ref = useRef<HTMLInputElement>(null);
+  const gp = useGameplay();
+  const answer = !!onEnter && (big || autoFocus);
+  const lastSubmit = useRef<{ v: string; at: number } | null>(null);
+  const lastKeyAt = useRef(0);
+  const enterRef = useRef(onEnter); enterRef.current = onEnter;
+  const fire = (at?: number) => {
+    const now = Date.now();
+    const l = lastSubmit.current;
+    if (l && l.v === value && now - l.at < 350) return; // the same answer twice in a row (double press / echo)
+    lastSubmit.current = { v: value, at: now };
+    if (at) withAnswerTime(at, () => enterRef.current?.()); else enterRef.current?.();
+  };
   useEffect(() => { if (autoFocus) ref.current?.focus(); }, [autoFocus]);
+  // the game cleared the box for the next question: take the focus back
+  useEffect(() => { if (answer && gp.autoFocus && value === '' && !disabled && document.activeElement !== ref.current) {
+    const a = document.activeElement as HTMLElement | null;
+    if (!a || a === document.body || a.tagName === 'BUTTON') ref.current?.focus({ preventScroll: true });
+  } }, [value, answer, gp.autoFocus, disabled]);
+  // inactivity auto-submit: restarts with every keystroke; unfinished numbers are never sent
+  useEffect(() => {
+    if (!answer || gp.submit !== 'inactivity' || disabled || !isCompleteNumber(value)) return;
+    const at = lastKeyAt.current || Date.now();
+    const id = window.setTimeout(() => fire(at), gp.inactivityMs);
+    return () => window.clearTimeout(id);
+  }, [value, answer, gp.submit, gp.inactivityMs, disabled]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <input
       ref={ref} className={`field num mono ${big ? 'big' : ''}`} inputMode={padOnly && coarse ? 'none' : 'decimal'} value={value} placeholder={placeholder}
-      disabled={disabled} style={width ? { width } : undefined}
-      onChange={(e) => onChange(e.target.value)}
-      onKeyDown={(e) => { if (e.key === 'Enter' && onEnter) { e.preventDefault(); onEnter(); } }}
+      disabled={disabled} style={width ? { width } : undefined} data-answer={answer ? '1' : undefined} data-letters={letters ? '1' : undefined}
+      autoComplete="off" spellCheck={false}
+      onChange={(e) => { lastKeyAt.current = Date.now(); onChange(e.target.value); }}
+      onBlur={(e) => {
+        // keep the answer box focused unless the user moved to another field or control on purpose
+        if (!answer || !gp.autoFocus || disabled) return;
+        const to = e.relatedTarget as HTMLElement | null;
+        if (to && (to.tagName === 'INPUT' || to.tagName === 'TEXTAREA' || to.tagName === 'SELECT' || to.tagName === 'BUTTON' || to.isContentEditable)) return;
+        window.setTimeout(() => { const a = document.activeElement; if (ref.current && (!a || a === document.body)) ref.current.focus({ preventScroll: true }); }, 0);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') { e.preventDefault(); if (e.repeat || !onEnter) return; fire(); return; }
+        if (gp.arrowStep && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.altKey && !e.ctrlKey) {
+          const n = stepValue(value, e.key === 'ArrowUp' ? 1 : -1, e.shiftKey);
+          if (n !== null) { e.preventDefault(); lastKeyAt.current = Date.now(); onChange(n); }
+        }
+      }}
     />
   );
 }
@@ -113,37 +156,80 @@ export function Countdown({ endAt, now, warn = 10 }: { endAt: number; now: numbe
   return <span className={`timer ${left <= warn ? 'low' : ''}`}>{mmss(left)}</span>;
 }
 
-/** Minimal SVG line chart. */
-export function LineChart({ series, height = 180, yLabel }: { series: { name: string; pts: number[]; color?: string }[]; height?: number; yLabel?: string }) {
-  const all = series.flatMap((s) => s.pts);
-  if (!all.length) return null;
-  let lo = Math.min(...all), hi = Math.max(...all);
+/** SVG line chart with zoom (wheel, + / −, pinch-free buttons), pan (drag, ← →), crosshair and tooltip.
+ *  Double-click or 0 resets. Optional `xs` gives numeric x values, `xLabel(i)` formats the tooltip / axis labels. */
+export function LineChart({ series, height = 180, yLabel, xs, xLabel, fmtY }: { series: { name: string; pts: number[]; color?: string }[]; height?: number; yLabel?: string; xs?: number[]; xLabel?: (i: number) => string; fmtY?: (v: number) => string }) {
+  const n = Math.max(0, ...series.map((s) => s.pts.length));
+  const [win, setWin] = useState<[number, number]>([0, Math.max(0, n - 1)]);
+  const [hover, setHover] = useState<number | null>(null);
+  const drag = useRef<{ x: number; w: [number, number] } | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const clip = `lc${useId().replace(/:/g, '')}`;
+  useEffect(() => { setWin([0, Math.max(0, n - 1)]); }, [n]);
+  if (!n) return null;
+  const [i0, i1] = [Math.max(0, Math.floor(win[0])), Math.min(n - 1, Math.ceil(win[1]))];
+  const vis = series.flatMap((s) => s.pts.slice(i0, i1 + 1)).filter(Number.isFinite);
+  if (!vis.length) return null;
+  let lo = Math.min(...vis), hi = Math.max(...vis);
   if (lo === hi) { lo -= 1; hi += 1; }
   const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
-  const W = 640, H = height, L = 46, R = 10, T = 10, B = 22;
-  const n = Math.max(...series.map((s) => s.pts.length));
-  const x = (i: number) => L + (n <= 1 ? 0 : (i / (n - 1)) * (W - L - R));
+  const W = 640, H = height, L = 50, R = 12, T = 10, B = 22;
+  const span = Math.max(1e-9, win[1] - win[0]);
+  const x = (i: number) => L + (n <= 1 ? 0 : ((i - win[0]) / span) * (W - L - R));
   const y = (v: number) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
   const ticks = [lo + pad, (lo + hi) / 2, hi - pad];
   const colors = ['var(--accent)', 'var(--gold)', 'var(--up)', 'var(--down)'];
+  const fy = fmtY ?? ((v: number) => fmt(v, Math.abs(hi - lo) < 10 ? 2 : 0));
+  const lab = (i: number) => (xLabel ? xLabel(i) : xs ? fmt(xs[i], 2) : String(i + 1));
+  const clampWin = (a: number, b: number): [number, number] => { const w = Math.min(n - 1, Math.max(Math.min(4, n - 1), b - a)); let s0 = a; if (s0 < 0) s0 = 0; if (s0 + w > n - 1) s0 = n - 1 - w; return [s0, s0 + w]; };
+  const zoom = (f: number, at = (win[0] + win[1]) / 2) => setWin(clampWin(at - (at - win[0]) * f, at + (win[1] - at) * f));
+  const pan = (d: number) => setWin(clampWin(win[0] + d * span, win[1] + d * span));
+  const toIdx = (clientX: number) => { const r = svgRef.current!.getBoundingClientRect(); const px = ((clientX - r.left) / r.width) * W; return win[0] + ((px - L) / (W - L - R)) * span; };
+  const zoomed = win[0] > 0 || win[1] < n - 1;
+  const hi_ = hover === null ? null : Math.max(i0, Math.min(i1, Math.round(hover)));
+  const pts = (s: number[]) => { const out: string[] = []; for (let i = i0; i <= i1; i++) if (Number.isFinite(s[i])) out.push(`${x(i)},${y(s[i])}`); return out.join(' '); };
+  const tipX = hi_ === null ? 0 : x(hi_);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto', display: 'block' }} role="img" aria-label={yLabel}>
-      {ticks.map((v, i) => (
-        <g key={i}>
-          <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="var(--line)" strokeDasharray="3 4" />
-          <text x={L - 6} y={y(v) + 4} textAnchor="end" fontSize="10.5" fill="var(--muted)" style={{ fontFamily: 'var(--font-num)' }}>{fmt(v, Math.abs(hi - lo) < 10 ? 1 : 0)}</text>
+    <div className="lchart">
+      <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto', display: 'block', touchAction: 'none', cursor: drag.current ? 'grabbing' : 'crosshair' }} role="img" aria-label={yLabel} tabIndex={0}
+        onWheel={(e) => { if (n < 6) return; e.preventDefault(); zoom(e.deltaY < 0 ? 0.8 : 1.25, toIdx(e.clientX)); }}
+        onPointerDown={(e) => { (e.target as Element).setPointerCapture?.(e.pointerId); drag.current = { x: e.clientX, w: win }; }}
+        onPointerMove={(e) => { setHover(toIdx(e.clientX)); if (drag.current) { const r = svgRef.current!.getBoundingClientRect(); const d = ((drag.current.x - e.clientX) / r.width) * ((W / (W - L - R)) * (drag.current.w[1] - drag.current.w[0])); setWin(clampWin(drag.current.w[0] + d, drag.current.w[1] + d)); } }}
+        onPointerUp={() => { drag.current = null; }} onPointerLeave={() => { drag.current = null; setHover(null); }}
+        onDoubleClick={() => setWin([0, n - 1])}
+        onKeyDown={(e) => { if (e.key === '+' || e.key === '=') zoom(0.8); else if (e.key === '-') zoom(1.25); else if (e.key === 'ArrowLeft') pan(-0.2); else if (e.key === 'ArrowRight') pan(0.2); else if (e.key === '0') setWin([0, n - 1]); else return; e.preventDefault(); e.stopPropagation(); }}>
+        {ticks.map((v, i) => (
+          <g key={i}>
+            <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="var(--line)" strokeDasharray="3 4" />
+            <text x={L - 6} y={y(v) + 4} textAnchor="end" fontSize="10.5" fill="var(--muted)" style={{ fontFamily: 'var(--font-num)' }}>{fy(v)}</text>
+          </g>
+        ))}
+        {lo < 0 && hi > 0 && <line x1={L} x2={W - R} y1={y(0)} y2={y(0)} stroke="var(--line2)" />}
+        <clipPath id={clip}><rect x={L} y={0} width={W - L - R} height={H} /></clipPath>
+        <g clipPath={`url(#${clip})`}>
+          {series.map((s, si) => (
+            <g key={si}>
+              <polyline fill="none" stroke={s.color ?? colors[si % 4]} strokeWidth="2" points={pts(s.pts)} />
+              {i1 - i0 < 40 && s.pts.slice(i0, i1 + 1).map((v, k) => Number.isFinite(v) && <circle key={k} cx={x(i0 + k)} cy={y(v)} r="2.8" fill={s.color ?? colors[si % 4]} />)}
+            </g>
+          ))}
         </g>
-      ))}
-      {lo < 0 && hi > 0 && <line x1={L} x2={W - R} y1={y(0)} y2={y(0)} stroke="var(--line2)" />}
-      {series.map((s, si) => (
-        <g key={si}>
-          <polyline fill="none" stroke={s.color ?? colors[si % 4]} strokeWidth="2" points={s.pts.map((v, i) => `${x(i)},${y(v)}`).join(' ')} />
-          {s.pts.length < 40 && s.pts.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r="2.8" fill={s.color ?? colors[si % 4]} />)}
-        </g>
-      ))}
-      <text x={L} y={H - 5} fontSize="10.5" fill="var(--muted)">1</text>
-      <text x={W - R} y={H - 5} fontSize="10.5" fill="var(--muted)" textAnchor="end">{n}</text>
-    </svg>
+        {hi_ !== null && <g pointerEvents="none">
+          <line x1={tipX} x2={tipX} y1={T} y2={H - B} stroke="var(--muted)" strokeDasharray="2 3" />
+          {series.map((s, si) => Number.isFinite(s.pts[hi_]) && <circle key={si} cx={tipX} cy={y(s.pts[hi_])} r="4" fill="none" stroke={s.color ?? colors[si % 4]} strokeWidth="2" />)}
+        </g>}
+        <text x={L} y={H - 5} fontSize="10.5" fill="var(--muted)">{lab(i0)}</text>
+        <text x={W - R} y={H - 5} fontSize="10.5" fill="var(--muted)" textAnchor="end">{lab(i1)}</text>
+      </svg>
+      {hi_ !== null && <div className="lchart-tip" style={{ left: `${(tipX / W) * 100}%` }}>
+        <b>{lab(hi_)}</b>{series.map((s, si) => Number.isFinite(s.pts[hi_]) && <span key={si}><i style={{ background: s.color ?? colors[si % 4] }} />{series.length > 1 ? `${s.name}: ` : ''}{fy(s.pts[hi_])}</span>)}
+      </div>}
+      {n >= 6 && <div className="lchart-ctl">
+        <button className="btn sm ghost" onClick={() => zoom(0.8)} aria-label="Zoom in" title="+">+</button>
+        <button className="btn sm ghost" onClick={() => zoom(1.25)} aria-label="Zoom out" title="−">−</button>
+        {zoomed && <button className="btn sm ghost" onClick={() => setWin([0, n - 1])} title="0 / double-click">⟲</button>}
+      </div>}
+    </div>
   );
 }
 

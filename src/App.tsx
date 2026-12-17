@@ -18,10 +18,20 @@ import { ContextMenu, Palette, type Cmd, type MenuItem } from './ui/Palette';
 import { DiceDefs, TableDefs } from './ui/table';
 import { loadNotes } from './library/Notes';
 import { WatchLearn } from './ui/WatchLearn';
-import type { AiCtx } from './ui/AiPanel';
+import { dueCards } from './lib/flashcards';
+import { loadGameplay, saveGameplay, useGameplay } from './lib/gameplay';
+import { handleGameHotkey } from './lib/hotkeys';
+import type { AiCtx, AiHost } from './ui/AiPanel';
+import type { SourceRef } from './lib/knowledge';
 import { useAi } from './lib/ai';
 const AiPanel = lazy(() => import('./ui/AiPanel'));
+const FlashcardsPage = lazy(() => import('./library/Flashcards'));
+const AiWorkspace = lazy(() => import('./ai/Workspace'));
+const Labs = lazy(() => import('./library/Labs'));
+const Briefing = lazy(() => import('./ai/Briefing'));
+const BtLab = lazy(() => import('./library/IQ').then((m) => ({ default: m.BrainteaserLab })));
 const AiSettingsPanel = lazy(() => import('./ui/AiSettings'));
+const GameplaySettingsPanel = lazy(() => import('./ui/GameplaySettings'));
 import { dailyPlan, typeLabel } from './Analytics';
 import { exportAll, importAll, restoreSnapshot, runMigrations, snapshotInfo, storageReport } from './lib/backup';
 import { clearActive, collectInterrupted, dailyDiskBackup, desktop, loadNav, mirrorToIdb, recoverFromIdb, saveNav } from './lib/persist';
@@ -45,8 +55,9 @@ type LibSection = 'iq' | 'plans' | 'courses' | 'read';
 const libSection = (v: View): LibSection | undefined => (LIB_PAGES as Record<string, LibSection>)[v.page];
 
 type Tab = 'play' | 'rules' | 'history';
-type Simple = 'home' | 'progress' | 'settings' | 'bookmarks' | 'daily' | 'favorites' | 'recent' | 'formulas' | 'mshort' | 'mistakes' | 'index' | 'calendar' | 'records' | 'reports' | 'appearance' | 'workspaces' | 'backup' | 'keys';
-type View = { page: Simple } | { page: 'cat'; cat: string } | { page: 'game'; id: string; tab: Tab; mode?: Mode } | { page: 'analytics'; tab?: string } | LibView;
+type Simple = 'flash' | 'labs' | 'btlab' | 'aiprov' | 'home' | 'progress' | 'settings' | 'bookmarks' | 'daily' | 'favorites' | 'recent' | 'formulas' | 'mshort' | 'mistakes' | 'index' | 'calendar' | 'records' | 'reports' | 'appearance' | 'workspaces' | 'backup' | 'keys';
+type AiView = { page: 'ai'; mode?: 'copilot' | 'tutor' | 'interview' | 'generator' | 'reports' | 'curriculum' | 'mistakes' };
+type View = { page: Simple } | AiView | { page: 'cat'; cat: string } | { page: 'game'; id: string; tab: Tab; mode?: Mode } | { page: 'analytics'; tab?: string } | LibView;
 
 // ---- small drawn glyphs for the categories ----
 const G = (d: ReactNode) => <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
@@ -66,6 +77,11 @@ const IC = {
   palette: G(<><path d="M8 2a6 6 0 100 12c1 0 1.3-.8.9-1.5-.6-1 .1-2 1.2-2H12a2 2 0 002-2A6 6 0 008 2z" /><path d="M5 7h.01M7 4.5h.01M10.5 5h.01" /></>),
   layout: G(<><rect x="2" y="2.5" width="12" height="11" rx="1" /><path d="M6 2.5v11M6 7.5h8" /></>), save: G(<><path d="M3 2.5h8l2 2v9H3z" /><path d="M5.5 2.5v3.5h5V2.5M5.5 13.5V9.5h5v4" /></>),
   key: G(<><circle cx="5.5" cy="10.5" r="3" /><path d="M7.6 8.4L13.5 2.5M11.5 4.5l1.5 1.5M10 6l1.2 1.2" /></>),
+  spark: G(<><path d="M8 1.5l1.6 3.9 3.9 1.6-3.9 1.6L8 12.5 6.4 8.6 2.5 7l3.9-1.6z" /></>), tutor: G(<><path d="M1.5 6L8 3l6.5 3L8 9z" /><path d="M4 7.3v3.2c1.2 1.2 6.8 1.2 8 0V7.3" /></>),
+  mic: G(<><rect x="6" y="1.5" width="4" height="8" rx="2" /><path d="M3.5 7.5a4.5 4.5 0 009 0M8 12v2.5" /></>), wand: G(<><path d="M2.5 13.5l8-8M9 3l1-1.5L11 3l1.5 1L11 5l-1 1.5L9 5 7.5 4z" /></>),
+  route: G(<><circle cx="4" cy="12" r="1.8" /><circle cx="12" cy="4" r="1.8" /><path d="M5.8 12H10a2 2 0 000-4H6a2 2 0 010-4h4.2" /></>), flask: G(<><path d="M6 1.5h4M6.5 1.5v4L3 13a1 1 0 00.9 1.5h8.2A1 1 0 0013 13L9.5 5.5v-4" /><path d="M4.5 10h7" /></>),
+  cards: G(<><rect x="2" y="3.5" width="9" height="11" rx="1" /><path d="M5 3.5V2.5a1 1 0 011-1h7a1 1 0 011 1v9a1 1 0 01-1 1h-2" /></>), puzzle: G(<path d="M3 3h3.5a1.5 1.5 0 113 0H13v3.5a1.5 1.5 0 110 3V13H9.5a1.5 1.5 0 10-3 0H3V9.5a1.5 1.5 0 100-3z" />),
+  queue: G(<><path d="M2.5 4h11M2.5 8h11M2.5 12h7" /><path d="M12 11l2 1.5-2 1.5z" /></>), skill: G(<><path d="M8 2l5.5 3.2v5.6L8 14l-5.5-3.2V5.2z" /><path d="M8 5l2.6 1.5v3L8 11l-2.6-1.5v-3z" /></>),
 };
 /** Training section names (same eight categories as before). */
 const TRAIN_NAME: Record<string, [string, string]> = { mm: ['Market making', 'Piyasa yapıcılık'], mental: ['Mental mathematics', 'Zihinden matematik'], mathtest: ['Mathematical assessments', 'Matematik testleri'], seqprac: ['Sequences', 'Diziler'], seqtest: ['Sequence assessments', 'Dizi testleri'], company: ['Firm assessments', 'Firma testleri'], deriv: ['Derivatives', 'Türevler'], cog: ['Cognitive training', 'Bilişsel antrenman'] };
@@ -116,10 +132,13 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [palette, setPalette] = useState(false);
   const [help, setHelp] = useState(false);
+  const [toast, setToastRaw] = useState(''); const toastT = useRef(0);
+  const setToast = (m: string) => { setToastRaw(m); window.clearTimeout(toastT.current); toastT.current = window.setTimeout(() => setToastRaw(''), 2600); };
+  const restartArm = useRef(0);
   const ai = useAi();
   const [aiOpen, setAiOpenRaw] = useState(() => { try { return localStorage.getItem('spreaddesk.v1.aiOpen') === '1'; } catch { return false; } });
   const setAiOpen = (f: boolean | ((o: boolean) => boolean)) => setAiOpenRaw((o) => { const n = typeof f === 'function' ? f(o) : f; try { localStorage.setItem('spreaddesk.v1.aiOpen', n ? '1' : '0'); } catch { /* ignore */ } return n; });
-  const ui = useUi();
+  const ui = useUi(); const gp = useGameplay();
   const view = stack[stack.length - 1];
 
 
@@ -142,11 +161,13 @@ export default function App() {
     if (back_) { const y = scrolls.current[stack.length - 1] ?? 0; requestAnimationFrame(() => { el.scrollTo(0, y); setTimeout(() => el.scrollTo(0, y), 120); }); }
     else el.scrollTo(0, 0);
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
-  const go = useCallback((v: View) => setStack((s) => { scrolls.current[s.length - 1] = document.querySelector('.main')?.scrollTop ?? 0; return [...s, v]; }), []);
+  const fwd = useRef<View[]>([]);
+  const go = useCallback((v: View) => { fwd.current = []; setStack((s) => { scrolls.current[s.length - 1] = document.querySelector('.main')?.scrollTop ?? 0; return [...s, v]; }); }, []);
   const replace = useCallback((v: View) => setStack((s) => [...s.slice(0, -1), v]), []);
-  const back = useCallback(() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)), []);
-  const home = () => setStack([{ page: 'home' }]);
-  const root = useCallback((v: View) => setStack([{ page: 'home' }, v]), []);
+  const back = useCallback(() => setStack((s) => { if (s.length <= 1) return s; fwd.current = [s[s.length - 1], ...fwd.current].slice(0, 30); return s.slice(0, -1); }), []);
+  const forward = useCallback(() => { const v = fwd.current.shift(); if (v) setStack((s) => [...s, v]); }, []);
+  const home = () => { fwd.current = []; setStack([{ page: 'home' }]); };
+  const root = useCallback((v: View) => { fwd.current = []; setStack([{ page: 'home' }, v]); }, []);
 
   useEffect(() => {
     let remove: (() => void) | undefined;
@@ -175,23 +196,42 @@ export default function App() {
   const aiCtx = useMemo((): AiCtx => {
     const v = view as { page: string; id?: string | number; c?: number; i?: number; cat?: string; tab?: string; name?: string };
     const PERF = ['analytics', 'index', 'mistakes', 'calendar', 'records', 'reports', 'daily', 'progress'];
-    const LIB = ['iq', 'q', 'plans', 'plan', 'courses', 'course', 'lesson', 'read', 'article', 'formulas', 'mshort', 'bookmarks'];
+    const LIB = ['iq', 'q', 'plans', 'plan', 'courses', 'course', 'lesson', 'read', 'article', 'formulas', 'mshort', 'bookmarks', 'labs', 'btlab', 'flash'];
     if (v.page === 'game') {
       const g = gameById(String(v.id)); let locked = false;
       try { const a = JSON.parse(localStorage.getItem('spreaddesk.v1.active') || 'null'); locked = !!a && a.g === v.id && a.m === 'reference' && Date.now() - a.ts < 20 * 60000 && v.tab === 'play'; } catch { /* none */ }
       return { key: `g:${v.id}`, kind: 'game', title: `${t('Game', 'Oyun')}: ${g?.name ?? v.id}`, gameId: String(v.id), locked };
     }
     if (v.page === 'cat') { const c = CATEGORIES.find((x) => x.id === v.cat); return { key: `cat:${v.cat}`, kind: 'home', title: `${t('Category', 'Kategori')}: ${c ? t(c.name, c.tr) : v.cat}` }; }
-    if (LIB.includes(v.page)) return { key: `lib:${v.page}:${v.id ?? v.c ?? ''}:${v.i ?? v.name ?? v.tab ?? ''}`, kind: 'library', title: t('Library', 'Kütüphane') };
+    if (LIB.includes(v.page)) return { key: `lib:${v.page}:${v.id ?? v.c ?? ''}:${v.i ?? v.name ?? v.tab ?? ''}`, kind: 'library', libKind: v.page === 'q' || v.page === 'btlab' ? 'question' : v.page === 'lesson' ? 'lesson' : v.page === 'article' ? 'article' : 'other', title: t('Knowledge Center', 'Bilgi Merkezi') };
     if (PERF.includes(v.page)) return { key: `perf:${v.page}`, kind: 'performance', title: t('Performance', 'Performans') };
     if (v.page === 'home' || v.page === 'favorites' || v.page === 'recent') return { key: `home:${v.page}`, kind: 'home', title: t('Dashboard', 'Kontrol paneli') };
     return { key: `sys:${v.page}`, kind: 'system', title: t('System', 'Sistem') };
   }, [view, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  const openRef = (r: SourceRef) => {
+    if (r.kind === 'question') root({ page: 'q', id: r.id }); else if (r.kind === 'lesson') root({ page: 'lesson', c: r.c, i: r.i }); else if (r.kind === 'article') root({ page: 'article', i: r.i });
+    else if (r.kind === 'game') openGame(r.id, undefined, 'rules'); else if (r.kind === 'formula') { try { sessionStorage.setItem('ti.formulaQuery', gameById(r.id.replace(/-\d+$/, ''))?.name ?? ''); } catch { /* ignore */ } root({ page: 'formulas' }); }
+    else if (r.kind === 'note') root({ page: 'bookmarks' });
+  };
+  const aiHost: AiHost = {
+    openGame: (id) => openGame(id), openRef, go: (page) => root({ page } as View),
+    fullPage: () => { setAiOpen(false); root({ page: 'ai', mode: 'copilot' }); },
+    popOut: desktop()?.openWindow ? () => { void desktop()!.openWindow!('window=ai'); setAiOpen(false); } : undefined,
+  };
+  // a detached AI window asks this window to open things
+  useEffect(() => { const h = (e: StorageEvent) => { if (e.key !== 'ti.nav' || !e.newValue) return; try { const m = JSON.parse(e.newValue); if (m.ref) openRef(m.ref); else if (m.game) openGame(m.game); else if (m.page) root({ page: m.page } as View); } catch { /* ignore */ } }; window.addEventListener('storage', h); return () => window.removeEventListener('storage', h); });
+  // detached windows read what module this window is on
+  useEffect(() => { const id = setTimeout(() => { try { const sub = (document.querySelector('.main h1')?.textContent ?? '').replace(/[☆★]/g, '').trim(); localStorage.setItem('ti.aiCtx', JSON.stringify({ ...aiCtx, sub })); } catch { /* ignore */ } }, 300); return () => clearTimeout(id); }, [aiCtx]);
   const activeCat = view.page === 'cat' ? view.cat : view.page === 'game' ? gameById(view.id)?.cat : undefined;
   const openGame = useCallback((id: string, mode?: Mode, tab: Tab = 'play') => { setQuery(''); runStart.current[id] = Date.now(); go({ page: 'game', id, tab, mode }); }, [go]);
   const libNav: LibNav = useMemo(() => ({ go: (v) => go(v), replace: (v) => replace(v), openGame: (id) => go({ page: 'game', id, tab: 'play' }) }), [go, replace]);
   const sec = libSection(view);
   const libRoot = (v: LibView) => root(v);
+  const cycleTab = (d: 1 | -1) => {
+    const g = view.page === 'game' ? view : null; if (!g) return;
+    const tabs: Tab[] = ['play', 'rules', 'history']; const i = tabs.indexOf(g.tab);
+    replace({ ...g, tab: tabs[(i + d + tabs.length) % tabs.length] });
+  };
   const toggleFull = () => { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch { /* not allowed here */ } };
 
   /** A targeted session for a weak question type: mental math types open the custom builder set to that type. */
@@ -231,6 +271,18 @@ export default function App() {
       { id: 'p-theme', label: t('Themes and appearance', 'Temalar ve görünüm'), group: P_, run: () => root({ page: 'appearance' }) },
       { id: 'p-keys', label: t('Keyboard shortcuts', 'Klavye kısayolları'), group: P_, run: () => root({ page: 'keys' }) },
       { id: 'p-backup', label: t('Backup and restore', 'Yedekleme ve geri yükleme'), group: P_, run: () => root({ page: 'backup' }) },
+      { id: 'p-labs', label: t('Interactive labs: EV, Bayes, options, Greeks, futures, bonds, market making', 'Etkileşimli laboratuvarlar: BD, Bayes, opsiyon, Greekler, vadeli, tahvil, piyasa yapıcılık'), group: P_, run: () => root({ page: 'labs' }) },
+      { id: 'p-btlab', label: t('Brainteaser library and lab', 'Bulmaca kütüphanesi ve laboratuvarı'), group: P_, run: () => root({ page: 'btlab' }) },
+      { id: 'p-flash', label: t('Flashcards and learning queue', 'Kartlar ve öğrenme kuyruğu'), group: P_, keys: 'Alt+K', run: () => root({ page: 'flash' }) },
+      { id: 'p-aiprov', label: t('AI providers and privacy', 'AI sağlayıcıları ve gizlilik'), group: P_, run: () => root({ page: 'aiprov' }) },
+      { id: 'ai-copilot', label: t('AI copilot (full page)', 'AI copilot (tam sayfa)'), group: 'AI', run: () => root({ page: 'ai', mode: 'copilot' }) },
+      { id: 'ai-dock', label: t('AI coach on this page', 'Bu sayfada AI koç'), group: 'AI', keys: 'Ctrl+J', run: () => setAiOpen(true) },
+      { id: 'ai-tutor', label: t('AI tutor: teach me a topic', 'AI öğretmen: bana bir konu öğret'), group: 'AI', run: () => root({ page: 'ai', mode: 'tutor' }) },
+      { id: 'ai-iv', label: t('AI mock interview', 'AI deneme mülakatı'), group: 'AI', run: () => root({ page: 'ai', mode: 'interview' }) },
+      { id: 'ai-gen', label: t('AI question generator', 'AI soru üretici'), group: 'AI', run: () => root({ page: 'ai', mode: 'generator' }) },
+      { id: 'ai-cur', label: t('Personalized curriculum', 'Kişisel müfredat'), group: 'AI', run: () => root({ page: 'ai', mode: 'curriculum' }) },
+      { id: 'ai-mist', label: t('AI mistake analysis', 'AI hata analizi'), group: 'AI', run: () => root({ page: 'ai', mode: 'mistakes' }) },
+      { id: 'ai-rep', label: t('AI study report (weekly / monthly)', 'AI çalışma raporu (haftalık / aylık)'), group: 'AI', run: () => root({ page: 'ai', mode: 'reports' }) },
       ...CATEGORIES.map((c) => ({ id: `c-${c.id}`, label: lang === 'tr' ? c.tr : c.name, group: P_, run: () => root({ page: 'cat', cat: c.id }) })),
       { id: 'p-iq', label: t('Interview questions', 'Mülakat soruları'), group: P_, run: () => root({ page: 'iq', tab: 'cats' }) },
       { id: 'p-plans', label: t('Study plans', 'Çalışma planları'), group: P_, run: () => root({ page: 'plans' }) },
@@ -252,6 +304,9 @@ export default function App() {
     ];
   }, [lang, ui.workspaces, ui.pinned, openGame, root]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ---- in-game hotkeys: choices (1–9, A–E, Y/N, T/F) and trades (B/S/P) ----
+  useEffect(() => { const h = (e: KeyboardEvent) => { handleGameHotkey(e); }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, []);
+
   // ---- keyboard shortcuts (configurable in System → Keyboard shortcuts) ----
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -264,15 +319,23 @@ export default function App() {
       const g = view.page === 'game' ? view : null;
       const run: Record<string, () => void> = {
         palette: () => setPalette((p) => !p), ai: () => setAiOpen((o) => !o), help: () => setHelp((x) => !x), home, analytics: () => root({ page: 'analytics' }), plan: () => root({ page: 'daily' }), mistakes: () => root({ page: 'mistakes' }),
-        continue: continueTraining, back, focus: () => setUi((u) => ({ focus: !u.focus })), sidebar: () => setUi((u) => ({ sidebarCollapsed: !u.sidebarCollapsed })), density: cycleDensity,
+        continue: continueTraining, back, focus: () => setUi((u) => ({ focus: !u.focus })), sidebar: () => setUi((u) => ({ sidebarCollapsed: !u.sidebarCollapsed })), density: cycleDensity, glayout: () => { const L = ['focus', 'professional', 'terminal'] as const; const n = L[(L.indexOf(loadGameplay().layout) + 1) % 3]; saveGameplay({ layout: n }); setToast(`${t('Game layout', 'Oyun düzeni')}: ${n === 'focus' ? t('Focus', 'Odak') : n === 'terminal' ? 'Terminal' : t('Professional', 'Profesyonel')}`); },
         lang: () => setSettings((s) => ({ ...s, lang: s.lang === 'tr' ? 'en' : 'tr' })),
         tab1: () => g && replace({ ...g, tab: 'play' }), tab2: () => g && replace({ ...g, tab: 'rules' }), tab3: () => g && replace({ ...g, tab: 'history' }), dock: () => g && setUi((u) => ({ rulesDock: !u.rulesDock })),
+        forward, settings: () => root({ page: 'settings' }), flash: () => root({ page: 'flash' }),
+        search: () => { const el = document.querySelector('.topbar .search input') as HTMLInputElement | null; el?.focus(); el?.select(); },
+        nextTab: () => cycleTab(1), prevTab: () => cycleTab(-1),
+        restart: () => { if (!g || g.tab !== 'play') return; const btn = [...document.querySelectorAll('.tabs button')].find((b) => /Restart|Yeniden/.test(b.textContent || '')) as HTMLButtonElement | undefined;
+          let active = false; try { const a = JSON.parse(localStorage.getItem('spreaddesk.v1.active') || 'null'); active = !!a && a.g === g.id && a.m === 'reference'; } catch { /* none */ }
+          if (active && Date.now() - restartArm.current > 1500) { restartArm.current = Date.now(); setToast(t('Press Ctrl+R again to abandon this Reference run', 'Bu Referans oyunundan çıkmak için Ctrl+R\'ye tekrar basın')); return; }
+          restartArm.current = 0; btn?.click(); },
+        ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`pin${n}`, () => { const id = ui.pinned[n - 1]; if (id) openGame(id); }])),
       };
       if (run[act]) { e.preventDefault(); run[act](); }
     };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  }, [palette, help, ui.focus, view, back, replace, root, history]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [palette, help, ui.focus, ui.pinned, view, back, forward, replace, root, history]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- sidebar resize ----
   const dragging = useRef(false);
@@ -285,6 +348,7 @@ export default function App() {
   const sideW = ui.sidebarCollapsed ? 52 : ui.sidebarW;
   const bm = useBookmarks();
   const nb = Object.keys(bm).length;
+  const dueN = useMemo(() => dueCards().length, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   const group = (id: string, title: string, body: ReactNode) => (<>
     <h6 className="sec" onClick={() => togglePanel(`side-${id}`)}>{title}<span>{ui.collapsed[`side-${id}`] ? '+' : '−'}</span></h6>
     {!ui.collapsed[`side-${id}`] && body}
@@ -299,7 +363,7 @@ export default function App() {
 
   return (
     <LangCtx.Provider value={lang}>
-      <div className={`app ${ui.focus ? 'focus' : ''} ${aiOpen ? 'ai-on' : ''}`} style={{ ['--side-w' as string]: `${sideW}px` }}>
+      <div className={`app ${ui.focus ? 'focus' : ''} ${aiOpen ? 'ai-on' : ''} ${view.page === 'game' ? 'in-game' : ''}`} data-glayout={gp.layout} style={{ ['--side-w' as string]: `${sideW}px` }}>
         <header className="topbar">
           <div className="brand" onClick={home} role="button" tabIndex={0}>
             <img src={iconUrl} alt="" />
@@ -319,7 +383,7 @@ export default function App() {
               {THEMES.map((th) => <option key={th.id} value={th.id}>{t(th.en, th.tr)}</option>)}
             </select>
             <button className="iconbtn hide-s" onClick={toggleFull} title={`${t('Full screen', 'Tam ekran')} (F11)`} aria-label={t('Full screen', 'Tam ekran')}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M6 2H2v4M14 6V2h-4M10 14h4v-4M2 10v4h4" /></svg></button>
-            <button className="iconbtn hide-m" onClick={cycleDensity} title={`${t('Density', 'Yoğunluk')}: ${ui.density} (Alt+D)`} aria-label={t('Density', 'Yoğunluk')}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6">{ui.density === 'compact' ? <path d="M2 4h12M2 7h12M2 10h12M2 13h12" /> : ui.density === 'normal' ? <path d="M2 4h12M2 8h12M2 12h12" /> : <path d="M2 5h12M2 11h12" />}</svg></button>
+            <button className="iconbtn hide-m" onClick={cycleDensity} title={`${t('Density', 'Yoğunluk')}: ${ui.density === 'compact' ? t('Compact Terminal', 'Sıkı Terminal') : ui.density === 'normal' ? t('Balanced Professional', 'Dengeli Profesyonel') : t('Comfortable Learning', 'Rahat Öğrenme')} (Alt+D)`} aria-label={t('Density', 'Yoğunluk')}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6">{ui.density === 'compact' ? <path d="M2 4h12M2 7h12M2 10h12M2 13h12" /> : ui.density === 'normal' ? <path d="M2 4h12M2 8h12M2 12h12" /> : <path d="M2 5h12M2 11h12" />}</svg></button>
             <button className={`iconbtn ${ui.focus ? 'on' : ''}`} onClick={() => setUi((u) => ({ focus: !u.focus }))} title={`${t('Focus mode', 'Odak modu')} (Alt+F)`} aria-label={t('Focus mode', 'Odak modu')}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="8" cy="8" r="5.5" /><circle cx="8" cy="8" r="1.6" fill="currentColor" /></svg></button>
             <button className={`btn sm ai-btn ${aiOpen ? 'on' : ''}`} onClick={() => setAiOpen((o) => !o)} title={`${t('AI coach on this page', 'Bu sayfada AI koç')} (Ctrl+J)`} aria-pressed={aiOpen}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M8 1.5l1.6 3.9 3.9 1.6-3.9 1.6L8 12.5 6.4 8.6 2.5 7l3.9-1.6z" /><path d="M13 11l.6 1.4 1.4.6-1.4.6L13 15l-.6-1.4-1.4-.6 1.4-.6z" /></svg>AI{!ai.enabled && <span className="ai-dot" title={t('switched off', 'kapalı')} />}</button>
             <button className="iconbtn hide-m" onClick={() => setHelp(true)} title={`${t('Keyboard shortcuts', 'Klavye kısayolları')} (?)`} aria-label={t('Keyboard shortcuts', 'Klavye kısayolları')}>?</button>
@@ -329,49 +393,63 @@ export default function App() {
           <nav className={`sidebar ${ui.sidebarCollapsed ? 'collapsed' : ''}`}>
             {group('ws', t('Workspace', 'Çalışma alanı'), <>
               {nav(view.page === 'home', IC.dash, t('Dashboard', 'Kontrol paneli'), '', home)}
-              {nav(false, IC.play, t('Continue training', 'Antrenmana devam'), '', continueTraining)}
+              {nav(false, IC.play, t('Continue', 'Devam et'), '', continueTraining)}
               {nav(view.page === 'daily', IC.plan, t('Daily plan', 'Günlük plan'), '', () => root({ page: 'daily' }))}
+              {nav(view.page === 'flash', IC.queue, t('Learning queue', 'Öğrenme kuyruğu'), dueN || '', () => root({ page: 'flash' }))}
               {nav(view.page === 'favorites', IC.star, t('Favorites', 'Favoriler'), ui.pinned.length || '', () => root({ page: 'favorites' }))}
-              {nav(view.page === 'recent', IC.clock, t('Recent games', 'Son oyunlar'), '', () => root({ page: 'recent' }))}
+              {nav(view.page === 'recent', IC.clock, t('Recently played', 'Son oynananlar'), '', () => root({ page: 'recent' }))}
             </>)}
             {group('train', t('Training', 'Antrenman'), CATEGORIES.map((c) => {
               const gs = GAMES.filter((g) => g.cat === c.id);
               const played = gs.filter((g) => history[g.id]?.length).length;
               return <span key={c.id}>{nav(activeCat === c.id, CAT_ICON[c.id], t(TRAIN_NAME[c.id][0], TRAIN_NAME[c.id][1]), played ? `${played}/${gs.length}` : gs.length, () => root({ page: 'cat', cat: c.id }), <span className={`prog ${played ? '' : 'empty'}`}><i style={{ width: `${(played / gs.length) * 100}%` }} /></span>)}</span>;
             }))}
-            {group('lib', t('Library', 'Kütüphane'), <>
-              {nav(sec === 'iq', LIB_ICON.iq, t('Interview questions', 'Mülakat soruları'), '1,071', () => libRoot({ page: 'iq', tab: 'cats' }))}
-              {nav(sec === 'plans', LIB_ICON.plans, t('Study plans', 'Çalışma planları'), '4', () => libRoot({ page: 'plans' }))}
-              {nav(sec === 'courses', LIB_ICON.courses, t('Courses', 'Kurslar'), '13', () => libRoot({ page: 'courses' }))}
-              {nav(sec === 'read' && (view as { tab?: string }).tab === 'profiles', IC.firm, t('Companies', 'Firmalar'), '', () => libRoot({ page: 'read', tab: 'profiles' }))}
-              {nav(sec === 'read' && (view as { tab?: string }).tab !== 'profiles', LIB_ICON.read, t('Articles and guides', 'Makaleler ve rehberler'), '', () => libRoot({ page: 'read', tab: 'articles' }))}
-              {nav(view.page === 'bookmarks', IC.bookmark, t('Bookmarks', 'Yer imleri'), nb || '', () => root({ page: 'bookmarks' }))}
-              {nav(view.page === 'formulas', IC.sigma, t('Formula library', 'Formül kütüphanesi'), '', () => root({ page: 'formulas' }))}
+            {group('lib', t('Knowledge center', 'Bilgi merkezi'), <>
+              {nav(sec === 'iq', LIB_ICON.iq, t('Questions', 'Sorular'), '1,071', () => libRoot({ page: 'iq', tab: 'cats' }))}
+              {nav(view.page === 'btlab', IC.puzzle, t('Brainteaser library', 'Bulmaca kütüphanesi'), '110', () => root({ page: 'btlab' }))}
               {nav(view.page === 'mshort', IC.bolt, t('Mental shortcuts', 'Zihinsel kısayollar'), '', () => root({ page: 'mshort' }))}
+              {nav(view.page === 'formulas', IC.sigma, t('Formula library', 'Formül kütüphanesi'), '', () => root({ page: 'formulas' }))}
+              {nav(sec === 'courses', LIB_ICON.courses, t('Courses', 'Kurslar'), '13', () => libRoot({ page: 'courses' }))}
+              {nav(sec === 'read' && (view as { tab?: string }).tab !== 'profiles', LIB_ICON.read, t('Articles', 'Makaleler'), '', () => libRoot({ page: 'read', tab: 'articles' }))}
+              {nav(sec === 'read' && (view as { tab?: string }).tab === 'profiles', IC.firm, t('Companies', 'Firmalar'), '', () => libRoot({ page: 'read', tab: 'profiles' }))}
+              {nav(sec === 'plans', LIB_ICON.plans, t('Study plans', 'Çalışma planları'), '4', () => libRoot({ page: 'plans' }))}
+              {nav(view.page === 'labs', IC.flask, t('Interactive labs', 'Etkileşimli laboratuvarlar'), '7', () => root({ page: 'labs' }))}
+              {nav(view.page === 'flash', IC.cards, t('Flashcards', 'Kartlar'), '', () => root({ page: 'flash' }))}
+              {nav(view.page === 'bookmarks', IC.bookmark, t('Notes and bookmarks', 'Notlar ve yer imleri'), nb || '', () => root({ page: 'bookmarks' }))}
+            </>)}
+            {group('ai', t('AI workspace', 'AI çalışma alanı'), <>
+              {nav(view.page === 'ai' && (view.mode ?? 'copilot') === 'copilot', IC.spark, t('Copilot', 'Copilot'), '', () => root({ page: 'ai', mode: 'copilot' }))}
+              {nav(view.page === 'ai' && view.mode === 'tutor', IC.tutor, t('Tutor', 'Öğretmen'), '', () => root({ page: 'ai', mode: 'tutor' }))}
+              {nav(view.page === 'ai' && view.mode === 'interview', IC.mic, t('Interviewer', 'Mülakatçı'), '', () => root({ page: 'ai', mode: 'interview' }))}
+              {nav(view.page === 'ai' && view.mode === 'curriculum', IC.route, t('Personalized curriculum', 'Kişisel müfredat'), '', () => root({ page: 'ai', mode: 'curriculum' }))}
+              {nav(view.page === 'ai' && view.mode === 'mistakes', IC.x, t('AI mistake analysis', 'AI hata analizi'), '', () => root({ page: 'ai', mode: 'mistakes' }))}
+              {nav(view.page === 'ai' && view.mode === 'generator', IC.wand, t('AI question generator', 'AI soru üretici'), '', () => root({ page: 'ai', mode: 'generator' }))}
+              {nav(view.page === 'ai' && view.mode === 'reports', IC.doc, t('AI study reports', 'AI çalışma raporları'), '', () => root({ page: 'ai', mode: 'reports' }))}
             </>)}
             {group('perf', t('Performance', 'Performans'), <>
-              {nav(view.page === 'analytics' && !(view as { tab?: string }).tab, IC.chart, t('Overview', 'Genel bakış'), '', () => root({ page: 'analytics' }))}
-              {nav(view.page === 'records', IC.trophy, t('Personal records', 'Kişisel rekorlar'), '', () => root({ page: 'records' }))}
-              {nav(view.page === 'analytics' && (view as { tab?: string }).tab === 'sessions', IC.list, t('Historical sessions', 'Geçmiş oturumlar'), '', () => root({ page: 'analytics', tab: 'sessions' }))}
-              {nav(view.page === 'mistakes', IC.x, t('Mistake analysis', 'Hata analizi'), '', () => root({ page: 'mistakes' }))}
-              {nav(view.page === 'index', IC.gauge, t('Skill development', 'Beceri gelişimi'), '', () => root({ page: 'index' }))}
-              {nav(view.page === 'calendar', IC.cal, t('Training calendar', 'Antrenman takvimi'), '', () => root({ page: 'calendar' }))}
+              {nav(view.page === 'analytics' && !(view as { tab?: string }).tab, IC.chart, t('Analytics', 'Analitik'), '', () => root({ page: 'analytics' }))}
+              {nav(view.page === 'index', IC.skill, t('Skill map', 'Beceri haritası'), '', () => root({ page: 'index' }))}
+              {nav(view.page === 'records', IC.trophy, t('Records', 'Rekorlar'), '', () => root({ page: 'records' }))}
+              {nav(view.page === 'mistakes', IC.x, t('Mistake review', 'Hata tekrarı'), '', () => root({ page: 'mistakes' }))}
+              {nav(view.page === 'calendar', IC.cal, t('Calendar', 'Takvim'), '', () => root({ page: 'calendar' }))}
+              {nav(view.page === 'analytics' && (view as { tab?: string }).tab === 'sessions', IC.list, t('Sessions', 'Oturumlar'), '', () => root({ page: 'analytics', tab: 'sessions' }))}
               {nav(view.page === 'analytics' && (view as { tab?: string }).tab === 'replay', IC.replay, t('Session replay', 'Oturum tekrarı'), '', () => root({ page: 'analytics', tab: 'replay' }))}
-              {nav(view.page === 'reports' || view.page === 'progress', IC.doc, t('Progress reports', 'İlerleme raporları'), '', () => root({ page: 'reports' }))}
+              {nav(view.page === 'reports' || view.page === 'progress', IC.doc, t('Reports', 'Raporlar'), '', () => root({ page: 'reports' }))}
             </>)}
             {group('sys', t('System', 'Sistem'), <>
               {nav(view.page === 'settings', IC.gear, t('Settings', 'Ayarlar'), '', () => root({ page: 'settings' }))}
               {nav(view.page === 'appearance', IC.palette, t('Themes', 'Temalar'), '', () => root({ page: 'appearance' }))}
-              {nav(view.page === 'workspaces', IC.layout, t('Workspaces', 'Çalışma alanları'), '', () => root({ page: 'workspaces' }))}
-              {nav(view.page === 'backup', IC.save, t('Backup and restore', 'Yedekleme ve geri yükleme'), '', () => root({ page: 'backup' }))}
               {nav(view.page === 'keys', IC.key, t('Keyboard shortcuts', 'Klavye kısayolları'), '', () => root({ page: 'keys' }))}
+              {nav(view.page === 'workspaces', IC.layout, t('Workspaces', 'Çalışma alanları'), '', () => root({ page: 'workspaces' }))}
+              {nav(view.page === 'aiprov', IC.spark, t('AI providers', 'AI sağlayıcıları'), ai.enabled ? '●' : '', () => root({ page: 'aiprov' }))}
+              {nav(view.page === 'backup', IC.save, t('Backup and privacy', 'Yedek ve gizlilik'), '', () => root({ page: 'backup' }))}
             </>)}
             <button className="side-collapse" onClick={() => setUi((u) => ({ sidebarCollapsed: !u.sidebarCollapsed }))} title={`${ui.sidebarCollapsed ? t('Expand', 'Genişlet') : t('Collapse', 'Daralt')} (Alt+B)`}>{ui.sidebarCollapsed ? '»' : '«'}</button>
           </nav>
           {!ui.sidebarCollapsed && <div className="side-resizer" onPointerDown={(e) => { dragging.current = true; document.body.classList.add('resizing'); e.preventDefault(); }} onDoubleClick={() => setUi({ sidebarW: 248 })} title={t('Drag to resize, double-click to reset', 'Boyutlandırmak için sürükleyin, sıfırlamak için çift tıklayın')} />}
           <main className="main">
             {notice && <div className="banner warn" style={{ marginBottom: 12 }}>{t('The app was closed during a session. It is kept as an interrupted session; no extra time was added to the test.', 'Uygulama bir oturum sırasında kapandı. Oturum yarıda kalmış olarak saklandı; teste ek süre verilmedi.')} <span className="muted">{notice}</span> <button className="btn sm ghost" onClick={() => setNotice(null)}>×</button></div>}
-            {view.page === 'home' && <Home history={history} query={query} open={openGame} openLib={libRoot} openAnalytics={() => root({ page: 'analytics' })} />}
+            {view.page === 'home' && <Home history={history} query={query} open={openGame} openLib={libRoot} openAnalytics={() => root({ page: 'analytics' })} openPage={(p) => p === 'curriculum' ? root({ page: 'ai', mode: 'curriculum' }) : root({ page: p } as View)} />}
             {view.page === 'cat' && <CategoryPage cat={view.cat} history={history} open={openGame} />}
             {view.page === 'game' && (
               <>
@@ -381,6 +459,7 @@ export default function App() {
                   playKey={playKey} restart={() => setPlayKey((k) => k + 1)} onFinish={(m, r) => onFinish(view.id, m, r)}
                   onClear={() => { clearHistory(view.id); clearAttempts(view.id); setHistory(loadHistory()); }}
                   openCat={(cat) => root({ page: 'cat', cat })}
+                  openAi={() => setAiOpen(true)} openAnalytics={() => root({ page: 'analytics' })}
                 />
               </>
             )}
@@ -401,9 +480,9 @@ export default function App() {
                 {sec === 'read' && <Reading view={view as LibView} nav={libNav} />}
               </Suspense>
             )}
-            {view.page === 'settings' && <SettingsPage section="general" settings={settings} setSettings={setSettings} onImported={() => setHistory(loadHistory())} />}
-            {view.page === 'workspaces' && <SettingsPage section="workspaces" settings={settings} setSettings={setSettings} onImported={() => setHistory(loadHistory())} />}
-            {view.page === 'backup' && <SettingsPage section="backup" settings={settings} setSettings={setSettings} onImported={() => setHistory(loadHistory())} />}
+            {view.page === 'settings' && <SettingsPage section="general" settings={settings} setSettings={setSettings} onImported={() => setHistory(loadHistory())} openPage={(p) => root({ page: p } as View)} />}
+            {view.page === 'workspaces' && <SettingsPage section="workspaces" settings={settings} setSettings={setSettings} onImported={() => setHistory(loadHistory())} openPage={(p) => root({ page: p } as View)} />}
+            {view.page === 'backup' && <SettingsPage section="backup" settings={settings} setSettings={setSettings} onImported={() => setHistory(loadHistory())} openPage={(p) => root({ page: p } as View)} />}
             {view.page === 'keys' && <KeysPage />}
             {view.page === 'favorites' && <FavoritesPage history={history} open={openGame} />}
             {view.page === 'recent' && <RecentPage history={history} open={openGame} />}
@@ -415,16 +494,22 @@ export default function App() {
               {view.page === 'calendar' && <Perf.Calendar history={history} />}
               {view.page === 'records' && <Perf.Records history={history} openGame={openGame} />}
               {view.page === 'reports' && <Perf.Reports history={history} />}
+              {view.page === 'flash' && <FlashcardsPage />}
+              {view.page === 'labs' && <Labs />}
+              {view.page === 'aiprov' && <div className="col"><h1>{t('AI providers', 'AI sağlayıcıları')}</h1><AiSettingsPanel /></div>}
+              {view.page === 'btlab' && <BtLab openQuestion={(id) => go({ page: 'q', id })} askAi={(p) => { try { sessionStorage.setItem('ti.aiPrompt', p); } catch { /* ignore */ } setAiOpen(true); window.dispatchEvent(new Event('ti-ai-prompt')); }} />}
+              {view.page === 'ai' && <AiWorkspace tab={view.mode ?? 'copilot'} setTab={(m) => setStack((st) => [...st.slice(0, -1), { page: 'ai', mode: m }])} ctx={{ key: 'ai-ws', kind: 'home', title: t('AI workspace', 'AI çalışma alanı') }} history={history} lang={lang} host={aiHost} openSettings={() => root({ page: 'aiprov' })} retryMath={retryMath} />}
               {view.page === 'formulas' && <Formulas openGame={openGame} />}
               {view.page === 'mshort' && <MShort practise={() => openGame('mm-full', 'coach')} />}
             </Suspense>
           </main>
         </div>
         <TableDefs /><DiceDefs />
-        {aiOpen && <Suspense fallback={null}><AiPanel ctx={aiCtx} history={history} lang={lang} onClose={() => setAiOpen(false)} openSettings={() => root({ page: 'settings' })} /></Suspense>}
+        {aiOpen && view.page !== 'ai' && <Suspense fallback={null}><AiPanel ctx={aiCtx} history={history} lang={lang} onClose={() => setAiOpen(false)} openSettings={() => root({ page: 'aiprov' })} host={aiHost} /></Suspense>}
+        {toast && <div className="toast" role="status">{toast}</div>}
         <StatusBar history={history} view={view} />
         <Palette open={palette} onClose={() => setPalette(false)} cmds={cmds}
-          openQuestion={(id) => root({ page: 'q', id })} openLesson={(c, i) => root({ page: 'lesson', c, i })} openArticle={(i) => root({ page: 'article', i })} />
+          openQuestion={(id) => root({ page: 'q', id })} openLesson={(c, i) => root({ page: 'lesson', c, i })} openArticle={(i) => root({ page: 'article', i })} askAi={(q) => { try { sessionStorage.setItem('ti.aiPrompt', q); } catch { /* ignore */ } setAiOpen(true); window.dispatchEvent(new Event('ti-ai-prompt')); }} />
         {help && <ShortcutHelp onClose={() => setHelp(false)} />}
       </div>
     </LangCtx.Provider>
@@ -604,7 +689,7 @@ function Inspector({ id, history, open }: { id: string; history: History; open: 
   );
 }
 
-function Home({ history, query, open, openLib, openAnalytics }: { history: History; query: string; open: (id: string, mode?: Mode, tab?: Tab) => void; openLib: (v: LibView) => void; openAnalytics: () => void }) {
+function Home({ history, query, open, openLib, openAnalytics, openPage }: { history: History; query: string; open: (id: string, mode?: Mode, tab?: Tab) => void; openLib: (v: LibView) => void; openAnalytics: () => void; openPage: (p: string) => void }) {
   const t = useT(); const lang = useLang(); const ui = useUi();
   const [hover, setHover] = useState<string>('mmm');
   const all = Object.entries(history).flatMap(([id, rs]) => rs.map((r) => ({ id, ...r }))).sort((a, b) => b.ts - a.ts);
@@ -643,6 +728,7 @@ function Home({ history, query, open, openLib, openAnalytics }: { history: Histo
               {plan.weak[0] && <span>{t('weakest', 'en zayıf')}: <b>{typeLabel(plan.weak[0].k, t)}</b></span>}
               <button className="btn sm" onClick={openAnalytics}>{t('Open plan and analytics', 'Plan ve analizi aç')}</button>
             </div>
+            <Suspense fallback={null}><Briefing history={history} openFlash={() => openPage('flash')} openAiPage={() => openPage('curriculum')} /></Suspense>
             <div className="lib-tiles">
               {([['iq', t('Interview questions', 'Mülakat soruları'), t('1,071 questions with solutions, by category and firm', '1.071 soru ve çözümü, kategori ve firmaya göre'), { page: 'iq', tab: 'cats' }],
                 ['plans', t('Study plans', 'Çalışma planları'), t('Cards, coins, dice and the Quant Guide', 'Kartlar, yazı-tura, zarlar ve Quant Guide'), { page: 'plans' }],
@@ -683,9 +769,9 @@ function CategoryPage({ cat, history, open }: { cat: string; history: History; o
 const MODE_DEDICATED = new Set(['mm-int', 'mm-dec', 'mm-frac', 'mm-full', 'mm-custom', 'mt-akuna', 'mt-ao', 'mt-flow', 'seq-easy', 'seq-med', 'seq-hard', 'st-akuna', 'st-ao', 'st-flow',
   'co-akuna-tt', 'co-akuna-abc', 'co-citadel', 'co-drw', 'co-davinci', 'co-fiverings', 'co-imc', 'co-mako', 'co-maven', 'co-sig', 'dv-etf', 'dv-fut', 'dv-be', 'dv-omm', 'cards', 'dicecards', 'fermi']);
 
-function GamePage({ meta, tab, setTab, history, playKey, restart, onFinish, onClear, openCat, initialMode }: {
+function GamePage({ meta, tab, setTab, history, playKey, restart, onFinish, onClear, openCat, initialMode, openAi, openAnalytics }: {
   meta: GameMeta; tab: Tab; setTab: (t: Tab) => void; history: Result[]; playKey: number; restart: () => void;
-  onFinish: (m: Mode, r: Omit<Result, 'ts'>) => void; onClear: () => void; openCat: (c: string) => void; initialMode?: Mode;
+  onFinish: (m: Mode, r: Omit<Result, 'ts'>) => void; onClear: () => void; openCat: (c: string) => void; initialMode?: Mode; openAi: () => void; openAnalytics: () => void;
 }) {
   const t = useT(); const lang = useLang(); const ui = useUi(); const bm = useBookmarks();
   const c = catById(meta.cat);
@@ -732,8 +818,10 @@ function GamePage({ meta, tab, setTab, history, playKey, restart, onFinish, onCl
       </div>
       <div className="tabs">
         <button className={tab === 'play' ? 'on' : ''} onClick={() => setTab('play')} title="Alt+1">{t('Play', 'Oyna')}</button>
-        <button className={tab === 'rules' ? 'on' : ''} onClick={() => setTab('rules')} title="Alt+2">{t('Rules & tricks', 'Kurallar ve taktikler')}</button>
+        <button className={tab === 'rules' ? 'on' : ''} onClick={() => setTab('rules')} title="Alt+2">{t('Learn: rules & tricks', 'Öğren: kurallar ve taktikler')}</button>
         <button className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')} title="Alt+3">{t('History', 'Geçmiş')}{history.length ? ` (${history.length})` : ''}</button>
+        <button onClick={openAnalytics} title={t('Analytics for all games', 'Tüm oyunların analizi')}>{t('Analytics', 'Analiz')}</button>
+        <button onClick={openAi} title="Ctrl+J">AI</button>
         <span style={{ flex: 1 }} />
         {RULES[meta.id] && <button className="btn sm" style={{ alignSelf: 'center' }} onClick={() => setWatch(true)} title={t('Animated walkthrough of the rules, scoring and strategy — pause, rewind or take control at any time', 'Kuralların, puanlamanın ve stratejinin animasyonlu anlatımı — istediğiniz an durdurun, geri alın veya kontrolü alın')}><svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style={{ marginRight: 6, verticalAlign: -1 }}><path d="M3 1.5v13L14 8z" /></svg>{t('Watch and learn', 'İzle ve öğren')}</button>}
         {tab === 'play' && RULES[meta.id] && <button className={`btn ghost sm hide-m ${ui.rulesDock ? 'sel' : ''}`} style={{ alignSelf: 'center' }} onClick={() => setUi((u) => ({ rulesDock: !u.rulesDock }))} title={t('Show the rules next to the game without stopping it (Alt+R)', 'Kuralları oyunu durdurmadan yanında göster (Alt+R)')}>{t('Rules alongside', 'Kurallar yanda')}</button>}
@@ -912,11 +1000,39 @@ function Progress({ history, open }: { history: History; open: (id: string) => v
   );
 }
 
-function SettingsPage({ settings, setSettings, onImported, section }: { settings: Settings; setSettings: (s: Settings) => void; onImported: () => void; section: 'general' | 'workspaces' | 'backup' }) {
+const SET_PAGES: { page: string; en: string; tr: string; k: string[] }[] = [
+  { page: 'appearance', en: 'Themes and appearance', tr: 'Temalar ve görünüm', k: ['theme', 'tema', 'font', 'yazı', 'color', 'renk', 'card', 'kart', 'dice', 'zar', 'felt', 'contrast', 'kontrast', 'light', 'açık', 'dark', 'koyu', 'density', 'yoğunluk', 'typography'] },
+  { page: 'keys', en: 'Keyboard shortcuts', tr: 'Klavye kısayolları', k: ['key', 'tuş', 'kısayol', 'shortcut', 'hotkey', 'ctrl', 'alt', 'klavye', 'keyboard'] },
+  { page: 'aiprov', en: 'AI providers', tr: 'AI sağlayıcıları', k: ['ai', 'api', 'key', 'anahtar', 'model', 'anthropic', 'claude', 'openai', 'ollama', 'local', 'yerel', 'privacy', 'gizlilik', 'provider', 'sağlayıcı'] },
+  { page: 'backup', en: 'Backup and privacy', tr: 'Yedek ve gizlilik', k: ['backup', 'yedek', 'restore', 'geri', 'import', 'export', 'aktar', 'privacy', 'gizlilik', 'data', 'veri', 'storage', 'depolama'] },
+  { page: 'workspaces', en: 'Workspaces', tr: 'Çalışma alanları', k: ['workspace', 'çalışma alanı', 'layout', 'düzen', 'monitor', 'monitör'] },
+];
+function SettingsPage({ settings, setSettings, onImported, section, openPage }: { settings: Settings; setSettings: (s: Settings) => void; onImported: () => void; section: 'general' | 'workspaces' | 'backup'; openPage: (p: string) => void }) {
   const t = useT(); const ui = useUi();
   const [msg, setMsg] = useState('');
   const [text, setText] = useState('');
   const [wsName, setWsName] = useState('');
+  const [sq, setSq] = useState(''); const [hits, setHits] = useState(-1); const wrap = useRef<HTMLDivElement>(null);
+  // settings search: hide rows and panels that do not match (labels and help text are searched in both languages shown)
+  useEffect(() => {
+    const root = wrap.current; if (!root) return;
+    const q = sq.trim().toLocaleLowerCase('tr'); let n = 0;
+    const rows = [...root.querySelectorAll<HTMLElement>('.ticket-row, .set-grid > span, .set-grid > span + *, #ai-settings > *')];
+    rows.forEach((r) => { r.style.display = ''; });
+    root.querySelectorAll<HTMLElement>('.panel').forEach((p) => { p.style.display = ''; });
+    if (!q) { setHits(-1); return; }
+    root.querySelectorAll<HTMLElement>('.ticket-row').forEach((r) => { const ok = (r.textContent ?? '').toLocaleLowerCase('tr').includes(q); r.style.display = ok ? '' : 'none'; if (ok) n++; });
+    root.querySelectorAll<HTMLElement>('.set-grid > span').forEach((l) => { const v = l.nextElementSibling as HTMLElement | null; const ok = `${l.textContent} ${v?.textContent ?? ''}`.toLocaleLowerCase('tr').includes(q); l.style.display = ok ? '' : 'none'; if (v) v.style.display = ok ? '' : 'none'; if (ok) n++; });
+    root.querySelectorAll<HTMLElement>('.panel').forEach((p) => {
+      const head = (p.querySelector('.panel-h')?.textContent ?? '').toLocaleLowerCase('tr').includes(q);
+      if (head) { p.querySelectorAll<HTMLElement>('.ticket-row, .set-grid > *').forEach((x) => { x.style.display = ''; }); n++; return; }
+      const any = [...p.querySelectorAll<HTMLElement>('.ticket-row, .set-grid > span')].some((x) => x.style.display !== 'none');
+      const text = (p.textContent ?? '').toLocaleLowerCase('tr').includes(q);
+      p.style.display = any || (text && !p.querySelector('.ticket-row, .set-grid')) ? '' : 'none';
+      if (text && !p.querySelector('.ticket-row, .set-grid')) n++;
+    });
+    setHits(n);
+  }, [sq]);
   const [, force] = useState(0);
   const download = (data: string, name: string) => {
     try {
@@ -944,8 +1060,12 @@ function SettingsPage({ settings, setSettings, onImported, section }: { settings
   const rep = storageReport();
   const Row = ({ label, children }: { label: string; children: ReactNode }) => <div className="ticket-row"><span className="lbl">{label}</span><div>{children}</div></div>;
   return (
-    <div className="col" style={{ maxWidth: 820 }}>
+    <div className="col" style={{ maxWidth: 820 }} ref={wrap}>
       <h1>{section === 'general' ? t('Settings', 'Ayarlar') : section === 'workspaces' ? t('Workspaces', 'Çalışma alanları') : t('Backup and restore', 'Yedekleme ve geri yükleme')}</h1>
+      {section === 'general' && <div className="col" style={{ gap: 4 }}>
+        <input className="field" type="search" placeholder={t('Search settings (e.g. auto-submit, theme, key, privacy)…', 'Ayarlarda ara (ör. otomatik gönder, tema, anahtar, gizlilik)…')} value={sq} onChange={(e) => setSq(e.target.value)} aria-label={t('Search settings', 'Ayarlarda ara')} />
+        {sq.trim() && <div className="row faint" style={{ fontSize: 12 }}>{t('Also on other pages', 'Diğer sayfalarda da')}: {SET_PAGES.filter((p) => p.k.some((k) => k.includes(sq.trim().toLocaleLowerCase('tr')))).map((p) => <button key={p.page} className="btn sm ghost" onClick={() => openPage(p.page)}>{t(p.en, p.tr)}</button>)}{!SET_PAGES.some((p) => p.k.some((k) => k.includes(sq.trim().toLocaleLowerCase('tr')))) && '—'}{hits === 0 && <span className="down"> · {t('nothing on this page', 'bu sayfada yok')}</span>}</div>}
+      </div>}
       {section === 'general' && <>
       <div className="panel" style={{ paddingTop: 6, paddingBottom: 6 }}>
         <Row label={t('Language', 'Dil')}><Seg value={settings.lang} options={[{ v: 'en', label: 'English' }, { v: 'tr', label: 'Türkçe' }]} onChange={(v) => setSettings({ ...settings, lang: v })} /></Row>
@@ -956,7 +1076,7 @@ function SettingsPage({ settings, setSettings, onImported, section }: { settings
               <div className="nm">{t(th.en, th.tr)}</div>
             </button>))}</div>
         </Row>
-        <Row label={t('Density', 'Yoğunluk')}><Seg value={ui.density} options={[{ v: 'compact', label: t('Compact', 'Sıkı') }, { v: 'normal', label: t('Normal', 'Normal') }, { v: 'comfortable', label: t('Comfortable', 'Rahat') }]} onChange={(v) => setUi({ density: v })} /></Row>
+        <Row label={t('Density', 'Yoğunluk')}><Seg value={ui.density} options={[{ v: 'compact', label: t('Compact Terminal', 'Sıkı Terminal') }, { v: 'normal', label: t('Balanced Professional', 'Dengeli Profesyonel') }, { v: 'comfortable', label: t('Comfortable Learning', 'Rahat Öğrenme') }]} onChange={(v) => setUi({ density: v })} /></Row>
         <Row label={t('Panels', 'Paneller')}>
           <div className="row">
             <Check checked={ui.inspector} onChange={(b) => setUi({ inspector: b })}>{t('Game inspector next to the game list (wide screens)', 'Oyun listesinin yanında inceleme paneli (geniş ekran)')}</Check>
@@ -994,7 +1114,7 @@ function SettingsPage({ settings, setSettings, onImported, section }: { settings
         <DiskBackups onRestore={(json) => doImport(json)} />
         <p className="faint" style={{ margin: 0, fontSize: 12 }}>{t('Also automatic: every answer is saved the moment it is given; all data is mirrored to a second local store (IndexedDB) every minute and restored from it if the main store is ever lost; the Windows app writes a daily backup file to disk (14 kept). Importing the same backup twice never duplicates anything.', 'Ayrıca otomatik: her cevap verildiği anda kaydedilir; tüm veriler dakikada bir ikinci bir yerel depoya (IndexedDB) kopyalanır ve ana depo kaybolursa oradan geri yüklenir; Windows uygulaması diske günlük yedek dosyası yazar (14 tanesi saklanır). Aynı yedeği iki kez içe aktarmak hiçbir şeyi çoğaltmaz.')}</p>
       </div>}
-      {section === 'general' && <Suspense fallback={null}><AiSettingsPanel /></Suspense>}
+      {section === 'general' && <Suspense fallback={null}><GameplaySettingsPanel /><AiSettingsPanel /></Suspense>}
       {section === 'general' && <div className="panel col">
         <div className="panel-h">{t('Privacy', 'Gizlilik')}</div>
         <p className="muted" style={{ margin: 0 }}>{t('Trading Interview makes no network requests: no analytics, tracking, telemetry, cloud sync or AI services. Fonts, maths rendering and images are bundled. The only way out is a link you click yourself (the YouTube videos open in your browser).', 'Trading Interview hiçbir ağ isteği yapmaz: analiz, izleme, telemetri, bulut senkronizasyonu veya yapay zekâ servisi yok. Yazı tipleri, matematik gösterimi ve görseller pakete dahil. Dışarı çıkmanın tek yolu kendiniz tıkladığınız bağlantılardır (YouTube videoları tarayıcınızda açılır).')}</p>
@@ -1023,17 +1143,24 @@ function DiskBackups({ onRestore }: { onRestore: (json: string) => void }) {
 }
 
 const KEY_ACTIONS: { id: string; en: string; tr: string; def: string }[] = [
-  { id: 'palette', en: 'Command palette', tr: 'Komut paleti', def: 'Ctrl+K' }, { id: 'ai', en: 'AI coach on this page', tr: 'Bu sayfada AI koç', def: 'Ctrl+J' }, { id: 'help', en: 'Shortcut list', tr: 'Kısayol listesi', def: '?' },
+  { id: 'palette', en: 'Command palette', tr: 'Komut paleti', def: 'Ctrl+K' }, { id: 'ai', en: 'AI Copilot on this page', tr: 'Bu sayfada AI Copilot', def: 'Ctrl+J' },
+  { id: 'search', en: 'Search', tr: 'Ara', def: 'Ctrl+F' }, { id: 'sidebar', en: 'Toggle sidebar', tr: 'Kenar çubuğunu aç/kapat', def: 'Ctrl+B|Alt+B' },
+  { id: 'settings', en: 'Settings', tr: 'Ayarlar', def: 'Ctrl+,' }, { id: 'help', en: 'Contextual help / shortcut list', tr: 'Bağlama göre yardım / kısayollar', def: 'F1|?' },
+  { id: 'back', en: 'Back', tr: 'Geri', def: 'Alt+ArrowLeft' }, { id: 'forward', en: 'Forward', tr: 'İleri', def: 'Alt+ArrowRight' },
+  { id: 'nextTab', en: 'Next tab', tr: 'Sonraki sekme', def: 'Ctrl+Tab' }, { id: 'prevTab', en: 'Previous tab', tr: 'Önceki sekme', def: 'Ctrl+Shift+Tab' },
+  { id: 'focus', en: 'Focus mode', tr: 'Odak modu', def: 'Ctrl+M|Alt+F' }, { id: 'restart', en: 'Restart game (press twice during a Reference run)', tr: 'Oyunu yeniden başlat (Referans oyununda iki kez basın)', def: 'Ctrl+R' },
   { id: 'home', en: 'Dashboard', tr: 'Kontrol paneli', def: 'Alt+H' }, { id: 'analytics', en: 'Performance overview', tr: 'Performans genel bakış', def: 'Alt+A' },
-  { id: 'plan', en: 'Daily plan', tr: 'Günlük plan', def: 'Alt+P' }, { id: 'mistakes', en: 'Mistake analysis', tr: 'Hata analizi', def: 'Alt+M' },
-  { id: 'continue', en: 'Continue training', tr: 'Antrenmana devam', def: 'Alt+C' }, { id: 'back', en: 'Back', tr: 'Geri', def: 'Alt+ArrowLeft' },
-  { id: 'focus', en: 'Focus mode', tr: 'Odak modu', def: 'Alt+F' }, { id: 'sidebar', en: 'Collapse sidebar', tr: 'Kenar çubuğunu daralt', def: 'Alt+B' },
-  { id: 'density', en: 'Cycle density', tr: 'Yoğunluğu değiştir', def: 'Alt+D' }, { id: 'lang', en: 'English / Türkçe', tr: 'English / Türkçe', def: 'Alt+L' },
+  { id: 'plan', en: 'Daily plan', tr: 'Günlük plan', def: 'Alt+P' }, { id: 'mistakes', en: 'Mistake review', tr: 'Hata incelemesi', def: 'Alt+M' },
+  { id: 'flash', en: 'Flashcard review', tr: 'Kart tekrarı', def: 'Alt+K' }, { id: 'continue', en: 'Continue training', tr: 'Antrenmana devam', def: 'Alt+C' },
+  { id: 'density', en: 'Cycle density', tr: 'Yoğunluğu değiştir', def: 'Alt+D' }, { id: 'glayout', en: 'Game layout: Focus / Professional / Terminal', tr: 'Oyun düzeni: Odak / Profesyonel / Terminal', def: 'Alt+G' }, { id: 'lang', en: 'English / Türkçe', tr: 'English / Türkçe', def: 'Alt+L' },
   { id: 'tab1', en: 'Game: Play tab', tr: 'Oyun: Oyna sekmesi', def: 'Alt+1' }, { id: 'tab2', en: 'Game: Rules tab', tr: 'Oyun: Kurallar sekmesi', def: 'Alt+2' },
   { id: 'tab3', en: 'Game: History tab', tr: 'Oyun: Geçmiş sekmesi', def: 'Alt+3' }, { id: 'dock', en: 'Game: rules alongside', tr: 'Oyun: kurallar yanda', def: 'Alt+R' },
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ id: `pin${n}`, en: `Favorite game ${n}`, tr: `Favori oyun ${n}`, def: `Ctrl+${n}` })),
 ];
-export const keyCombo = (e: KeyboardEvent) => { const k = e.key.length === 1 ? e.key.toUpperCase() : e.key; if (['Control', 'Alt', 'Shift', 'Meta'].includes(k)) return ''; return `${e.ctrlKey || e.metaKey ? 'Ctrl+' : ''}${e.altKey ? 'Alt+' : ''}${e.shiftKey && k.length > 1 ? 'Shift+' : ''}${/^Digit\d$/.test(e.code) && e.altKey ? e.code.slice(5) : k}`; };
-export const keyMap = (): Record<string, string> => { const m: Record<string, string> = {}; const custom = loadPrefs('keys', {} as Record<string, string>); for (const a of KEY_ACTIONS) m[custom[a.id] ?? a.def] = a.id; return m; };
+export const keyCombo = (e: KeyboardEvent) => { let k = e.key.length === 1 ? e.key.toLocaleUpperCase('en') : e.key;
+  // Turkish (or other) layouts: a modified key that produces a non-ASCII letter or an AltGr symbol is matched by its physical key
+  if ((e.ctrlKey || e.altKey || e.metaKey) && k.length === 1 && !/[A-Z0-9,.\/;'\[\]\-=`?]/.test(k)) { const m = /^Key([A-Z])$/.exec(e.code); if (m) k = m[1]; } if (['Control', 'Alt', 'Shift', 'Meta'].includes(k)) return ''; return `${e.ctrlKey || e.metaKey ? 'Ctrl+' : ''}${e.altKey ? 'Alt+' : ''}${e.shiftKey && k.length > 1 ? 'Shift+' : ''}${/^Digit\d$/.test(e.code) && e.altKey ? e.code.slice(5) : k}`; };
+export const keyMap = (): Record<string, string> => { const m: Record<string, string> = {}; const custom = loadPrefs('keys', {} as Record<string, string>); for (const a of KEY_ACTIONS) for (const c of (custom[a.id] ?? a.def).split('|')) m[c] = a.id; return m; };
 
 function KeysPage() {
   const t = useT();
@@ -1045,13 +1172,17 @@ function KeysPage() {
     window.addEventListener('keydown', h, true); return () => window.removeEventListener('keydown', h, true);
   }, [rec, custom]);
   const combo = (id: string) => custom[id] ?? KEY_ACTIONS.find((a) => a.id === id)!.def;
-  const clash = (id: string) => KEY_ACTIONS.some((a) => a.id !== id && combo(a.id) === combo(id));
+  const parts = (id: string) => combo(id).split('|').map((x) => x.trim().toLowerCase());
+  const clash = (id: string) => KEY_ACTIONS.some((a) => a.id !== id && parts(a.id).some((c) => parts(id).includes(c)));
+  // single keys without a modifier are used inside games (answers, choices, trading)
+  const GAME_KEYS = /^(?:[0-9a-z]|enter|numpadenter|escape|space|arrowup|arrowdown|arrowleft|arrowright|backspace|tab|-|\.|,|\/)$/;
+  const gameClash = (id: string) => parts(id).some((c) => GAME_KEYS.test(c));
   return (
     <div className="col" style={{ maxWidth: 760 }}>
       <h1>{t('Keyboard shortcuts', 'Klavye kısayolları')}</h1>
-      <p className="muted" style={{ margin: 0 }}>{t('Click Change, then press the new combination (Esc cancels). Enter, 1–4 and Esc inside games are fixed.', 'Değiştir’e tıklayın, sonra yeni tuş birleşimine basın (Esc iptal eder). Oyun içindeki Enter, 1–4 ve Esc sabittir.')}</p>
+      <p className="muted" style={{ margin: 0 }}>{t('Click Change, then press the new combination (Esc cancels). Inside games Enter / Numpad Enter submit, 1–9 and A–E pick a choice, Y/N and T/F answer, B/S/P buy, sell and pass, ↑/↓ step a number and Esc closes — those keys are fixed and are never taken while you type. Letters are matched as typed; a key that types a Turkish letter (ç, ğ, ı, ö, ş, ü) or an AltGr symbol is matched by its physical position.', 'Değiştir’e tıklayın, sonra yeni tuş birleşimine basın (Esc iptal eder). Oyunlarda Enter / Numpad Enter gönderir, 1–9 ve A–E seçeneği seçer, Y/N ve T/F cevaplar, B/S/P al, sat ve pas, ↑/↓ sayıyı değiştirir, Esc kapatır — bu tuşlar sabittir ve siz yazarken asla kullanılmaz. Harfler yazıldığı gibi eşleşir; Türkçe harf (ç, ğ, ı, ö, ş, ü) veya AltGr sembolü üreten tuş fiziksel konumuna göre eşleşir.')}</p>
       <div className="panel" style={{ padding: 0 }}><table className="t dense"><tbody>{KEY_ACTIONS.map((a) => (
-        <tr key={a.id}><td>{t(a.en, a.tr)}</td><td><kbd className={clash(a.id) ? 'down' : ''}>{rec === a.id ? t('press keys…', 'tuşlara basın…') : combo(a.id)}</kbd>{clash(a.id) && <span className="down" style={{ fontSize: 12, marginLeft: 6 }}>{t('used twice', 'iki kez kullanılmış')}</span>}</td>
+        <tr key={a.id}><td>{t(a.en, a.tr)}</td><td><kbd className={clash(a.id) ? 'down' : ''}>{rec === a.id ? t('press keys…', 'tuşlara basın…') : combo(a.id)}</kbd>{clash(a.id) && <span className="down" style={{ fontSize: 12, marginLeft: 6 }}>{t('used twice', 'iki kez kullanılmış')}</span>}{gameClash(a.id) && <span className="gold" style={{ fontSize: 12, marginLeft: 6 }}>{t('also a key inside games — add Ctrl or Alt', 'oyun içinde de kullanılan tuş — Ctrl veya Alt ekleyin')}</span>}</td>
           <td className="r"><button className="btn sm" onClick={() => setRec(a.id)}>{t('Change', 'Değiştir')}</button>{custom[a.id] && <button className="btn sm ghost" onClick={() => { const n = { ...custom }; delete n[a.id]; setCustom(n); savePrefs('keys', n); }}>{t('Default', 'Varsayılan')}</button>}</td></tr>
       ))}</tbody></table></div>
     </div>
