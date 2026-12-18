@@ -106,7 +106,7 @@ export default function AiPanel({ ctx, history, lang: appLang, onClose, openSett
   // another page can hand over a prompt (e.g. Brainteaser lab → "Ask the AI tutor")
   useEffect(() => { const take = () => { try { const p = sessionStorage.getItem('ti.aiPrompt'); if (p) { sessionStorage.removeItem('ti.aiPrompt'); setInput(p); setTimeout(() => (document.querySelector('.ai-input textarea') as HTMLTextAreaElement | null)?.focus(), 50); } } catch { /* ignore */ } }; take(); window.addEventListener('ti-ai-prompt', take); return () => window.removeEventListener('ti-ai-prompt', take); }, []);
   const sub = h1 || ctx.sub || '';
-  const title = ctx.kind === 'game' || !sub ? ctx.title : `${ctx.title} · ${sub}`;
+  const title = ctx.kind === 'game' || !sub || sub === ctx.title ? ctx.title : `${ctx.title} · ${sub}`;
   const thread = useMemo(() => threads.find((x) => x.id === activeId) ?? (mode === 'copilot' && activeId === null ? threads.filter((x) => x.mode === 'copilot' && x.ctxTitle === title).sort((a, b) => b.ts - a.ts)[0] : undefined), [threads, activeId, mode, title]);
   const msgs = thread?.msgs ?? [];
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [msgs.length, msgs[msgs.length - 1]?.content.length]);

@@ -904,3 +904,13 @@ button.tile.on { box-shadow: inset 0 -2px 0 var(--accent); }
 .app.in-game[data-glayout='terminal'] .choices .btn { min-height: 38px; font-size: 15px; }
 .ai-opts select.field { width: auto; max-width: 200px; height: 28px; padding: 2px 8px; font-size: 12.5px; }
 .ai-opts .seg button { padding: 3px 9px; }
+/* 3.0 mobile polish */
+.lab-grid > * { min-width: 0; }
+.lab-grid .formula, .lab-grid .katex-display { overflow-x: auto; overflow-y: hidden; }
+.lab-ctl .row { flex-wrap: nowrap; }
+.lab-ctl .row input.field { min-width: 0; flex: 1 1 64px; }
+@media (max-width: 760px) {
+  .bt-list { max-height: 34vh !important; }
+  .ai-drawer.ai-page { height: calc(100vh - 230px); min-height: 420px; }
+  .cur-grid { grid-template-columns: 1fr 1fr; }
+}

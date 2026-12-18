@@ -1,7 +1,7 @@
-name: Build Spread Desk (Android APK & Windows)
+name: Trading Interview — Android APK
 
-# Every push to main: run the tests, then build the Android APK and the Windows installer +
-# portable .exe in parallel and publish them together on one Releases page (newest = "Latest").
+# Every push to main: unit tests → build the signed APK → install and run it on an Android emulator
+# (smoke test with screenshots) → publish the APK on the Releases page (newest = "Latest").
 on:
   push:
     branches: [main]
@@ -15,79 +15,80 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERSION: 1.0.${{ github.run_number }}
+  VERSION: 3.0.${{ github.run_number }}
 
 jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
         env: { ELECTRON_SKIP_BINARY_DOWNLOAD: 1 }
-      - run: npm run typecheck
-      - run: npm test
-
-  prepare:
-    needs: test
-    runs-on: ubuntu-latest
-    steps:
-      - name: Create draft release
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          gh release view "v${VERSION}" -R "${{ github.repository }}" >/dev/null 2>&1 || \
-          gh release create "v${VERSION}" -R "${{ github.repository }}" --draft --target "${{ github.sha }}" \
-            --title "Spread Desk ${VERSION}" --notes "Android: open the .apk on the phone and allow installing unknown apps if asked; updates install over the previous version and keep your history. Windows Setup installs per user (no admin); the portable .exe runs without installing. Windows builds are not code-signed: SmartScreen → More info → Run anyway."
+      - run: npx tsc --noEmit -p .
+      - run: npx vitest run
 
   android:
-    needs: prepare
+    needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
         env: { ELECTRON_SKIP_BINARY_DOWNLOAD: 1 }
-      - run: npm run build
+      - run: npx vite build
       - run: npx cap sync android
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21, cache: gradle }
-      - uses: android-actions/setup-android@v4
+      - uses: android-actions/setup-android@v3
       - name: Build signed APK
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon --stacktrace
-      - run: cp android/app/build/outputs/apk/release/app-release.apk "SpreadDesk-${VERSION}.apk"
-      - name: Upload
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release upload "v${VERSION}" "SpreadDesk-${VERSION}.apk" --clobber -R "${{ github.repository }}"
+      - run: cp android/app/build/outputs/apk/release/app-release.apk "TradingInterview-${VERSION}.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: "TradingInterview-*.apk", retention-days: 30 }
 
-  windows:
-    needs: prepare
-    runs-on: windows-latest
+  emulator-test:
+    needs: android
+    runs-on: ubuntu-latest
     timeout-minutes: 40
-    defaults: { run: { shell: bash } }
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - run: npm run dist:win -- --publish never -c.extraMetadata.version=${VERSION}
-      - run: |
-          cp release/*-portable.exe "SpreadDesk-${VERSION}-Windows.exe"
-          cp release/*-setup.exe "SpreadDesk-${VERSION}-Windows-Setup.exe"
-      - name: Upload
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release upload "v${VERSION}" SpreadDesk-*-Windows.exe SpreadDesk-*-Windows-Setup.exe --clobber -R "${{ github.repository }}"
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk }
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and run on emulator (Android 14)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash scripts/emulator-smoke.sh "$(ls TradingInterview-*.apk | head -1)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: emulator-smoke, path: smoke/ }
 
-  publish:
-    needs: [android, windows]
+  release:
+    needs: emulator-test
     runs-on: ubuntu-latest
     steps:
-      - name: Publish the release
+      - uses: actions/download-artifact@v4
+        with: { name: apk }
+      - name: Publish
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release edit "v${VERSION}" --draft=false --latest -R "${{ github.repository }}"
+        run: |
+          gh release create "v${VERSION}" TradingInterview-*.apk -R "${{ github.repository }}" --latest \
+            --title "Trading Interview ${VERSION} (Android)" \
+            --notes "Open the .apk on the phone and allow installing unknown apps if asked. Updates install over the previous version and keep your progress. This build passed install-and-launch on an Android 14 emulator (phone and fold-size screenshots in the run's emulator-smoke artifact)."

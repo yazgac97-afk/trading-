@@ -430,7 +430,7 @@ export function BrainteaserLab({ askAi, openQuestion }: { askAi?: (prompt: strin
       <h1>{t('Brainteaser lab', 'Bulmaca laboratuvarı')}</h1>
       <p className="muted" style={{ margin: 0 }}>{t('Write your hypothesis first, then open help one level at a time: hint, the tools that apply, the first step, the full solution. A teaser solved after opening the full solution is marked “review later”.', 'Önce hipotezinizi yazın, sonra yardımı birer seviye açın: ipucu, uygulanacak araçlar, ilk adım, tam çözüm. Tam çözüm açıldıktan sonra çözülen bulmaca “tekrar bakacağım” olarak işaretlenir.')}</p>
       <div className="lab-grid">
-        <div className="col panel" style={{ maxHeight: '75vh', overflow: 'auto', padding: 8 }}>
+        <div className="col panel bt-list" style={{ maxHeight: '75vh', overflow: 'auto', padding: 8 }}>
           <input className="field" placeholder={t('Search teasers', 'Bulmacalarda ara')} value={qtext} onChange={(e) => setQtext(e.target.value)} />
           <div className="seg sm">{([['all', t('All', 'Tümü')], ['open', t('Not solved', 'Çözülmemiş')], ['review', t('Review', 'Tekrar')]] as const).map(([v, l]) => <button key={v} className={filterS === v ? 'on' : ''} onClick={() => setFilterS(v)}>{l}</button>)}</div>
           <span className="faint">{list.length} / {BTS.length} · {t('solved', 'çözülen')} {BTS.filter((x) => m[x.id]?.s === 'solved').length}</span>
