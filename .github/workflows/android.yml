@@ -41,8 +41,7 @@ jobs:
           KEYSTORE_B64: ${{ secrets.TMG_KEYSTORE_B64 }}
         run: |
           if [ -z "$KEYSTORE_B64" ]; then echo "::warning::Secrets TMG_KEYSTORE_B64 / TMG_STORE_PASSWORD are not set: this APK is signed with a temporary debug key. Add the two secrets so every build uses the same key and updates install over the old version."; exit 0; fi
-          echo "$KEYSTORE_B64" | tr -d ' 
-' | base64 -d > android/app/tmg-release.keystore
+          echo "$KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > android/app/tmg-release.keystore
       - id: apk
         name: Build APK
         working-directory: android
