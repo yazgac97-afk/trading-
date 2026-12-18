@@ -1,0 +1,79 @@
+# Spread Desk — Professional Upgrade Checkpoint
+
+Source of truth for the "Comprehensive Professional Upgrade" brief (15 Dec 2026).
+Project: /home/claude/app (src/, build.mjs → dist/index.html). Desktop wrapper: /home/claude/desk (Electron). Android project: /home/claude/spread-desk-repo (Capacitor, local only — do NOT publish).
+
+## Constraints from the brief
+- Upgrade existing app; never remove features or user data (localStorage keys `tdk.*` must stay compatible).
+- No publishing, no repo upload, no telemetry. AI off by default; only on explicit request.
+- Do not hard-code unverified model IDs (fetch model list from the API at runtime).
+- Do not claim equivalence to unavailable footage (Response Conflict video not transferable).
+
+## Phase status (updated 15 Dec 2026, v1.1)
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Audit of all 40 games | done for start/input/quit on every game (e2e, seeded); deep per-game math audit: see checklist |
+| 2 | Design tokens, density, terminal workspace (nav / sortable watchlist / detail / bottom panel, collapsible + resizable + saved), command palette Ctrl+K, favourites, recent, status bar, card view kept | done |
+| 3 | Market: ex-ante decision classification (4 labels + correct pass / missed edge) | done: Card, Dice, ETF Arbitrage, Higher/Lower, Trading Game. Event Contracts uses calibration, Betting Board uses +EV/−EV per board |
+| 4 | Cognitive RT: mean/median/P90/P95/SD, premature presses, anticipations <150 ms, fatigue, per-condition table | done for Task Switch, Response Conflict; Math/numeric engine shows RT + "correct but slow" |
+| 5 | Numerical: custom operand ranges, ×0/×1/×10/÷1 exclusion, %/squares/roots/approx, shortcut library on wrong answers, touch keypad, mistakes logged | done (Math Trainer + shared engine) |
+| 6 | Trading education: Futures conventions lesson; Options theta/ATM shortcut + synthetics/conversion/reversal; ETF creation-redemption cost band; Prediction binary Kelly; 5 new drill generators | done (lessons appended at the end so saved lesson progress is unchanged) |
+| 7 | AI: off by default, offline mode, model list from /v1/models (nothing hard-coded), depth, 10 quick actions, per-game threads, strict assessment mode, error handling 401/404/429/5xx/timeout/network, interview types × levels, dock/resize/minimise, Electron safeStorage key | done; mocked tests pass |
+| 8 | Analytics page, Daily Training plans 5/10/15/30/60/custom with reasons, Mistake Review | done |
+| 9 | Z Fold: responsive workspace, keypad, resize keeps game state (tested 380↔884 px) | done |
+| 10 | Tests: test/run_unit.py (44 unit), test/e2e.py (72 e2e) | done |
+| 11 | Windows zip rebuild; Android: no SDK here, project kept local only, never pushed | see report |
+
+## Security / privacy implemented
+- CSP in index.html: connect-src only https://api.anthropic.com; Electron blocks every other request and navigation; no telemetry code anywhere.
+- API key: Electron safeStorage (OS-encrypted) via preload bridge; browser fallback localStorage on device only; excluded from backups/imports; header-only (test verifies).
+- Backup: export JSON, import merge with dedupe, restore point, integrity check, schema v2 migration (auto restore point before migrating).
+
+## Per-game audit checklist (Phase 1)
+Legend: ✓ verified · ⚠ issue found/fixed · … pending
+Market: trading-game …, card-game …, dice-game …, etf-arb …, event-contracts …, higher-lower …, betting-board …, fermi-est …
+Cognitive: task-switch …, response-conflict …, pincode …, cube-folding …, code-match …, grid-recall …, intercept …, hold-fire …, signal-odds …, box-search …, dial-lock …, shape-match …, multitasking …, trust-game …, hidden-rules …, build-pattern …, target-number …, pump …, skyline …, mystery-figure …, sweet-spot …, inductive …
+Numerical/Prob/Est: math-trainer …, sequence-trainer …, fractions …, scale-weights …, prob-trainer …, fermi-questions …
+Trading: futures-basis …, options-mm …, etf-mm …, prediction-mm …
+
+## Known issues / next actions
+- Response Conflict: the reference video (417 MB) could not be transferred; the game follows the notes from other recordings. It is internally consistent (tested) but not claimed to be identical to TraderMath.
+- Windows .exe not runnable in this Linux sandbox: needs a real Windows check.
+- Android APK: this sandbox cannot reach dl.google.com / Gradle / Maven (blocked by network policy). Meanwhile dist/index.html runs offline in the phone browser. APK needs Android SDK on Eray's machine (npx cap sync android && gradlew assembleDebug), nothing is uploaded.
+
+
+## v1.4 — Advanced Professional Upgrade (2026-12-16)
+Done:
+- KaTeX bundled locally (fonts inlined, no network); mathify() for lessons/guides/AI answers.
+- Academy lobby for all 40 games: Overview / Play / How to play / Interactive tutorial / Watch & learn* / Rules (20 questions, rows 17–18 from engine) / Scoring* / Strategies (4 levels) / Mathematics* / Practice / Performance / History / AI Coach. (*where the game has them)
+- Layout: left config, centre tabs, right stats-mastery-recommendations, bottom quick reference; resizable, collapsible, swappable, saved. Focus mode.
+- Full guides (custom 8-step tutorial, demos with 0.25–2x and take-control, scoring calculator using engine functions, what-if simulators): Response Conflict, ETF Arbitrage, Card Game.
+- Guide-driven 8-step tutorial + readiness quiz (options shuffled) for the other 37 games: src/guides/market.js, cog.js, num.js. Rule texts checked against engines; corrections: Target Number timeout = 0 (only Skip −1).
+- Response Conflict: training modes, full analysis (omissions, mean/median/P90/P95/SD, conflict & switch cost, PES with n≥3 guard), charts, wrong-trial replay, exact-stimulus practice.
+- Practice sandbox separate from stats ('prac.<id>'); tutorial state 'tut.<id>'; mastery levels with transparent criteria; skills dashboard (11 skills).
+- App icon: Penrose triangle + "GAMES" (desk/icon.ico, icon.png; exe icon + version info embedded via resedit; favicon + top bar).
+Tests: unit 44/44, e2e 72/72, academy 25/25, all-40-games tab/tutorial sweep with no page errors.
+Remaining (next iterations): animated demos for the 37 guide-driven games; Mental Math Academy 100-question presets; 35 lessons to 17-element format; personalised sessions with goals; retention curves; Android APK (Google/Gradle hosts blocked here).
+
+## v1.5 — "Complete application redesign & advanced UX" brief (17 Dec 2026). Name stays **Trader Math Games**.
+Backup before work: /home/claude/backup-v1.4-202612171002.tgz
+| Area | Status |
+|---|---|
+| Fonts (Inter UI, IBM Plex Sans learning, JetBrains Mono numbers, Roboto) bundled as woff2 data URIs, selectable; global/question/number/learning size, weight, line height (prefs.js) | done |
+| Themes: TT Dark/Black/Blue Grid/Slate/Light, Classic, Graphite, OLED, Bloomberg-style, High Contrast, Custom (accent/bg/panel/text/border/good/bad) via CSS tokens; chart palettes (incl. colour-blind) | done |
+| Sidebar (nav.js): 5 groups, collapsible, search, pins Ctrl+1–9, recent, drag reorder, icon-only/hidden, width grip, breadcrumbs, back/forward | done |
+| Ctrl+K palette (games, modes, lessons, formulas, shortcuts, settings, commands) | done |
+| Central keyboard manager (keys.js): default map, customise, conflicts, reserved keys, import/export, reference panel, TR Q/F by key code | done |
+| Universal answer engine (answer.js): Enter/NumpadEnter, instant choice, fixed length, typing pause (incomplete input never submitted), manual; no duplicate/held-key submits; autofocus; feedback durations; explanations; pause; hints; resume snapshots; info bar with selectable stats; progress grid; adaptive difficulty with stated reason | done for all question/answer games (numerical, probability, Fermi, trainer drills/case) |
+| Lobby regrouped OVERVIEW / LEARN / PRACTICE / ANALYZE / AI COACH; practice modes (guided, hint, unlimited, timed, weakness, custom) | done |
+| Dashboard widgets (move/resize/hide, saved); game library grid/table/list, filters, sort, right-click menu | done |
+| Learning centre: 22 mental-math shortcuts + divisibility 2–20 (19 rules, proofs, try-it); 16 formulas × 12 facets, KaTeX, depth SHORT/MEDIUM/LONG/XL, exercises, 5 live visualisations | done |
+| New game: Divisibility Rules 2–20 (Y/N or quotient, adaptive) with full guide | done |
+| Mistake notebook (inferred vs manual categories, repeat/similar/explain/shortcut/flashcard, mastery needs 3 correct on 2 days) | done |
+| Flashcards SRS (transparent schedule, 15 new/day, seeded decks) | done |
+| Custom training builder + 7 presets, playlists | done |
+| Interview simulator (7 formats, strict exam, separate history, comparison, recommendations; labelled as practice formats, not company tests) | done |
+| Analytics v2, skill map, sessions + replay, records, mastery | done |
+| Settings centre: searchable, 13 categories, explanation per setting, reset per setting/category/all | done |
+| Detachable/floating OS windows for panels | NOT done (single-window Electron; panels dock/resize/hide only) |
+| Tests: unit 53, e2e (updated to new UI), academy, ux.py 39 (keyboard-only, auto-submit modes, resume, fold, TR, 380 px) | see report |

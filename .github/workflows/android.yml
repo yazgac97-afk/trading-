@@ -1,0 +1,71 @@
+name: Build Trader Math Games APK
+
+# Every push to main builds the Android app (Capacitor) and replaces the "latest" release with the new APK.
+# With the secrets TMG_KEYSTORE_B64 and TMG_STORE_PASSWORD set, every APK is signed with the same key, so each new
+# version installs over the previous one and keeps all local progress. Without them a debug-signed APK is published. This repository is private; the app is for personal use only.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - id: java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - id: sdk
+        name: Android SDK (preinstalled on GitHub runners)
+        run: |
+          test -d "$ANDROID_HOME" || { echo "::error::No Android SDK on the runner"; exit 1; }
+          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
+      - id: web
+        name: Build the web app and copy it into Android
+        run: |
+          set -o pipefail
+          ( npm ci && node build.mjs && cp dist/index.html www/index.html && npx cap sync android ) 2>&1 | tee web.log || { tail -n 25 web.log | sed 's/^/::error::/'; exit 1; }
+      - id: sign
+        name: Signing key (repository secrets)
+        env:
+          KEYSTORE_B64: ${{ secrets.TMG_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "::warning::Secrets TMG_KEYSTORE_B64 / TMG_STORE_PASSWORD are not set: this APK is signed with a temporary debug key. Add the two secrets so every build uses the same key and updates install over the old version."; exit 0; fi
+          echo "$KEYSTORE_B64" | tr -d ' 
+' | base64 -d > android/app/tmg-release.keystore
+      - id: apk
+        name: Build APK
+        working-directory: android
+        env:
+          TMG_STORE_PASSWORD: ${{ secrets.TMG_STORE_PASSWORD }}
+          TMG_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          if [ -f app/tmg-release.keystore ] && [ -n "$TMG_STORE_PASSWORD" ]; then TASK=assembleRelease; OUT=app/build/outputs/apk/release/app-release.apk; else TASK=assembleDebug; OUT=app/build/outputs/apk/debug/app-debug.apk; fi
+          ./gradlew $TASK --no-daemon --console=plain > ../gradle.log 2>&1 || { grep -E "error|Error|FAILURE|What went wrong|> " ../gradle.log | tail -n 30 | sed 's/^/::error::/'; exit 1; }
+          cp "$OUT" ../Trader-Math-Games.apk
+          ls -la ../Trader-Math-Games.apk
+      - name: Which step failed
+        if: failure()
+        run: echo "::error::steps — java=${{ steps.java.outcome }} sdk=${{ steps.sdk.outcome }} web=${{ steps.web.outcome }} sign=${{ steps.sign.outcome }} apk=${{ steps.apk.outcome }}"
+      - name: Publish "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          BUILD=$(date -u +%Y.%m.%d)-${{ github.run_number }}
+          gh release delete latest --repo "$REPO" --yes --cleanup-tag || true
+          gh release create latest Trader-Math-Games.apk --repo "$REPO" --target "${{ github.sha }}" --latest \
+            --title "Trader Math Games $VER — Android ($BUILD)" \
+            --notes "Trader Math Games $VER, Android APK (build $BUILD). Telefonda Trader-Math-Games.apk dosyasını indirip aç; ilk kurulumda 'bilinmeyen kaynaklara izin ver' sorulur. Sonraki sürümler eskisinin üzerine kurulur, ilerleme ve ayarlar korunur. Tüm veriler telefonda kalır; AI varsayılan kapalı. Kişisel kullanım içindir."
