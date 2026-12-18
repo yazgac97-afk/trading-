@@ -4,7 +4,7 @@
   'use strict';
   const U = G.U, t = k => G.t(k), UI = G.UI; const $ = (s, el = document) => el.querySelector(s);
   const T = () => G.LANG.ui === 'tr';
-  const W = G.WS = {}; G.VERSION = '3.0.0';
+  const W = G.WS = {}; G.VERSION = '3.1.0';
   // ---------------------------------------------------------------- information architecture
   // [key, icon, route] — labels come from i18n (nav_<key>), descriptions from navd_<key>
   W.GROUPS = [

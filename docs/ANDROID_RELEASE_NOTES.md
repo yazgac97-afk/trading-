@@ -1,6 +1,8 @@
-**Trader Math Assessments 3.0.0 — Android**
+**Trader Math Assessments 3.1.0 — Android**
 
-Same app as the Windows 3.0.0 build, packaged for Android 8.0+ (Galaxy Z Fold: the outer screen uses the phone layout, the inner screen the tablet layout; folding/unfolding does not restart the app or lose an answer in progress).
+New in 3.1.0: every number, fraction, percentage and operator in questions, options, feedback and explanations is typeset as mathematics (KaTeX); new theme *Paper Red (Tradermath-style)* in Settings › Appearance; several question-generator fixes (see `docs/CHANGELOG.md`).
+
+Same app as the Windows 3.1.0 build, packaged for Android 8.0+ (Galaxy Z Fold: the outer screen uses the phone layout, the inner screen the tablet layout; folding/unfolding does not restart the app or lose an answer in progress).
 
 **Install:** download the `.apk` below on the phone → open it → allow "Install unknown apps" for your browser / file manager when Android asks.
 

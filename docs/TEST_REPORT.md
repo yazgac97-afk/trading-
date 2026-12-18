@@ -1,3 +1,10 @@
+# 3.1.0 ek testleri (18 Aralık 2026)
+- `node tests/automath_suite.js 60`: 156 üretici × 60 örnek, 54.804 metin; üreticilerin yazdığı 24.037 formül ve otomatik dizilen 42.924 sayı/ifade KaTeX ile hata modunda derlendi: **0 hata**.
+- `python3 tests/e2e/automath3.py` (Chromium, Paper Red tema): 156 üretici × 5 soru gerçek test ekranında çizildi: 2.662 otomatik formül; **düz yazı olarak kalan sayı: 0 üretici**; dizme süresi medyan 0,40 ms, p95 1,40 ms; sayfa hatası yok.
+- `node tests/gen_suite.js 300`: 119.400 soru, 416 kontrol, **0 hata** (şık tekrar kontrolü artık değer bazlı; bu kontrol 2 gerçek üretici hatasını yakaladı, ikisi de düzeltildi).
+- `node tests/answer_suite.js`: 71/71. `python3 tests/e2e/keyboard3.py`: 25/25. `python3 tests/e2e/smoke3.py`: hata yok. `python3 tests/e2e/playall.py`: 75/76 (Shape Coach yalnızca adım bütçesi nedeniyle; önceki sürümde ayrıca tam oynatılıp geçti), 0 sayfa hatası.
+- Görsel: Paper Red temada sayısal giriş, çoktan seçmeli, kesirli şıklar, denklem sistemi, gezinmeli test, koç geri bildirimi + açıklama, ABC, Multitasking ve lobby ekran görüntüleri kayıt kareleriyle karşılaştırıldı.
+
 # Trader Math Assessments 3.0.0 — gerçekten çalıştırılan testler (17 Aralık 2026)
 
 Yalnızca bu oturumda çalıştırılan testler listelenmiştir.

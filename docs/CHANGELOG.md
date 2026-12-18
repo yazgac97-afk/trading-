@@ -1,3 +1,26 @@
+# Trader Math Assessments — 3.1.0 (18 Aralık 2026)
+
+## Her sayı matematik olarak dizilir
+- Yeni `core/automath.js`: soru metinlerinde, şıklarda, geri bildirimde, ipuçlarında, açıklamalarda, kartlarda ve laboratuvar alıştırmalarında düz yazı olarak kalan **her sayı ve matematik sembolü** KaTeX ile dizilir:
+  - sayılar (`1,250` → binlik ayraçlı, `.5` → `0.5`), negatif/pozitif işaretler, yüzdeler, derece, para birimleri ($ £ €),
+  - **kesirler** `3/4` → kesir çizgili $\frac{3}{4}$, `½ ¼ ¾ …` karakterleri; `12/03/2025` gibi zincirler ve `50/50` olduğu gibi kalır,
+  - işlemler ve ilişkiler tek ifade olarak: `83 × 90 = ?`, `X > Y`, `2^10`, `p < 0.50`, `E[X] = 3.5`, `P(A | B)`, `Var(X)`, oranlar `3:2`,
+  - birim ve sıra ekleri: `30kg`, `2.5m`, `10x`, `29th` → sayı matematik, ek yazı olarak; `1-6` → `1–6` aralığı.
+- Düğmeler, saatler, tuş rozetleri, tablolar ve istatistikler dokunulmadan kalır. Ayarlar › Görünüm › “Tüm sayıları matematik olarak diz” ile kapatılabilir (varsayılan açık).
+- Generatörlerin kendi yazdığı `$…$` formülleri de artık her sürümde derlenerek test ediliyor.
+
+## Yeni tema: Paper Red (Tradermath-style)
+- Renkler senin ekran kayıtlarındaki karelerden piksel olarak ölçüldü (siteye gidilmedi): sayfa `#F4F0ED`, şık/giriş zemini `#FBFAF8`, giriş çerçevesi `#CAC6C3`, metin `#2D2926`, formül mürekkebi `#0A0603`, ikincil `#6F6765`, başlık grisi `#817D7A`, koyu kırmızı düğme `#9C1406`, logo kırmızısı `#D31D08`, süre çubuğu `#E63A26` / `#FFEAE3`, seçili şık `#FEECEC` + `#F3A097` çerçeve.
+- Kayıtlardaki tipografi: serif başlıklar (Source Serif 4, uygulamaya gömülü), sayaç ve düğmelerde monospace, gövdede sans, tüm sayılarda KaTeX; hap biçimli koyu kırmızı “Submit” düğmesi, yuvarlak harf rozetli kâğıt kartı şıklar.
+- Tema seçicide “Paper Red (Tradermath-style)”; diğer temalara dönünce eski görünüm aynen geri gelir.
+
+## Bulunan ve düzeltilen soru hataları
+- Metin içindeki **$ para birimi** (“borrow $250 with…”) KaTeX tarafından formül başlangıcı sanılıp sonraki `$`'a kadar olan cümleyi formül olarak diziyordu (mk_compound, mk_ratio, mk_simple, mk_margin, ctc_commission, ctc_discount, ctc_shares, cm_ruin). Artık para tutarları ayrı küçük formül olur; gerçek formüllere dokunulmaz.
+- mk_venn: aday sayıları ondalıklı çıkabiliyordu (64.333…). Düzeltildi.
+- ctc_discount: fiyatta kayan nokta gürültüsü (121.20000000000002). Düzeltildi.
+- Bouncy-castle iş hızı sorusu (SIG Problem Solving): bazı sayı kombinasyonlarında cevap 270215977642229730 dakika gibi anlamsız bir sayı oluyordu. Artık yalnızca 10–1000 dakika arası tam sayı cevaplı sorular üretiliyor.
+- dv_dicesum: aynı değerdeki iki şık (5/36 ve 5/36) gelebiliyordu. Şık tekrar kontrolü artık metne değil **değere** bakıyor.
+
 # Trader Math Assessments — 3.0.0 (17 Aralık 2026)
 
 Önceki sürüm: 2.3.0 (git etiketi `v2.3.0`, yedek arşivi `backups/oa-v2.3.0-20261217-1007.tgz`).

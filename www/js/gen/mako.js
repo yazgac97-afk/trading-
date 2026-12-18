@@ -186,7 +186,7 @@
   });
 
   def('mk_venn', 'Sets', () => {
-    const N = U.pick([60, 80, 100, 120]); const a = U.ri(N / 3, N * 0.7 | 0), b = U.ri(N / 3, N * 0.7 | 0); const nei = U.ri(2, 15); const both = a + b - (N - nei); if (both < 1 || both > Math.min(a, b)) return GEN_RETRY('mk_venn');
+    const N = U.pick([60, 80, 100, 120]); const a = U.ri(Math.ceil(N / 3), N * 0.7 | 0), b = U.ri(Math.ceil(N / 3), N * 0.7 | 0); const nei = U.ri(2, 15); const both = a + b - (N - nei); if (both < 1 || both > Math.min(a, b)) return GEN_RETRY('mk_venn');
     return mcqNum(`In a group of ${N} candidates, ${a} passed the maths section and ${b} passed the logic section. ${nei} did neither.<br><br>How many did both?`, both, () => U.pick([both + nei, a + b - N, both - 2, both + 3, nei]), 5, String, { sol: `$${a}+${b}-x = ${N}-${nei}$ ⇒ $x = ${both}$.` });
   });
 

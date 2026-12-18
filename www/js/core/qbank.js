@@ -31,7 +31,10 @@
       if (!Array.isArray(q.options) || q.options.length < 2) errs.push('fewer than 2 options');
       else {
         if (!(q.answer >= 0 && q.answer < q.options.length)) errs.push('answer index out of range');
-        const norm = q.options.map(o => q.optStyle === 'img' ? o : strip(o).toLowerCase());
+        // options are compared by value as well as text: "$\frac5{36}$" and "$\frac{5}{36}$", or "0.50" and "0.5", are the same option
+        const canon = o => { let t = strip(o).toLowerCase().replace(/\$/g, '').replace(/\\[dt]?frac\s*(?:\{([^{}]+)\}|(\d))\s*(?:\{([^{}]+)\}|(\d))/g, (_, a, b, c, d) => `(${a || b})/(${c || d})`).replace(/\s+/g, '');
+          if (/^[-+]?[\d.()/]+$/.test(t) && /\d/.test(t)) { try { const v = Function('"use strict";return (' + t + ')')(); if (isFinite(v)) return 'v:' + (+v.toPrecision(12)); } catch (e) { } } return t; };
+        const norm = q.options.map(o => q.optStyle === 'img' ? o : canon(o));
         if (new Set(norm).size !== norm.length) errs.push('duplicate options');
       }
     } else if (q.kind === 'typed') {
@@ -42,7 +45,29 @@
   };
 
   // ---------- normalise a freshly generated question into a serialisable instance ----------
+  // A "$" that opens currency ("borrow $250 with …") is not a math delimiter: it would pair with the next "$" and typeset
+  // the prose in between. Currency amounts become small formulas ($\$250$); real $…$ formulas are left untouched.
+  const prose = c => /\b[a-zA-Z]{4,}\b/.test(c.replace(/\\text\{[^}]*\}|\\operatorname\{[^}]*\}|\\[a-zA-Z]+/g, ' ')) || /[.!?]\s+[A-Z]/.test(c);
+  QB.fixCurrency = s => {
+    if (typeof s !== 'string' || s.indexOf('$') < 0) return s;
+    let out = '', i = 0; const n = s.length;
+    const nextDollar = k => { for (let j = k; j < n; j++) { if (s[j] === '\\') { j++; continue; } if (s[j] === '$') return j; } return -1; };
+    while (i < n) {
+      const c = s[i];
+      if (c === '\\') { out += s.slice(i, i + 2); i += 2; continue; }
+      if (c !== '$') { out += c; i++; continue; }
+      if (s[i + 1] === '$') { const j = s.indexOf('$$', i + 2); if (j > 0) { out += s.slice(i, j + 2); i = j + 2; continue; } }
+      const j = nextDollar(i + 1);
+      if (j > i + 1) { const inner = s.slice(i + 1, j); if (!prose(inner) && !/^\d[\d,.]*\s+[a-zA-Z]/.test(inner) && !/\s$/.test(inner) && !/^\d[\d,.]*[,;]\s/.test(inner)) { out += s.slice(i, j + 1); i = j + 1; continue; } }
+      const m = /^\$(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)/.exec(s.slice(i));
+      if (m) { out += '$\\$' + m[1].replace(/,(?=\d{3})/g, '{,}') + '$'; i += m[0].length; continue; }
+      out += '\\$'; i++;
+    }
+    return out;
+  };
   QB.normalise = (q, meta) => {
+    q.q = QB.fixCurrency(q.q); if (q.sol) q.sol = QB.fixCurrency(q.sol);
+    if (Array.isArray(q.options) && q.optStyle !== 'img') q.options = q.options.map(QB.fixCurrency);
     if (q.check && !q.chk) q.chk = q.check.spec || null;
     delete q.check;
     q.family = q.family || q.gen || meta.family;

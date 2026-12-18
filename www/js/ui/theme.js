@@ -14,6 +14,8 @@
     'tt-slate': { name: 'TT Slate', dark: true, c: Object.assign({}, TT, { bg: '#1A1D21', bg2: '#1F2328', panel: '#262B31', phead: '#30363E', grid: '#22262B', line: '#3E454F', muted: '#AEB6C1', dim: '#8B94A0', sel: '#2E4560' }) },
     'tt-light': { name: 'TT Light', dark: false, c: { bg: '#E9ECF0', bg2: '#F1F3F6', panel: '#FFFFFF', phead: '#DDE2E8', grid: '#F7F8FA', line: '#C5CCD5', text: '#14181D', muted: '#4D5866', dim: '#6B7684', accent: '#B36B00', bid: '#1F64D1', ask: '#C42235', good: '#0E8A5C', bad: '#C8283B', sel: '#D3E2F5', focus: '#2F6FD6', timer: '#B36B00', prog: '#1F64D1', c1: '#B36B00', c2: '#1F64D1', c3: '#0E8A5C', c4: '#C42235' } },
     'amber': { name: 'Bloomberg-inspired Amber', dark: true, c: Object.assign({}, TT, { bg: '#000000', bg2: '#070604', panel: '#0E0C08', phead: '#1E1A10', grid: '#080705', line: '#3A3220', text: '#FFB000', muted: '#D8A040', dim: '#A57D35', accent: '#FFB000', bid: '#4FA3FF', ask: '#FF5F4A', good: '#3FD08F', bad: '#FF5F4A', sel: '#2C2410', focus: '#FFB000', timer: '#FFB000', prog: '#FFB000' }) },
+    // colours sampled from the user's own screen recordings of the Tradermath practice tests (paper background, deep-red actions)
+    'tm-paper': { name: 'Paper Red (Tradermath-style)', dark: false, skin: 'tm', c: { bg: '#F4F0ED', bg2: '#EFEAE6', panel: '#FBFAF8', phead: '#F1ECE8', grid: '#F8F5F2', line: '#E4DDD8', text: '#2D2926', muted: '#6F6765', dim: '#817D7A', accent: '#D31D08', bid: '#9C1406', ask: '#D31D08', good: '#2E7D4F', bad: '#C0261A', sel: '#FEECEC', focus: '#E8796C', timer: '#E63A26', prog: '#E63A26', c1: '#D31D08', c2: '#2D2926', c3: '#2E7D4F', c4: '#9C1406' } },
     'mono': { name: 'Monochrome', dark: true, c: { bg: '#111111', bg2: '#161616', panel: '#1C1C1C', phead: '#272727', grid: '#181818', line: '#3A3A3A', text: '#EDEDED', muted: '#B0B0B0', dim: '#8A8A8A', accent: '#FFFFFF', bid: '#D0D0D0', ask: '#9A9A9A', good: '#FFFFFF', bad: '#8C8C8C', sel: '#333333', focus: '#FFFFFF', timer: '#FFFFFF', prog: '#BBBBBB', c1: '#FFFFFF', c2: '#BBBBBB', c3: '#888888', c4: '#555555' } },
   };
   const DEF_FONT = { family: 'Roboto, Helvetica Neue, Arial, sans-serif', mono: 'Roboto, Helvetica Neue, Arial, sans-serif', size: 14, row: 26 };
@@ -37,6 +39,7 @@
     st.setProperty('--shadow', TH.isDark() ? '0 1px 0 rgba(255,255,255,.02), 0 6px 18px rgba(0,0,0,.35)' : '0 1px 2px rgba(0,0,0,.06), 0 6px 16px rgba(20,30,40,.08)');
     st.setProperty('--font', f.family); st.setProperty('--mono', f.mono); st.setProperty('--fs', (f.size || d.fs) + 'px'); st.setProperty('--row', (d.row) + 'px'); st.setProperty('--pad', d.pad + 'px');
     document.documentElement.dataset.theme = TH.isDark() ? 'dark' : 'light'; document.documentElement.dataset.density = TH.density();
+    const pr = P[TH.current()]; if (pr && pr.skin) document.documentElement.dataset.skin = pr.skin; else delete document.documentElement.dataset.skin;
     const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = c.bg;
   };
   TH.set = id => { SS('oa2.theme', id); TH.apply(); };

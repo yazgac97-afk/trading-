@@ -12,7 +12,7 @@
   const t = k => G.t(k);
   const $ = (sel, el = document) => el.querySelector(sel);
   const T = () => G.LANG && G.LANG.ui === 'tr';
-  const math = el => { try { if (G.renderMathInElement) G.renderMathInElement(el, { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }], throwOnError: false }); } catch (e) { } };
+  const math = el => { try { if (G.renderMathInElement) G.renderMathInElement(el, { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }], throwOnError: false }); } catch (e) { } try { if (G.AUTOMATH) G.AUTOMATH.apply(el); } catch (e) { } };
   E.math = math;
   const fmtClock = s => { s = Math.max(0, Math.ceil(s)); const m = Math.floor(s / 60); return m + ':' + String(s % 60).padStart(2, '0'); };
   E.fmtClock = fmtClock;
