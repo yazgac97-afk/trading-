@@ -65,6 +65,7 @@ jobs:
           VER=$(node -p "require('./package.json').version")
           BUILD=$(date -u +%Y.%m.%d)-${{ github.run_number }}
           gh release delete latest --repo "$REPO" --yes --cleanup-tag || true
-          gh release create latest Trader-Math-Games.apk --repo "$REPO" --target "${{ github.sha }}" --latest \
+          cp Trader-Math-Games.apk "Trader-Math-Games-$VER.apk"
+          gh release create latest "Trader-Math-Games-$VER.apk" --repo "$REPO" --target "${{ github.sha }}" --latest \
             --title "Trader Math Games $VER — Android ($BUILD)" \
-            --notes "Trader Math Games $VER, Android APK (build $BUILD). Telefonda Trader-Math-Games.apk dosyasını indirip aç; ilk kurulumda 'bilinmeyen kaynaklara izin ver' sorulur. Sonraki sürümler eskisinin üzerine kurulur, ilerleme ve ayarlar korunur. Tüm veriler telefonda kalır; AI varsayılan kapalı. Kişisel kullanım içindir."
+            --notes "Trader Math Games $VER, Android APK (build $BUILD). Telefonda Trader-Math-Games-$VER.apk dosyasını indirip aç; ilk kurulumda 'bilinmeyen kaynaklara izin ver' sorulur. Sonraki sürümler eskisinin üzerine kurulur, ilerleme ve ayarlar korunur. Tüm veriler telefonda kalır; AI varsayılan kapalı. Kişisel kullanım içindir."
