@@ -4,7 +4,7 @@ import { CSS2 } from './style2.js';
 import { GAMES, MODULES } from './games/index.js';
 import { mountAi, setAiContext, openAi, askAi } from './ai.js';
 import { initAcademy, academyLobby, guideOf } from './academy.js';
-import { mathify } from './tex.js';
+import { mathify, autoMath, watchMath } from './tex.js';
 import { initWorkspace, workspace, dailyPage, migrate } from './workspace.js';
 import { THEMES, applyPrefs, useTheme } from './prefs.js';
 import { initKeys, onKey, setContext, getContext, shortcutPanel, confirmDlg, dialog } from './keys.js';
@@ -17,7 +17,9 @@ import { initSettings, settingsCenter } from './settings2.js';
 document.head.appendChild(h('style', CSS + CSS2));
 document.documentElement.dataset.theme = S.theme;
 document.documentElement.dataset.density = S.density;
-if (!THEMES.some((t) => t[0] === S.theme)) useTheme('tt-dark');
+if (!THEMES.some((t) => t[0] === S.theme)) useTheme('tradermath');
+// v1.6: switch to the new TraderMath theme once (the previous theme stays one click away in the theme menu)
+if (!store.get('theme.tm16', false)) { store.set('theme.tm16', true); store.set('theme.before16', S.theme); useTheme('tradermath'); }
 applyPrefs();
 const app = h('div#app'); document.body.appendChild(app);
 let live = null; // running Clock
@@ -28,7 +30,7 @@ function bothRules(g) { const rl = store.get('rulesLang', 'both'); const keep = 
   S.lang = 'tr'; const tr = g.howto(); S.lang = 'en'; const en = g.howto(); S.lang = keep;
   return h('div.rules2', h('div.howto', h('div.lang', 'TÜRKÇE'), tr), h('div.howto', h('div.lang', 'ENGLISH'), en)); }
 function rulesText(g) { if (!g) return ''; const keep = S.lang; S.lang = 'en'; const en = g.howto().innerText; S.lang = 'tr'; const tr = g.howto().innerText; S.lang = keep; return en + '\n---\n' + tr; }
-function rulesModal(g) { const d = dialog(LL(g.name) + ' · ' + L('Rules', 'Kurallar'), bothRules(g)); mathify(d.box); }
+function rulesModal(g) { const d = dialog(LL(g.name) + ' · ' + L('Rules', 'Kurallar'), bothRules(g)); mathify(d.box); autoMath(d.box); }
 
 function topbar() {
   return h('div.top',
@@ -113,7 +115,7 @@ function play(g, cfg, opts = {}) {
   clear(app); app.appendChild(topbar());
   document.body.classList.toggle('focus', !!store.get('focus', false));
   const w = h('div.wrap.layout-' + (cfg.__layout || store.get('answer', {}).layout || 'standard'));
-  const stage = h('div.stage');
+  const stage = watchMath(h('div.stage'));
   const quit = () => { if (api.finished) return go('#/g/' + g.id); confirmDlg(L('Quit this game?', 'Oyundan çıkılsın mı?'), api.snapshot ? L('Your progress is saved and can be continued later.', 'İlerlemen kaydedilir, sonra devam edebilirsin.') : L('The current session will be discarded.', 'Mevcut oturum silinir.'), L('Quit', 'Çık'), () => { api.snapshot && api.snapshot(); running = false; clock.kill(); go('#/g/' + g.id); }); };
   const restart = (quick) => { const fresh = Object.assign({}, cfg); delete fresh.__resume; const doIt = () => { store.set('resume.' + g.id, null); play(g, fresh, opts); }; if (quick || api.finished) doIt(); else confirmDlg(L('Restart the game?', 'Oyun yeniden başlatılsın mı?'), L('The current session will be discarded.', 'Mevcut oturum silinir.'), L('Restart', 'Yeniden başlat'), doIt); };
   w.appendChild(h('div.gtop', h('span.back-link', { onclick: quit, title: 'Ctrl+Q' }, '✕ ' + L('Quit', 'Çık')), h('span.gt', LL(g.name)), practice ? h('span.badge.a', L('PRACTICE · not counted', 'PRATİK · sayılmaz')) : null, cfg.__exam ? h('span.badge', L('EXAM · strict', 'SINAV · katı')) : null, h('span.sp'),
@@ -136,7 +138,7 @@ function play(g, cfg, opts = {}) {
         else saveResult(g.id, { score: res.score, dur: Date.now() - t0, acc: res.acc, rt: res.rt, ck: cfg.__exam ? 'exam' : cfg.adaptive && res.meta?.adaptive ? 'adaptive' : cfg.preset || 'custom', tag, ...(cfg.__exam ? { exam: cfg.__exam } : {}), ...(res.trials ? { trials: res.trials } : {}), ...(res.rounds ? { rounds: res.rounds } : {}), ...(res.meta ? { meta: res.meta } : {}) });
       }
       if (opts.playlist) { const nx = playlistNext(opts.playlist, g, res); if (nx) return; }
-      results(g, cfg, res, stage, practice); mathify(stage);
+      results(g, cfg, res, stage, practice); mathify(stage); autoMath(stage);
     },
   };
   curApi = api;
@@ -164,7 +166,7 @@ function results(g, cfg, res, stage, practice) {
 }
 
 function statusbar() { const n = GAMES.reduce((a, g) => a + history(g.id).filter((r) => Date.now() - r.t < 86400000).length, 0);
-  return h('div.statusbar', h('span', h('span.dot'), L('LOCAL', 'YEREL')), h('span', store.get('offline', false) ? L('OFFLINE MODE', 'ÇEVRİMDIŞI MOD') : L('no telemetry', 'telemetri yok')), h('span', 'AI: ' + (store.get('ai.enabled', false) && !store.get('offline', false) ? L('on', 'açık') : L('off', 'kapalı'))), h('span', L(`today ${n} sessions`, `bugün ${n} oturum`)), h('span', { style: { marginLeft: 'auto' } }, 'Ctrl+K ' + L('command palette', 'komut paleti') + ' · ? ' + L('shortcuts', 'kısayollar') + ' · v1.5')); }
+  return h('div.statusbar', h('span', h('span.dot'), L('LOCAL', 'YEREL')), h('span', store.get('offline', false) ? L('OFFLINE MODE', 'ÇEVRİMDIŞI MOD') : L('no telemetry', 'telemetri yok')), h('span', 'AI: ' + (store.get('ai.enabled', false) && !store.get('offline', false) ? L('on', 'açık') : L('off', 'kapalı'))), h('span', L(`today ${n} sessions`, `bugün ${n} oturum`)), h('span', { style: { marginLeft: 'auto' } }, 'Ctrl+K ' + L('command palette', 'komut paleti') + ' · ? ' + L('shortcuts', 'kısayollar') + ' · v1.6')); }
 
 // ---------- routing ----------
 const parse = (hs) => { const [path, qs] = hs.split('?'); const q = Object.fromEntries(new URLSearchParams(qs || '')); return { path, q }; };
@@ -225,6 +227,7 @@ function render() {
   window.__sb = sb;
   if (!page.classList.contains('ws')) window.scrollTo(0, 0);
   mathify(page);
+  if (/^#\/(mistakes|flashcards|learn\/(shortcuts|formulas|lessons))/.test(hs)) watchMath(page);
   if (g) setContext({ lobby: curLobby });
   const af = page.querySelector('[autofocus]'); if (af) setTimeout(() => af.focus(), 0);
 }

@@ -2,12 +2,12 @@
 // Everything is applied as CSS custom properties on :root, so every component (dialogs, charts, AI chat, KaTeX) follows.
 import { store, S, setTheme } from './core.js';
 
-export const THEMES = [['tt-dark', 'TT Dark'], ['tt-black', 'TT Black'], ['tt-bluegrid', 'TT Blue Grid'], ['tt-slate', 'TT Slate'], ['tt-light', 'TT Light'], ['dark', 'Classic'],
+export const THEMES = [['tradermath', 'TraderMath'], ['tt-dark', 'TT Dark'], ['tt-black', 'TT Black'], ['tt-bluegrid', 'TT Blue Grid'], ['tt-slate', 'TT Slate'], ['tt-light', 'TT Light'], ['dark', 'Classic'],
   ['graphite', 'Graphite'], ['oled', 'Pure Black OLED'], ['bbg', 'Bloomberg-style dark'], ['hc', 'High Contrast'], ['custom', 'Custom']];
 export const FONTS = {
   ui: [['Inter Variable', 'Inter'], ['Roboto Variable', 'Roboto'], ['IBM Plex Sans Variable', 'IBM Plex Sans'], ['system-ui', 'System']],
-  edu: [['IBM Plex Sans Variable', 'IBM Plex Sans'], ['Inter Variable', 'Inter'], ['Roboto Variable', 'Roboto'], ['Georgia', 'Georgia (serif)']],
-  mono: [['JetBrains Mono Variable', 'JetBrains Mono'], ['Cascadia Mono', 'Cascadia Mono (Windows)'], ['Consolas', 'Consolas (Windows)'], ['Roboto Mono', 'Roboto Mono (system)']],
+  edu: [['IBM Plex Sans Variable', 'IBM Plex Sans'], ['Newsreader Variable', 'Newsreader (serif)'], ['Inter Variable', 'Inter'], ['Roboto Variable', 'Roboto'], ['Georgia', 'Georgia (serif)']],
+  mono: [['IBM Plex Mono', 'IBM Plex Mono'], ['JetBrains Mono Variable', 'JetBrains Mono'], ['Cascadia Mono', 'Cascadia Mono (Windows)'], ['Consolas', 'Consolas (Windows)'], ['Roboto Mono', 'Roboto Mono (system)']],
 };
 export const PREF_DEF = {
   fontUi: 'Inter Variable', fontEdu: 'IBM Plex Sans Variable', fontMono: 'JetBrains Mono Variable',
@@ -15,10 +15,12 @@ export const PREF_DEF = {
   custom: { acc: '#FFAA00', bg: '#101215', pn: '#191C20', tx: '#E8EAF0', bd: '#363C44', good: '#24C78B', bad: '#FF5263' },
   chart: 'tt', reduceMotion: false, cardScale: 1,
 };
-export const pref = (k) => { const p = store.get('prefs', {}); return p[k] ?? PREF_DEF[k]; };
+// the TraderMath theme brings its own type defaults (Plex Mono labels/numbers, Newsreader headings) unless the user picked fonts
+const TM_DEF = { fontMono: 'IBM Plex Mono', chart: 'tm' };
+export const pref = (k) => { const p = store.get('prefs', {}); return p[k] ?? (S.theme === 'tradermath' ? TM_DEF[k] : undefined) ?? PREF_DEF[k]; };
 export function setPref(k, v) { const p = store.get('prefs', {}); if (v === undefined) delete p[k]; else p[k] = v; store.set('prefs', p); applyPrefs(); }
 export function resetPrefs(keys) { const p = store.get('prefs', {}); for (const k of keys || Object.keys(p)) delete p[k]; store.set('prefs', p); applyPrefs(); }
-const CHART = { tt: ['#FFAA00', '#338BFF', '#24C78B', '#FF5263', '#a98bff', '#3fd0d4'], cb: ['#E69F00', '#56B4E9', '#009E73', '#D55E00', '#CC79A7', '#0072B2'], mono: ['#e8eaf0', '#a0a8b5', '#6c7480', '#ffaa00', '#4e5560', '#c9ced6'] };
+const CHART = { tm: ['#B11405', '#3A5A8C', '#2F7A46', '#C08A2E', '#6B4FA0', '#2B7F86'], tt: ['#FFAA00', '#338BFF', '#24C78B', '#FF5263', '#a98bff', '#3fd0d4'], cb: ['#E69F00', '#56B4E9', '#009E73', '#D55E00', '#CC79A7', '#0072B2'], mono: ['#e8eaf0', '#a0a8b5', '#6c7480', '#ffaa00', '#4e5560', '#c9ced6'] };
 export function applyPrefs() {
   const r = document.documentElement.style; const q = (n) => `'${n}'`;
   const fam = (n, fb) => (n === 'system-ui' || n === 'Georgia' ? n : q(n)) + ',' + fb;

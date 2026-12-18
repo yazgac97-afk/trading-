@@ -4,6 +4,7 @@
 // Never auto-submits because the input matches the hidden answer.
 import { L, LL, h, clear, R, fmt, store, table, rtStats, rtRow, stat, parseNumCore } from './core.js';
 import { ans, setAns } from './prefs.js';
+import { inputPreview } from './tex.js';
 
 // ---------- number parsing (Turkish and English separators, fractions, percent, scientific, k/m/b) ----------
 export const parseNum = parseNumCore;
@@ -38,10 +39,10 @@ export function runQA(stage, cfg, api, gen, o = {}) {
   clear(stage); const ibar = h('div.ibar'); const grid = h('div.pgrid'); const qbox = h('div.center', { style: { marginTop: '18px' } }); const abox = h('div.center'); const fb = h('div.qa-fb.center'); const xbox = h('div'); const legend = h('div.qa-keys.center');
   stage.append(ibar, grid, qbox, abox, fb, xbox, legend);
   const inp = h('input.inp.qa-in', { type: 'text', inputMode: 'decimal', autocomplete: 'off', spellcheck: false, 'aria-label': L('Answer', 'Cevap') });
-  const pad = keypad(inp, () => submit());
+  const pad = keypad(inp, () => submit()); const prevBox = inputPreview(inp);
   const subBtn = h('button.btn.pri', { onclick: () => submit() }, L('Submit', 'Gönder') + ' ↵');
   const skipBtn = h('button.btn.sm', { onclick: () => skip() }, L('Skip', 'Geç') + ' (Esc)');
-  const inRow = h('div', h('div.row', { style: { justifyContent: 'center' } }, inp, subBtn, skipBtn), pad);
+  const inRow = h('div', h('div.row', { style: { justifyContent: 'center' } }, inp, subBtn, skipBtn), prevBox, pad);
   let pending = false; let Q = null, tQ = 0, qPause0 = 0, done = true, waiting = false, sel = -1, inactT = null, qEnd = 0, optRow = null, hinted = false, lastSeed = 0;
   // ---------- info bar ----------
   const vis = () => (cfg.__stats || ans('stats'));
@@ -86,7 +87,7 @@ export function runQA(stage, cfg, api, gen, o = {}) {
     if (Q.opts) { if (i == null) i = sel; if (i == null || i < 0) return; const op = Q.opts[i]; ok = Q.check ? Q.check(op) : op === Q.a; given = Q.optFmt ? Q.optFmt(op) : String(op);
       [...optRow.children].forEach((b, j) => { const right = Q.check ? Q.check(Q.opts[j]) : Q.opts[j] === Q.a; if (right && showCorrect) b.classList.add('right'); else if (j === i && !right) b.classList.add('wrong'); }); }
     else { const v = inp.value; if (!v.trim()) return; if (!Q.check && !Number.isFinite(parseNum(v))) { fb.className = 'qa-fb center bad'; fb.textContent = L('Not a number. Use 12, -3.5, 3,5, 3/8, 25% or 1.2e3.', 'Sayı değil. 12, -3.5, 3,5, 3/8, %25 ya da 1.2e3 yaz.'); return; }
-      given = v; ok = Q.check ? Q.check(v) : Math.abs(parseNum(v) - Q.a) <= (Q.tol ?? 1e-6) * Math.max(1, Math.abs(Q.a)); if (ans('autoClear')) inp.value = ''; }
+      given = v; ok = Q.check ? Q.check(v) : Math.abs(parseNum(v) - Q.a) <= (Q.tol ?? 1e-6) * Math.max(1, Math.abs(Q.a)); if (ans('autoClear')) { inp.value = ''; prevBox.update(); } }
     fin(ok, given);
   };
   const skip = () => { if (done || st.paused || st.over) return; if (!ans('skipKey') && !cfg.__forceSkip) return; fin(null, ''); };

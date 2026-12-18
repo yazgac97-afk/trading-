@@ -158,7 +158,7 @@ export const fractions = {
     qaRun(stage, cfg, api, () => { const d = R.int(2, MD); const n = cfg.improper ? R.int(1, d * 2) : R.int(1, d - 1); const v = n / d;
       const trunc = Math.floor(v * 1e4) / 1e4, rnd = Math.round(v * 1e4) / 1e4;
       const ip = Math.floor(v); const hint = cfg.mode === 'practice' ? h('div.note', L(`1/${d} = ${(1 / d).toFixed(6)}…`, `1/${d} = ${(1 / d).toFixed(6)}…`)) : null;
-      return { q: h('div.col', { style: { alignItems: 'center' } }, h('div', { style: { font: '700 44px var(--mono)', lineHeight: 1 } }, String(n)), h('div', { style: { width: '70px', borderTop: '3px solid var(--tx)' } }), h('div', { style: { font: '700 44px var(--mono)', lineHeight: 1.1 } }, String(d)), hint),
+      return { q: h('div.col', { style: { alignItems: 'center' }, 'data-n': n, 'data-d': d }, h('div.q-big.qfrac', tex(`\\dfrac{${n}}{${d}}`)), hint),
         txt: `${n}/${d}`, a: trunc, fmt: () => v.toFixed(6) + '…', len: v < 1 ? 4 : undefined, topic: 'fractions', hint: h('div', L(`1/${d} = ${(1 / d).toFixed(6)}…, so ${n}/${d} = ${n} × that.`, `1/${d} = ${(1 / d).toFixed(6)}…, yani ${n}/${d} = ${n} × bu.`)),
         check: (s) => { s = String(s).trim().replace(',', '.'); let x = s.includes('.') ? Number(s) : Number(`${ip}.${s}`); const ok = Math.abs(x - trunc) < 5e-6 || Math.abs(x - rnd) < 5e-6; const e = st[d] || [0, 0]; e[1]++; if (ok) e[0]++; st[d] = e; store.set('frac.stats', st); return ok; } }; }, { summary: () => {
       const rows = Object.entries(st).sort((a, b) => a[1][0] / a[1][1] - b[1][0] / b[1][1]).slice(0, 12).map(([d, [ok, n]]) => [`/${d}`, `${ok}/${n}`, Math.round(100 * ok / n) + '%']);
@@ -305,6 +305,7 @@ export const fermiQ = {
 // ======================= DIVISIBILITY 2–20 =======================
 // Yes/No (Y/N or ←/→) or "find the quotient". Every answer is followed by the rule and the exact quotient in the explanation.
 import { divCheck } from '../learn.js';
+import { tex } from '../tex.js';
 export const divisibility = {
   id: 'divisibility', mod: 'numerical', icon: '÷',
   name: ['Divisibility Rules 2–20', 'Bölünebilme Kuralları 2–20'],
@@ -329,9 +330,9 @@ export const divisibility = {
       if (R.int(0, 1)) { n = d * R.int(Math.ceil(lo / d), Math.floor(hi / d)); } else { do { n = R.int(lo, hi); } while (n % d === 0); }
       const c = divCheck(n, d); const expl = h('div', ...c.steps.map((s) => h('div', s)), h('b', c.result));
       const rule = L(`Divisibility by ${d}`, `${d} ile bölünebilme`); const topic = 'div' + d;
-      const qn = h('div.col', { style: { alignItems: 'center', gap: '6px' } }, h('div.q-big', n.toLocaleString('en-US').replace(/,/g, ' ')), h('div', { style: { font: 'var(--fw-strong) 18px var(--sans)', color: 'var(--dim)' } }, cfg.task === 'quot' ? L(`÷ ${d} = ?  (0 if not exact)`, `÷ ${d} = ?  (tam değilse 0)`) : L(`divisible by ${d}?`, `${d} ile bölünür mü?`)));
+      const qn = h('div.col', { style: { alignItems: 'center', gap: '6px' } }, h('div.q-big', n.toLocaleString('en-US')), h('div', { style: { font: 'var(--fw-strong) 18px var(--sans)', color: 'var(--dim)' } }, cfg.task === 'quot' ? L(`÷ ${d} = ?  (0 if not exact)`, `÷ ${d} = ?  (tam değilse 0)`) : L(`divisible by ${d}?`, `${d} ile bölünür mü?`)));
       if (cfg.task === 'quot') return { q: qn, txt: `${n} ÷ ${d}`, a: c.yes ? n / d : 0, expl, rule, topic, hint: h('div', LL(c.steps[0] ? [c.steps[0], c.steps[0]] : ['', ''])) };
-      return { q: qn, txt: L(`${n}: divisible by ${d}?`, `${n}: ${d} ile bölünür mü?`), opts: [true, false], keys: ['Y', 'N'], alias: { E: 0, H: 1, ArrowRight: 0, ArrowLeft: 1 }, optFmt: (v) => (v ? L('Yes  (Y · →)', 'Evet  (Y · E · →)') : L('No  (N · ←)', 'Hayır  (N · H · ←)')), a: c.yes, expl, rule, topic, hint: h('div', c.steps[0] || '') };
+      return { q: qn, txt: L(`${n}: divisible by ${d}?`, `${n}: ${d} ile bölünür mü?`), opts: [true, false], keys: ['Y', 'N'], alias: { E: 0, H: 1, ArrowRight: 0, ArrowLeft: 1 }, fmt: () => (c.yes ? L('Yes', 'Evet') : L('No', 'Hayır')), optFmt: (v) => (v ? L('Yes  (Y · →)', 'Evet  (Y · E · →)') : L('No  (N · ←)', 'Hayır  (N · H · ←)')), a: c.yes, expl, rule, topic, hint: h('div', c.steps[0] || '') };
     }, { adaptive: cfg.adaptive && { levels: [['Beginner', 'Başlangıç'], ['Intermediate', 'Orta'], ['Advanced', 'İleri'], ['Expert', 'Uzman'], ['Elite', 'Elit']], start: Math.max(0, LV.indexOf(cfg.digits)), rt: (i) => [2500, 3500, 4500, 6000, 7500][i], set(i) { DG = LV[i]; } } });
   },
 };

@@ -77,3 +77,11 @@ Backup before work: /home/claude/backup-v1.4-202612171002.tgz
 | Settings centre: searchable, 13 categories, explanation per setting, reset per setting/category/all | done |
 | Detachable/floating OS windows for panels | NOT done (single-window Electron; panels dock/resize/hide only) |
 | Tests: unit 53, e2e (updated to new UI), academy, ux.py 39 (keyboard-only, auto-submit modes, resume, fold, TR, 380 px) | see report |
+
+## v1.6 (18 Dec 2026): maths typesetting everywhere + TraderMath theme
+- `src/tex.js`: `mathRuns`/`toTeX`/`autoMath`/`watchMath`/`inputPreview`. Plain-text numbers and arithmetic in every game (stage, lobby body, quick reference, dialogs, results, mistake notebook, flashcards, learning pages) become KaTeX. Covers stacked fractions, × ÷ − ± ≈ ≤ ≥, powers (^n, ², ⁴), roots (√x, √(…)), %, TR "%20", currency, lists "2, 4, 8, …", missing operands "? × 0.35 = 14", single-letter variables, P(A|B), E[X], Σ, n!/(n−k)!. Run–count counters (Round 1/8, HUD) stay "1/8". It skips controls, timers, key legends, inputs, cards and SVG. Elements updating more than 3× a second are marked data-live (tabular mono). TeX that fails a strict compile stays plain text, so broken LaTeX is never shown.
+- The answer box shows a live KaTeX preview of what is typed (3/8 → stacked fraction).
+- Fractions game: KaTeX \dfrac. Divisibility shows "Yes/No" (not true/false) as the correct answer.
+- TraderMath theme (new default, applied once on upgrade; previous theme saved in tdk.theme.before16). Colours were sampled from Eray's own screen recordings (website never opened): bg #F4EFEC, panel #FAF9F7, segment #EDE4DD, selection #E9E2DD/#B9AFAB, border #E4DCD8, text #2A2623, red #B11405, green box #ECF2EC/#C3D1C3. Newsreader serif headings, IBM Plex Mono labels and numbers, red pill primary buttons, thin red timer bar.
+- Fix: sidebar CSS `.sb` collided with `.row.sb` (space-between rows) in games and made player cards 100vh tall; now scoped to `nav.sb`.
+- Tests: unit 53, e2e 74, academy 25, ux 48 (adds maths and theme checks), 41-game sweep, and a 41-game play probe (no KaTeX errors, no page errors).

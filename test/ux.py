@@ -23,7 +23,7 @@ async def new_page(b, ls=None, w=1400, h=900):
 async def stats(pg):
     items = await pg.evaluate("[...document.querySelectorAll('.ibar .ib')].map(e => [e.querySelector('i')?.innerText || '', e.querySelector('b')?.innerText || ''])")
     return {k.strip().lower(): v for k, v in items}
-async def qtext(pg): return await pg.evaluate("document.querySelector('.stage .q-big')?.innerText || ''")
+async def qtext(pg): return await pg.evaluate("(() => { const q = document.querySelector('.stage .q-big'); if (!q) return ''; return [...q.childNodes].map(n => n.nodeType === 3 ? n.nodeValue : (n.dataset && n.dataset.src) || n.textContent).join(''); })()")
 async def answer_mt(pg):
     q = await qtext(pg); m = re.match(r'\s*(\d+)\s*\+\s*(\d+)', q); return str(int(m.group(1)) + int(m.group(2))) if m else None
 async def start(pg, gid):
@@ -80,7 +80,7 @@ async def main():
 
         # H: fixed-length auto-submit (fractions, public length 4)
         ctx, pg, errs = await new_page(b, {'tdk.answer': json.dumps({'mode': 'fixed'}), 'tdk.cfg.fractions': json.dumps({'preset': None, 'cfg': {'mode': 'test', 'min': 2, 'maxD': 12, 'improper': False, 'adaptive': False}})}); await start(pg, 'fractions')
-        nd = await pg.evaluate("[...document.querySelectorAll('.stage .col > div')].map(e => e.innerText).filter(Boolean)")
+        nd = await pg.evaluate("[document.querySelector('.stage [data-n]').dataset.n, document.querySelector('.stage [data-n]').dataset.d]")
         n, d = int(nd[0]), int(nd[-1]); dig = str(int((n / d) * 1e4)).zfill(4)
         await pg.keyboard.type(dig[:3]); await pg.wait_for_timeout(300); s0 = await stats(pg)
         await pg.keyboard.type(dig[3]); await pg.wait_for_timeout(500); s1 = await stats(pg)
@@ -93,7 +93,7 @@ async def main():
         await pg.keyboard.press('y'); await pg.wait_for_timeout(300); s = await stats(pg)
         if s.get('wrong') == '1':
             ex = await pg.evaluate("document.querySelector('.stage').innerText")
-            rec('divisibility: wrong answer explains the rule with the quotient', ' = ' in ex and '×' in ex, ex[-200:])
+            rec('divisibility: wrong answer explains the rule with the quotient', '=' in ex and '×' in ex and 'false' not in ex, ex[-200:])
             await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
         rec('divisibility: Y answers instantly', int(s.get('correct', 0)) + int(s.get('wrong', 0)) == 1, s)
         await pg.keyboard.press('ArrowLeft'); await pg.wait_for_timeout(300); s = await stats(pg)
@@ -135,7 +135,7 @@ async def main():
         rec('no raw LaTeX source shown', not katex_src)
         await pg.goto(URL + '#/learn/shortcuts?id=div13'); await pg.wait_for_timeout(300)
         await pg.locator('.art input.inp').fill('1001'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(100)
-        rec('shortcut library: divisibility try-it gives the quotient', '1001 ÷ 13 = 77' in await pg.evaluate("document.querySelector('.art').innerText"))
+        rec('shortcut library: divisibility try-it gives the quotient', '1001÷13=77' in (await pg.evaluate("document.querySelector('.art').innerText")).replace(' ', '').replace('\n', ''))
         await pg.goto(URL + '#/flashcards'); await pg.wait_for_timeout(300)
         rec('flashcards: seeded decks introduce new cards gradually (≤ 15 due)', len(re.findall(r'\d+', await pg.evaluate("document.querySelector('.seg')?.innerText || ''"))) > 0)
         await pg.locator('button', has_text='Review due').click(); await pg.wait_for_timeout(300)
@@ -172,6 +172,24 @@ async def main():
         rec('fold / unfold keeps the running question', q1 and q1 == q2, f'{q1} / {q2}')
         rec('Turkish interface renders', 'Çık' in await pg.evaluate('document.body.innerText'))
         rec('no page errors (mobile/TR)', not errs, errs)
+        await ctx.close()
+
+        # N: maths typesetting and the TraderMath theme
+        ctx, pg, errs = await new_page(b, {'tdk.cfg.math-trainer': json.dumps({'preset': 'custom', 'cfg': {'n': 10, 'perQ': 0, 'min': 0, 'ops': ['/'], 'types': 'frac', 'fmtA': 'open', 'extra': [], 'adaptive': False}})})
+        await pg.goto(URL); await pg.wait_for_timeout(300)
+        rec('fresh install opens in the TraderMath theme', await pg.evaluate('document.documentElement.dataset.theme') == 'tradermath')
+        bg = await pg.evaluate("getComputedStyle(document.body).backgroundColor"); rec('TraderMath background colour', bg == 'rgb(244, 239, 236)', bg)
+        await start(pg, 'math-trainer')
+        fr = await pg.evaluate("document.querySelectorAll('.stage .q-big .katex .mfrac').length"); rec('fraction questions use stacked KaTeX fractions', fr >= 2, fr)
+        await pg.keyboard.type('3/8'); await pg.wait_for_timeout(150)
+        pv = await pg.evaluate("document.querySelectorAll('.in-prev .katex .mfrac').length"); rec('typed fraction previews as a stacked fraction', pv == 1, pv)
+        await start(pg, 'fractions'); rec('fractions game renders the fraction with KaTeX', await pg.evaluate("!!document.querySelector('.stage .qfrac .katex .mfrac')"))
+        await start(pg, 'trading-game'); await pg.wait_for_timeout(600)
+        hud = await pg.evaluate("document.querySelector('.hud').innerText"); rec('HUD counters stay as 1/8, not as a fraction', '1/8' in hud.replace(' ', ''), hud)
+        rec('market numbers typeset with KaTeX', await pg.evaluate("document.querySelectorAll('.stage .katex').length") > 3)
+        await pg.goto(URL + '#/g/futures-basis'); await pg.wait_for_timeout(300)
+        bad = await pg.evaluate("document.querySelectorAll('.katex-error').length"); rec('no KaTeX errors anywhere in a lobby', bad == 0, bad)
+        rec('no page errors (maths)', not errs, errs)
         await ctx.close()
         await b.close()
     fails = [r for r in results if not r['pass']]

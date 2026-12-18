@@ -1,7 +1,7 @@
 // ===== Core: i18n, DOM helper, RNG, storage, shared UI =====
 export const S = {
   lang: safeGet('tdk.lang', 'tr'),
-  theme: safeGet('tdk.theme', 'tt-dark'),
+  theme: safeGet('tdk.theme', 'tradermath'),
   density: safeGet('tdk.density', 'compact'),
 };
 try { document.documentElement.lang = S.lang === 'en' || S.lang === '"en"' ? 'en' : 'tr'; } catch {}

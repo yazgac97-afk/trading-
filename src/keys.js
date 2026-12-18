@@ -79,11 +79,12 @@ let lastFocus = null;
 export const rememberFocus = () => { lastFocus = document.activeElement; };
 export const restoreFocus = () => { const f = lastFocus; lastFocus = null; if (f && f.isConnected) setTimeout(() => f.focus({ preventScroll: true }), 0); };
 // ---------- dialogs ----------
+import { watchMath } from './tex.js';
 export function dialog(title, body, actions = []) {
   rememberFocus(); const box = h('div.dlg', { role: 'dialog', 'aria-modal': 'true', onclick: (e) => { if (e.target === box) close(); } });
   const close = () => { box.remove(); restoreFocus(); };
   const acts = h('div.act', actions.map(([lab, fn, cls]) => h('button.btn' + (cls ? '.' + cls : ''), { onclick: () => { close(); fn && fn(); } }, lab)), h('button.btn', { 'data-close': '1', onclick: close }, L('Close', 'Kapat') + ' (Esc)'));
-  box.appendChild(h('div', h('h3', title), body, acts)); document.body.appendChild(box);
+  box.appendChild(h('div', h('h3', title), body, acts)); document.body.appendChild(box); if (body && body.nodeType === 1) watchMath(body);
   setTimeout(() => (box.querySelector('.act .btn.pri') || box.querySelector('input,button'))?.focus(), 0); return { close, box };
 }
 export function confirmDlg(title, text, yesLabel, onYes) { return dialog(title, h('div', text), [[yesLabel, onYes, 'pri']]); }

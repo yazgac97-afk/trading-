@@ -77,7 +77,7 @@ async def main():
         ctx, pg, errs = await new_page(b, {'tdk.cfg.math-trainer': cfg}); await pg.goto(URL + '#/g/math-trainer'); await pg.wait_for_timeout(200)
         await pg.evaluate('window.__seed(5)'); await pg.locator('button.btn.pri.big').first.click()
         await pg.wait_for_timeout(300)
-        q = await pg.evaluate("document.querySelector('.q-big')?.innerText")
+        q = await pg.evaluate("(() => { const q = document.querySelector('.q-big'); if (!q) return null; return [...q.childNodes].map(n => n.nodeType === 3 ? n.nodeValue : (n.dataset && n.dataset.src) || n.textContent).join(''); })()")
         ok_range = False
         try:
             a, _, bb, *_ = q.replace('×', ' × ').split(); ok_range = 12 <= int(a) <= 99 and 3 <= int(bb) <= 19 and int(bb) not in (0, 1, 10)
@@ -113,10 +113,10 @@ async def main():
         # resize mid-game must not reset the game (Z Fold open/close)
         ctx, pg, errs = await new_page(b, {'tdk.cfg.math-trainer': cfg}, 380, 800); await pg.goto(URL + '#/g/math-trainer'); await pg.wait_for_timeout(200)
         await pg.locator('button.btn.pri.big').first.click(); await pg.wait_for_timeout(300)
-        q1 = await pg.evaluate("document.querySelector('.q-big').innerText")
+        q1 = await pg.evaluate("(() => { const q = document.querySelector('.q-big'); if (!q) return null; return [...q.childNodes].map(n => n.nodeType === 3 ? n.nodeValue : (n.dataset && n.dataset.src) || n.textContent).join(''); })()")
         await pg.set_viewport_size({'width': 884, 'height': 1000}); await pg.wait_for_timeout(300)
         await pg.set_viewport_size({'width': 380, 'height': 800}); await pg.wait_for_timeout(300)
-        q2 = await pg.evaluate("document.querySelector('.q-big')?.innerText")
+        q2 = await pg.evaluate("(() => { const q = document.querySelector('.q-big'); if (!q) return null; return [...q.childNodes].map(n => n.nodeType === 3 ? n.nodeValue : (n.dataset && n.dataset.src) || n.textContent).join(''); })()")
         rec('fold/unfold resize keeps the game state', q1 == q2 and not errs, f'{q1} vs {q2} {errs}')
         await ctx.close()
 

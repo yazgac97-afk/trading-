@@ -1,7 +1,7 @@
 // Academy: per-game professional lobby with tabs (overview, tutorial, demo, rulebook, scoring, strategies,
 // mathematics, practice, performance, history, AI), tutorial runner, demo player, mastery levels.
 import { S, L, LL, h, clear, store, history, fmt, btn, seg, stat, table, sparkline } from './core.js';
-import { mathify, tex } from './tex.js';
+import { mathify, tex, watchMath } from './tex.js';
 import { lineChart, barChart, histogram, rolling } from './charts.js';
 import { GUIDES } from './guides/index.js';
 
@@ -69,7 +69,7 @@ export function academyLobby(g, { settingsEl, start, cfg }) {
     h('div', { style: { fontSize: '12px' } }, h('div', L('Tutorial: ', 'Eğitim: '), tut.ready != null ? h('b.good', L(`completed · readiness ${tut.ready}%`, `tamamlandı · hazırlık %${tut.ready}`)) : h('span.dimc', L('not completed', 'tamamlanmadı'))), h('div', L('Practice sessions (not in stats): ', 'Pratik oturumları (istatistiğe girmez): '), h('b', String(prac.length)))),
     h('div.hr'), h('div', { style: { fontSize: '12px' } }, h('b', L('Recommended now', 'Şimdi önerilen')), recommendation(g, G))));
   // center: tabs
-  const tabsEl = h('div.lob-tabs'); const body = h('div.lob-body');
+  const tabsEl = h('div.lob-tabs'); const body = watchMath(h('div.lob-body'));
   const go = (k) => { tab = k; store.set('lob.tab.' + g.id, k); drawTabs(); drawBody(); };
   const drawTabs = () => { clear(tabsEl); const cat = CATS.find((c) => c[2].includes(tab)) || CATS[0];
     tabsEl.appendChild(h('div.lob-cats', CATS.map(([id, n, subs]) => { const first = subs.find((k) => has[k]); if (!first) return null; return h('button' + (cat[0] === id ? '.on' : ''), { onclick: () => go(store.get('lob.cat.' + g.id + '.' + id, first)) }, LL(n)); })));
@@ -80,7 +80,7 @@ export function academyLobby(g, { settingsEl, start, cfg }) {
   const center = h('section.lob-c', tabsEl, body);
   // bottom: quick reference
   const bottom = h('section.lob-b', h('div.wh', L('Quick reference', 'Hızlı referans'), h('span.sp'), h('button', { onclick: () => tog('B') }, '▾')), h('div.lob-pad', D.rulesFor(g)));
-  root.append(head, left, center, right, bottom); drawTabs(); drawBody(); mathify(bottom);
+  root.append(head, left, center, right, bottom); drawTabs(); drawBody(); mathify(bottom); watchMath(bottom);
   // drag to resize, saved
   const split = (side) => { const sp = h('div.splitter.lob-sp-' + side); sp.onpointerdown = (e) => { e.preventDefault(); const x0 = e.clientX, y0 = e.clientY, a = { ...lay };
     const mv = (ev) => { const dx = ev.clientX - x0; if (side === 'L') lay.lw = Math.max(220, Math.min(520, a.lw + (lay.swap ? -dx : dx))); else if (side === 'R') lay.rw = Math.max(220, Math.min(520, a.rw - (lay.swap ? -dx : dx))); else lay.bh = Math.max(90, Math.min(600, a.bh - (ev.clientY - y0))); setVars(); };
