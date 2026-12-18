@@ -1,3 +1,4 @@
+/** @jsxImportSource ../mathjsx */
 // Sequences Practice (Easy / Medium / Hard) and the firm Sequences Tests (Akuna Capital typed with letters,
 // All Options and Flow Traders multiple choice). Free navigation, skip = 0, +1 / −1.
 import { answerNow } from '../lib/gameplay';
@@ -88,7 +89,7 @@ export default function Sequences({ gameId, onFinish }: GameProps) {
             </>
           )}
           {mode === 'coach' && <div className="row"><span className="muted">{t('Untimed, one at a time: a hint (differences and ratios) on request, the rule after every answer.', 'Süresiz, tek tek: istenirse ipucu (farklar ve oranlar), her cevaptan sonra kural.')}</span>{!firm && <Check checked={prefs.adaptive} onChange={(b) => setPrefs({ ...prefs, adaptive: b })}>{t('Adaptive level', 'Uyarlanabilir seviye')}</Check>}</div>}
-          <div><button className="btn primary lg" onClick={start}>{t('Start', 'Başla')}</button></div>
+          <div><button className="btn primary lg" data-go="1" onClick={start}>{t('Start', 'Başla')}</button></div>
         </div>
       </div>
     );

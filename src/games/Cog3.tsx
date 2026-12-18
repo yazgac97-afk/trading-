@@ -1,3 +1,4 @@
+/** @jsxImportSource ../mathjsx */
 // Cognitive tests, part 3: Arctic Shores Expressions and Order, SHL Inductive Reasoning, All Options Multitasking.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameProps } from '../catalog';
@@ -36,7 +37,7 @@ export function Expressions({ gameId, onFinish }: GameProps) {
   const t = useT();
   const [mode, setMode] = useState(() => loadPrefs(gameId, { mode: 'full' }).mode);
   const [run, setRun] = useState(0);
-  if (!run) return <div className="panel col" style={{ maxWidth: 760 }}><div className="panel-h">{t('Setup', 'Ayarlar')}</div><p>{t('Read the whole face and pick one of seven emotions (keys 1–7). From the middle of the full run the expressions get subtler. No feedback until the end.', 'Yüzün tamamına bakın ve yedi duygudan birini seçin (1–7 tuşları). Tam koşunun ortasından itibaren ifadeler incelir. Sona kadar geri bildirim yok.')}</p><Seg value={mode} options={[{ v: 'full', label: t('Full run · 50 faces · 3 min', 'Tam · 50 yüz · 3 dk') }, { v: 'learn', label: t('Learn the cues · 14', 'İpuçlarını öğren · 14') }, { v: 'subtle', label: t('Subtle faces · 21', 'İnce ifadeler · 21') }]} onChange={setMode} /><div><button className="btn primary lg" onClick={() => { savePrefs(gameId, { mode }); setRun(1); }}>{t('Start', 'Başla')}</button></div></div>;
+  if (!run) return <div className="panel col" style={{ maxWidth: 760 }}><div className="panel-h">{t('Setup', 'Ayarlar')}</div><p>{t('Read the whole face and pick one of seven emotions (keys 1–7). From the middle of the full run the expressions get subtler. No feedback until the end.', 'Yüzün tamamına bakın ve yedi duygudan birini seçin (1–7 tuşları). Tam koşunun ortasından itibaren ifadeler incelir. Sona kadar geri bildirim yok.')}</p><Seg value={mode} options={[{ v: 'full', label: t('Full run · 50 faces · 3 min', 'Tam · 50 yüz · 3 dk') }, { v: 'learn', label: t('Learn the cues · 14', 'İpuçlarını öğren · 14') }, { v: 'subtle', label: t('Subtle faces · 21', 'İnce ifadeler · 21') }]} onChange={setMode} /><div><button className="btn primary lg" data-go="1" onClick={() => { savePrefs(gameId, { mode }); setRun(1); }}>{t('Start', 'Başla')}</button></div></div>;
   return <ExprRun key={run} mode={mode} onDone={onFinish} onAgain={() => setRun((k) => k + 1)} />;
 }
 function ExprRun({ mode, onDone, onAgain }: { mode: string; onDone: GameProps['onFinish']; onAgain: () => void }) {
@@ -107,7 +108,7 @@ function InductionGame({ gameId, onFinish, kind }: GameProps & { kind: 'order' |
   if (!run) return <div className="panel col" style={{ maxWidth: 760 }}><div className="panel-h">{t('Setup', 'Ayarlar')}</div>
     <p>{order ? t('Three frames follow hidden rules (colour, size, position, direction — direction only turns triangles). Pick the fourth frame. Every attribute of every shape must be right; shapes that never changed must stay as they are. 60 s per item.', 'Üç kare gizli kurallara uyar (renk, boyut, konum, yön — yön sadece üçgeni döndürür). Dördüncü kareyi seçin. Her şeklin her özelliği doğru olmalı; hiç değişmeyen şekiller aynen kalmalı. Öğe başına 60 sn.') : t('Find the rules from frame to frame and pick the frame that comes next. The full test adapts: a right answer adds a rule to the next item (up to 3), a wrong one removes one. 15 items on one 18-minute clock.', 'Kareden kareye kuralları bulun ve sıradaki kareyi seçin. Tam test uyarlanır: doğru cevap sonraki öğeye bir kural ekler (en fazla 3), yanlış bir kural çıkarır. Tek 18 dakikalık saatte 15 öğe.')}</p>
     <Seg value={mode} options={order ? [{ v: 'full', label: t('Full run · 15', 'Tam · 15') }, { v: 'single', label: t('Single rule · 10', 'Tek kural · 10') }, { v: 'combined', label: t('Combined rules · 10', 'Birleşik kurallar · 10') }] : [{ v: 'full', label: t('Full test · 15 · 18 min', 'Tam test · 15 · 18 dk') }, { v: 'practice', label: t('Practice · 10', 'Pratik · 10') }]} onChange={setMode} />
-    <div><button className="btn primary lg" onClick={() => { savePrefs(gameId, { mode }); setRun(1); }}>{t('Start', 'Başla')}</button></div></div>;
+    <div><button className="btn primary lg" data-go="1" onClick={() => { savePrefs(gameId, { mode }); setRun(1); }}>{t('Start', 'Başla')}</button></div></div>;
   return <InductionRun key={run} kind={kind} mode={mode} onDone={onFinish} onAgain={() => setRun((k) => k + 1)} />;
 }
 function InductionRun({ kind, mode, onDone, onAgain }: { kind: 'order' | 'shl'; mode: string; onDone: GameProps['onFinish']; onAgain: () => void }) {
@@ -153,7 +154,7 @@ export function Multitasking({ gameId, onFinish }: GameProps) {
     <Seg value={p.mins} options={[3, 6, 9].map((m) => ({ v: m, label: `${m} ${t('min', 'dk')}` }))} onChange={(v) => setP({ ...p, mins: v })} />
     <Seg value={p.hard} options={[{ v: false, label: t('Easy', 'Kolay') }, { v: true, label: t('Hard', 'Zor') }]} onChange={(v) => setP({ ...p, hard: v })} />
     <Seg value={p.speak} options={[{ v: true, label: t('Read questions aloud', 'Soruları sesli oku') }, { v: false, label: t('Text only', 'Sadece metin') }]} onChange={(v) => setP({ ...p, speak: v })} />
-    <div><button className="btn primary lg" onClick={() => { savePrefs(gameId, p); setRun(1); }}>{t('Start', 'Başla')}</button></div></div>;
+    <div><button className="btn primary lg" data-go="1" onClick={() => { savePrefs(gameId, p); setRun(1); }}>{t('Start', 'Başla')}</button></div></div>;
   return <MultiRun key={run} {...p} onDone={onFinish} onAgain={() => setRun((k) => k + 1)} />;
 }
 type MQ = { id: number; text: [string, string]; ans: string; opts: string[]; until: number; timed?: number };

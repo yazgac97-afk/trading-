@@ -1,3 +1,4 @@
+/** @jsxImportSource ../mathjsx */
 // Cards Market Making Game: a market on the sum of face-down cards from a depleting deck.
 // Take a side, watch the brief reveal, then book your own P&L from memory.
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -76,7 +77,7 @@ export default function CardsMM({ gameId, onFinish }: GameProps) {
           <Field label={`${t('Reveal time', 'Gösterim süresi')}: ${p.revealSec}s`}><input type="range" min={1} max={8} value={p.revealSec} onChange={(e) => setP({ ...p, revealSec: +e.target.value })} style={{ width: '100%' }} /></Field>
         </div>
         {mode === 'custom' && <Check checked={p.hint} onChange={(b) => setP({ ...p, hint: b })}>{t('Show EV hint (practice)', 'BD ipucunu göster (pratik)')}</Check>}
-        <div><button className="btn primary lg" onClick={() => { savePrefs(gameId, p); setRun(1); }}>{t('Start', 'Başla')}</button></div>
+        <div><button className="btn primary lg" data-go="1" onClick={() => { savePrefs(gameId, p); setRun(1); }}>{t('Start', 'Başla')}</button></div>
       </div></div>
     );
   }

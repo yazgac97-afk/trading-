@@ -1,10 +1,11 @@
+/** @jsxImportSource ../mathjsx */
 // Shared training widgets used by the question-based games: mode notes, coach feedback card,
 // saved configurations and the "last answer" strip.
 import { useEffect, useState, type ReactNode } from 'react';
 import type { B } from '../catalog';
 import { loadPrefs, savePrefs, useT } from '../lib/store';
 import { MODES, useMode } from '../lib/mode';
-import { MathText } from './kit';
+import { M, MathText } from './kit';
 import { useGameplay } from '../lib/gameplay';
 
 /** One line under a setup panel saying which mode is active and what it changes. */
@@ -46,14 +47,14 @@ export function CoachCard({ ok, given, answer, fast, std, rule, onNext, autoNext
     <div className={`coach-card ${ok ? 'ok' : 'bad'}`} role="status">
       <div className="cc-head">
         <b className={ok ? 'up' : 'down'}>{ok ? t('Correct', 'Doğru') : t('Not quite', 'Yanlış')}</b>
-        {!ok && <span className="mono">{t('You', 'Siz')}: {given || '—'}</span>}
-        <span className="mono">{t('Answer', 'Cevap')}: <b className="gold">{answer}</b></span>
+        {!ok && <span>{t('You', 'Siz')}: {given ? <M v={given} big /> : '—'}</span>}
+        <span>{t('Answer', 'Cevap')}: <b className="gold"><M v={answer} big /></b></span>
         <span className="sp" />
         <button className="btn primary sm" onClick={onNext} autoFocus>{t('Next', 'Sonraki')} ↵{auto >= 1 ? ` (${Math.ceil(left)})` : ''}</button>
       </div>
-      {fast && <div className="cc-row"><span className="k">{t('Fastest way', 'En hızlı yol')}</span><span><MathText text={t(fast[0], fast[1])} /></span></div>}
-      {std && <div className="cc-row"><span className="k">{t('Written method', 'Yazılı yöntem')}</span><span className="muted"><MathText text={t(std[0], std[1])} /></span></div>}
-      {rule && <div className="cc-row"><span className="k">{t('Rule', 'Kural')}</span><span className="mono">{t(rule[0], rule[1])}</span></div>}
+      {fast && <div className="cc-row"><span className="k">{t('Fastest way', 'En hızlı yol')}</span><span><MathText dfrac text={t(fast[0], fast[1])} /></span></div>}
+      {std && <div className="cc-row"><span className="k">{t('Written method', 'Yazılı yöntem')}</span><span className="muted"><MathText dfrac text={t(std[0], std[1])} /></span></div>}
+      {rule && <div className="cc-row"><span className="k">{t('Rule', 'Kural')}</span><span><MathText dfrac text={t(rule[0], rule[1])} /></span></div>}
     </div>
   );
 }

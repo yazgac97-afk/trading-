@@ -1,3 +1,4 @@
+/** @jsxImportSource ../mathjsx */
 // Make Me a Market – Facts & Guesstimates: 95% interval, then several two-sided markets with a shrinking
 // maximum spread while an interviewer (who knows the answer) trades against you; technical questions on
 // position, P&L and break-even; a news headline can move the settlement value mid-game.
@@ -54,7 +55,7 @@ export default function MakeMarket({ gameId, onFinish }: GameProps) {
           <Check checked={p.lingo} onChange={(b) => setP({ ...p, lingo: b })}>{t('Trader language', 'Trader dili')}</Check>
         </div>
         <p className="muted" style={{ fontSize: 12.5 }}>{t('Scenarios and explanations are in English. The maximum spread halves every round until it reaches the final width.', 'Senaryolar ve açıklamalar İngilizce. Maksimum spread her turda yarıya iner ve son genişliğe ulaşır.')}</p>
-        <div><button className="btn primary lg" onClick={start}>{t('New scenario', 'Yeni senaryo')}</button></div>
+        <div><button className="btn primary lg" data-go="1" onClick={start}>{t('New scenario', 'Yeni senaryo')}</button></div>
       </div></div>
     );
   }
@@ -204,7 +205,7 @@ function Game({ sc, p, onDone, onAgain, onSetup }: { sc: Scenario; p: Prefs; onD
           ...(newsShown ? [{ k: t('Settled at (after news)', 'Uzlaşma (haber sonrası)'), v: compact(value) }] : []),
           { k: t('95% interval', '%95 aralık'), v: ci ? `${compact(ci[0])}–${compact(ci[1])}` : '—', cls: pts.ci > 0 ? 'up' : 'down' },
           { k: t('Trade P&L (pts)', 'İşlem K/Z (puan)'), v: fmt(sum(tradePts), 1), cls: sum(tradePts) >= 0 ? 'up' : 'down' },
-          { k: t('Technicals', 'Teknik'), v: `${pts.techOk}/${pts.techN}` },
+          { k: t('Technicals', 'Teknik'), v: `${pts.techOk} / ${pts.techN}` },
           { k: t('Pressure tests', 'Baskı testi'), v: pts.intimidated ? `${pts.intimidated} ${t('intimidated', 'geri adım')}` : '✓' },
         ]}>
         <div className="panel scroll-x">
@@ -265,7 +266,7 @@ function Game({ sc, p, onDone, onAgain, onSetup }: { sc: Scenario; p: Prefs; onD
             {!(phase === 'tech' && tech?.kind === 'pos') && <div className="muted" style={{ marginTop: 6 }}>{t('Position', 'Pozisyon')}: <b className="mono">{pos > 0 ? `+${pos}` : pos}</b></div>}
           </div>
         )}
-        <Tiles items={[{ k: t('Interval', 'Aralık'), v: ci ? `${fmtPx(ci[0])}–${fmtPx(ci[1])}` : '—' }, { k: t('Technicals', 'Teknik'), v: `${pts.techOk}/${pts.techN}` }]} />
+        <Tiles items={[{ k: t('Interval', 'Aralık'), v: ci ? `${fmtPx(ci[0])}–${fmtPx(ci[1])}` : '—' }, { k: t('Technicals', 'Teknik'), v: `${pts.techOk} / ${pts.techN}` }]} />
       </div>
     </div>
   );

@@ -41,6 +41,7 @@ You may propose app actions in a fenced block \`\`\`ti-action\n{"type":"â€¦", â€
 function pageText(): string {
   const m = document.querySelector('.main') as HTMLElement | null; if (!m) return '';
   const c = m.cloneNode(true) as HTMLElement;
+  c.querySelectorAll<HTMLElement>('[data-tex]').forEach((e) => e.replaceWith(`$${e.dataset.tex}$`));
   c.querySelectorAll('script, style, svg, input, textarea, .katex-mathml, .ai-skip').forEach((e) => e.remove());
   c.querySelectorAll('.katex').forEach((k) => { const ann = k.querySelector('annotation'); if (ann) k.replaceWith(`$${ann.textContent}$`); });
   return (c.innerText || '').replace(/\n{3,}/g, '\n\n').slice(0, 9000);

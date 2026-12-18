@@ -1,3 +1,4 @@
+/** @jsxImportSource ../mathjsx */
 // Fruit Market Making Game: value = (all apples) × (all oranges) after any market event. A new market about
 // every 15 s; hit the wrong side early, skip when there is no edge. Score = raw profit × first-click accuracy.
 import { useEffect, useRef, useState } from 'react';
@@ -49,7 +50,7 @@ export default function Fruit({ gameId, onFinish }: GameProps) {
         <p className="muted">{t(`Up to ${PRE[p.preset].max} fruit per kind in a bag · ${PRE[p.preset].events ? 'market events' : 'no events'} · ${PRE[p.preset].timer ? 'market timer shown' : 'no market timer'}`, `Torbada türü başına en fazla ${PRE[p.preset].max} meyve · ${PRE[p.preset].events ? 'piyasa olayları var' : 'olay yok'} · ${PRE[p.preset].timer ? 'piyasa sayacı görünür' : 'piyasa sayacı yok'}`)}</p>
         <Field label={`${t('Duration', 'Süre')}: ${p.minutes} ${t('min', 'dk')}`}><input type="range" min={2} max={10} value={p.minutes} onChange={(e) => setP({ ...p, minutes: +e.target.value })} style={{ width: '100%' }} /></Field>
         <p className="muted" style={{ fontSize: 12.5 }}>{t('Keyboard: B = buy, S = sell. Skipping a market costs nothing.', 'Klavye: B = al, S = sat. Piyasayı geçmek bedava.')}</p>
-        <div><button className="btn primary lg" onClick={() => { savePrefs(gameId, p); setRun(1); }}>{t('Start', 'Başla')}</button></div>
+        <div><button className="btn primary lg" data-go="1" onClick={() => { savePrefs(gameId, p); setRun(1); }}>{t('Start', 'Başla')}</button></div>
       </div>
     );
   }

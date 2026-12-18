@@ -75,6 +75,52 @@
 }
 [data-theme='high-contrast'] :focus-visible { outline: 3px solid #ffe14d; outline-offset: 2px; }
 [data-theme='high-contrast'] .btn, [data-theme='high-contrast'] .field, [data-theme='high-contrast'] .panel { border-color: #ffffff; }
+/* ===== Trading Interview themes: colour tokens taken from the original site's own stylesheet
+   (light :root and .dark variables, converted from HSL) plus colours sampled from its game screens ===== */
+[data-theme='ti'] {
+  --bg: #f9fafb; --panel: #ffffff; --panel2: #f1f5f9; --panel3: #e8edf3; --title: #f1f5f9;
+  --line: #e1e7ef; --line2: #cdd6e1; --text: #1d283a; --muted: #65758b; --faint: #8a98ab;
+  --accent: #1a2e51; --accent-soft: rgba(26,46,81,.08); --accent-ink: #ffffff;
+  --bid: #2f64a8; --bid-bg: rgba(8,70,170,.07); --bid-text: #2f64a8;
+  --ask: #d81313; --ask-bg: rgba(216,19,19,.06); --ask-text: #c62828;
+  --up: #16a249; --down: #d81313; --gold: #b7860a; --gold-soft: rgba(231,176,8,.12);
+  --card-face: #ffffff; --card-ink: #1d283a; --card-red: #d81313; --scheme: light;
+  --ti-head: #061937; --ti-head-ink: #ffffff; --ti-go: #0b946a; --ti-red: #d81313; --ti-link: #0846aa; --ti-ok-bg: #ecf8f0; --ti-ok-line: #8fd3a6;
+}
+[data-theme='ti-dark'] {
+  --bg: #0e1b2f; --panel: #18273f; --panel2: #1f2e47; --panel3: #263a59; --title: #192d4d;
+  --line: #263a59; --line2: #33496b; --text: #fafafa; --muted: #a3afc2; --faint: #7d8ba1;
+  --accent: #6da2f8; --accent-soft: rgba(109,162,248,.15); --accent-ink: #0e1b2f;
+  --bid: #3c83f6; --bid-bg: rgba(60,131,246,.14); --bid-text: #80bfff;
+  --ask: #d02f2f; --ask-bg: rgba(208,47,47,.15); --ask-text: #f07a7a;
+  --up: #1cca5b; --down: #e04848; --gold: #f7c222; --gold-soft: rgba(247,194,34,.13);
+  --card-face: #fafafa; --card-ink: #1d283a; --card-red: #d81313; --scheme: dark;
+  --ti-head: #061226; --ti-head-ink: #ffffff; --ti-go: #12a87a; --ti-red: #d81313; --ti-link: #80bfff; --ti-ok-bg: rgba(28,202,91,.1); --ti-ok-line: rgba(28,202,91,.45);
+}
+/* site look: navy header bar, 8 px corners, navy primary buttons, green start button, red title underline */
+html[data-theme^='ti'] { --radius: 8px; }
+[data-theme^='ti'] .topbar { background: var(--ti-head); border-bottom-color: var(--ti-head); color: var(--ti-head-ink); }
+[data-theme^='ti'] .topbar .brand { border-right-color: rgba(255,255,255,.1); color: #fff; letter-spacing: .02em; }
+[data-theme^='ti'] .topbar .brand small { color: rgba(255,255,255,.62); text-transform: uppercase; letter-spacing: .06em; font-size: 9.5px; }
+[data-theme^='ti'] .topbar .btn, [data-theme^='ti'] .topbar .field, [data-theme^='ti'] .topbar .seg { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.16); color: #fff; }
+[data-theme^='ti'] .topbar .seg button { color: rgba(255,255,255,.8); }
+[data-theme^='ti'] .topbar .seg button.on { background: #1477ec; color: #fff; }
+[data-theme^='ti'] .topbar input::placeholder { color: rgba(255,255,255,.55); }
+[data-theme^='ti'] .topbar select option { color: #1d283a; }
+[data-theme^='ti'] .btn { border-radius: 6px; }
+[data-theme^='ti'] .panel { border-radius: 8px; box-shadow: 0 1px 2px rgba(16,24,40,.04); }
+[data-theme='ti'] .btn { background: #ffffff; border-color: var(--line); }
+[data-theme='ti'] .btn:hover:not(:disabled) { background: #f1f5f9; }
+[data-theme='ti'] .btn.primary { background: #1a2e51; border-color: #1a2e51; color: #fff; }
+[data-theme^='ti'] .btn.primary[data-go] { background: var(--ti-go); border-color: var(--ti-go); color: #fff; }
+[data-theme='ti-dark'] .btn.primary:not([data-go]) { background: #1f3a6b; border-color: #2c4c86; color: #fff; }
+[data-theme^='ti'] .main h1 { position: relative; padding-bottom: 10px; }
+[data-theme^='ti'] .main h1::after { content: ''; position: absolute; left: 0; bottom: 0; width: 82px; height: 2px; background: var(--ti-red); }
+[data-theme^='ti'] .navitem.active::before { background: var(--ti-red); }
+[data-theme^='ti'] .sidebar h6.sec { letter-spacing: .08em; }
+[data-theme^='ti'] a { color: var(--ti-link); }
+[data-theme^='ti'] input.field:focus, [data-theme^='ti'] input.num:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
+[data-theme^='ti'] .coach-card.ok, [data-theme^='ti'] .banner.ok { background: var(--ti-ok-bg); border-color: var(--ti-ok-line); }
 :root { --radius: 3px; --shadow: 0 8px 24px rgba(0,0,0,.3); }
 html { color-scheme: var(--scheme); }
 
@@ -914,3 +960,22 @@ button.tile.on { box-shadow: inset 0 -2px 0 var(--accent); }
   .ai-drawer.ai-page { height: calc(100vh - 230px); min-height: 420px; }
   .cur-grid { grid-template-columns: 1fr 1fr; }
 }
+/* maths everywhere in games */
+.numbox-wrap { position: relative; display: block; width: 100%; }
+.numbox-wrap > input { width: 100%; }
+.num-preview { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--accent); font-size: 1.05em; }
+.qbig .katex { font-size: 1.12em; }
+.choices .btn .katex { font-size: 1.15em; }
+.tx .katex { line-height: 1.2; }
+.timer .katex { font-size: 1.05em; }
+.quote .px .katex { font-size: 1em; }
+.tile .v .katex { font-size: 1.05em; }
+.mt { display: inline; }
+.coach-card .katex, .last-strip .katex, .hint .katex { font-size: 1.18em; }
+.coach-card .cc-head .katex { font-size: 1.25em; }
+table.t .tx .katex { font-size: 1.08em; }
+[data-theme^='ti'] .topbar .search input { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.18); color: #fff; border-radius: 6px; }
+[data-theme^='ti'] .topbar .search input::placeholder { color: rgba(255,255,255,.6); }
+[data-theme^='ti'] .topbar .search input:focus { border-color: #1477ec; box-shadow: 0 0 0 3px rgba(20,119,236,.25); }
+[data-theme^='ti'] .topbar svg { color: rgba(255,255,255,.75); }
+[data-theme^='ti'] .topbar .kbd { color: #fff; border-color: rgba(255,255,255,.3); background: transparent; }

@@ -12,7 +12,7 @@ describe('autoMath', () => {
     expect(t).toEqual([
       '\\text{Position} = 1 - 1 - 2 = -2',
       '\\text{P\\&L} = (105-100) + (100-95) + 2\\cdot (110-100) = 30',
-      '\\text{Break-even} = (95 - 105 - 220)/(-2) = 115',
+      '\\text{Break-even} = \\frac{95 - 105 - 220}{-2} = 115',
     ]);
     t.forEach(ok);
     const plain = autoMath(s).filter((g) => !g.tex).map((g) => g.v).join('');

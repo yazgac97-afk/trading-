@@ -1,3 +1,4 @@
+/** @jsxImportSource ../mathjsx */
 // Next Card Betting: count the cards, find the side with the edge, size with Kelly at even money (f* = 2P − 1).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameProps } from '../catalog';
@@ -25,7 +26,7 @@ export default function NextCard({ gameId, onFinish }: GameProps) {
         <Field label={t('Round timer', 'Tur süresi')}><Seg value={p.timer} options={[{ v: 0, label: t('Off', 'Kapalı') }, { v: 10, label: '10 s' }, { v: 15, label: '15 s' }, { v: 30, label: '30 s' }]} onChange={(v) => setP({ ...p, timer: v })} /></Field>
         <Check checked={p.showOdds} onChange={(b) => setP({ ...p, showOdds: b })}>{t('Show true probabilities (practice)', 'Gerçek olasılıkları göster (pratik)')}</Check>
         <p className="muted" style={{ fontSize: 12.5 }}>{t(`${4 * p.suits} cycles. Every bet pays even money. The deck is never reshuffled, and each cycle starts from the last card of the previous one.`, `${4 * p.suits} döngü. Her bahis eşit oranda öder. Deste hiç karılmaz; her döngü bir öncekinin son kartından başlar.`)}</p>
-        <div><button className="btn primary lg" onClick={() => { savePrefs(gameId, p); setRun(1); }}>{t('Start', 'Başla')}</button></div>
+        <div><button className="btn primary lg" data-go="1" onClick={() => { savePrefs(gameId, p); setRun(1); }}>{t('Start', 'Başla')}</button></div>
       </div>
     );
   }

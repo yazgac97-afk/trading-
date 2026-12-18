@@ -1,3 +1,4 @@
+/** @jsxImportSource ../mathjsx */
 // Dice and Cards Game: a market on the PRODUCT of cards and dice. Each round opens with a standard-deviation
 // question; then take a side, watch the reveal and book your P&L from memory. Cards are not replaced.
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -57,7 +58,7 @@ export default function DiceCards({ gameId, onFinish }: GameProps) {
           <Field label={`${t('Reveal time', 'Gösterim süresi')}: ${p.revealSec}s`}><input type="range" min={1} max={8} value={p.revealSec} onChange={(e) => setP({ ...p, revealSec: +e.target.value })} style={{ width: '100%' }} /></Field>
         </div>
         <div className="row"><Check checked={p.sdq} onChange={(b) => setP({ ...p, sdq: b })}>{t('Standard-deviation question each round', 'Her tur standart sapma sorusu')}</Check>{mode === 'custom' && <Check checked={p.hint} onChange={(b) => setP({ ...p, hint: b })}>{t('Show EV hint', 'BD ipucu')}</Check>}</div>
-        <div><button className="btn primary lg" disabled={p.cards + p.dice === 0} onClick={() => { savePrefs(gameId, p); setRun(1); }}>{t('Start', 'Başla')}</button></div>
+        <div><button className="btn primary lg" data-go="1" disabled={p.cards + p.dice === 0} onClick={() => { savePrefs(gameId, p); setRun(1); }}>{t('Start', 'Başla')}</button></div>
       </div></div>
     );
   }
@@ -138,7 +139,7 @@ function Game({ p, coach, onDone, onAgain, onSetup }: { p: Prefs; coach?: boolea
   if (phase === 'done') {
     return (
       <ResultScreen score={fmt(balance)} scoreLabel={t('Final score (start 500,000)', 'Son skor (başlangıç 500.000)')} onAgain={onAgain} onSetup={onSetup}
-        tiles={[{ k: 'P&L', v: signed(balance - 500_000), cls: balance >= 500_000 ? 'up' : 'down' }, { k: t('SD answers', 'SS cevapları'), v: `${logs.filter((l) => l.sdOk).length}/${logs.filter((l) => l.sdOk !== null).length}` }]}>
+        tiles={[{ k: 'P&L', v: signed(balance - 500_000), cls: balance >= 500_000 ? 'up' : 'down' }, { k: t('SD answers', 'SS cevapları'), v: `${logs.filter((l) => l.sdOk).length} / ${logs.filter((l) => l.sdOk !== null).length}` }]}>
         <div className="panel scroll-x"><table className="t">
           <thead><tr><th>#</th><th>{t('Cards', 'Kartlar')}</th><th>{t('Dice', 'Zarlar')}</th><th className="r">{t('Market', 'Piyasa')}</th><th className="r">{t('Fair', 'Adil')}</th><th>{t('You', 'Siz')}</th><th className="r">{t('Value', 'Değer')}</th><th className="r">P&L</th><th className="r">{t('Booked', 'Yazılan')}</th></tr></thead>
           <tbody>{logs.map((l, i) => <tr key={i}><td className="faint">{i + 1}</td><td className="mono">{l.cards.map((c) => rankLabel(c.r)).join(' ') || '—'}</td><td className="mono">{l.dice.join(' ') || '—'}</td><td className="r mono">{fmt(l.bid)}–{fmt(l.ask)}</td><td className="r mono">{fmt(l.fair, 1)}</td><td>{l.side === 'pass' ? t('pass', 'pas') : `${l.side === 'buy' ? t('buy', 'al') : t('sell', 'sat')} ${l.size}`}</td><td className="r mono">{fmt(l.actual)}</td><td className="r mono">{signed(l.pnl)}</td><td className={`r mono ${l.booked >= 0 ? 'up' : 'down'}`}>{signed(l.booked)}</td></tr>)}</tbody>

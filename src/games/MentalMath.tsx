@@ -1,3 +1,4 @@
+/** @jsxImportSource ../mathjsx */
 // Mental Math Practice (Integers / Decimals / Fractions / Full / Custom) and the firm Math Tests
 // (Akuna Capital, All Options, Flow Traders).
 // Reference mode: one question at a time, no skipping, +1 / −1, the original durations and counts.
@@ -13,7 +14,7 @@ import { useAttemptLog, useMode } from '../lib/mode';
 import { loadPrefs, savePrefs, useT } from '../lib/store';
 import { sfx } from '../lib/sound';
 import { fmt, mean, mmss, parseNum } from '../lib/util';
-import { Check, Countdown, Field, Keypad, NumBox, ResultScreen, Seg, useNow, MathText } from '../ui/kit';
+import { Check, Countdown, Field, Keypad, M, NumBox, ResultScreen, Seg, useNow, MathText } from '../ui/kit';
 import { CoachCard, ModeNote, SavedConfigs } from '../ui/train';
 
 type Fmt = 'open' | 'mc';
@@ -180,7 +181,7 @@ export default function MentalMath({ gameId, onFinish }: GameProps) {
           )}
           <div className="muted" style={{ fontSize: 12.5 }}>{t('Fractions can be typed as 3/4 or 5 1/2. Enter submits. With multiple choice, keys 1–4 pick an answer. No calculator; pen and paper are fine.', 'Kesirleri 3/4 veya 5 1/2 olarak yazabilirsiniz. Enter gönderir. Çoktan seçmelide 1–4 tuşları şık seçer. Hesap makinesi yok; kâğıt kalem serbest.')}</div>
           <div className="row">
-            <button className="btn primary lg" disabled={mode === 'custom' && prefs.minutes === 0 && !prefs.count} onClick={() => start()}>{t('Start', 'Başla')}</button>
+            <button className="btn primary lg" data-go="1" disabled={mode === 'custom' && prefs.minutes === 0 && !prefs.count} onClick={() => start()}>{t('Start', 'Başla')}</button>
             <button className="btn" disabled={!mistakes.length} onClick={() => start(mistakes)} title={t('Replays questions you got wrong in any mental math game and have not yet answered correctly.', 'Herhangi bir zihinden matematik oyununda yanlış yapıp henüz doğru cevaplamadığınız soruları tekrar sorar.')}>{t('Review my mistakes', 'Hatalarımı tekrar et')} ({mistakes.length})</button>
           </div>
         </div>
@@ -291,13 +292,13 @@ function Runner({ conf, onDone, onAgain, onSetup, onReview }: { conf: Conf; onDo
           <table className="t"><thead><tr><th>{t('Type', 'Tip')}</th><th className="r">n</th><th className="r">{t('Accuracy', 'İsabet')}</th><th className="r">{t('Avg s', 'Ort. sn')}</th><th className="r">{t('Median s', 'Medyan sn')}</th></tr></thead>
             <tbody>{[...byOp.entries()].sort((a, b) => mean(b[1].map((x) => x.ms)) - mean(a[1].map((x) => x.ms))).map(([k, as]) => {
               const ms = as.map((x) => x.ms).sort((a, b) => a - b);
-              return <tr key={k}><td className="mono">{typeName(k)}</td><td className="r mono">{as.length}</td><td className="r mono">{fmt((as.filter((x) => x.ok).length / as.length) * 100, 0)}%</td><td className="r mono">{fmt(mean(ms) / 1000, 1)}</td><td className="r mono">{fmt(ms[Math.floor(ms.length / 2)] / 1000, 1)}</td></tr>;
+              return <tr key={k}><td>{typeName(k)}</td><td className="r"><M v={as.length} /></td><td className="r"><M v={`${fmt((as.filter((x) => x.ok).length / as.length) * 100, 0)}%`} /></td><td className="r"><M v={fmt(mean(ms) / 1000, 1)} /></td><td className="r"><M v={fmt(ms[Math.floor(ms.length / 2)] / 1000, 1)} /></td></tr>;
             })}</tbody></table>
         </div>
         <div className="panel scroll-x">
           <div className="panel-h">{t('Review with the fastest method', 'En hızlı yöntemle inceleme')}</div>
           <table className="t"><thead><tr><th>#</th><th>{t('Question', 'Soru')}</th><th className="r">{t('You', 'Siz')}</th><th className="r">{t('Answer', 'Cevap')}</th><th className="r">s</th><th>{t('Fastest way', 'En hızlı yol')}</th></tr></thead>
-            <tbody>{log.map((a, i) => { const ex = explainMath(a.q.text, a.q.display); return <tr key={i}><td className="faint">{i + 1}</td><td className="mono">{a.q.text}</td><td className={`r mono ${a.ok ? 'up' : 'down'}`}>{a.timedOut ? t('time', 'süre') : a.given}</td><td className="r mono">{a.q.display}</td><td className="r mono faint">{fmt(a.ms / 1000, 1)}</td><td className="muted" style={{ fontSize: 12.5, minWidth: 260 }}>{ex ? <MathText text={t(ex.fast[0], ex.fast[1])} /> : ''}</td></tr>; })}</tbody></table>
+            <tbody>{log.map((a, i) => { const ex = explainMath(a.q.text, a.q.display); return <tr key={i}><td className="faint">{i + 1}</td><td><M v={a.q.text} /></td><td className={`r ${a.ok ? 'up' : 'down'}`}>{a.timedOut ? t('time', 'süre') : <M v={a.given} />}</td><td className="r"><M v={a.q.display} /></td><td className="r faint"><M v={fmt(a.ms / 1000, 1)} /></td><td className="muted" style={{ fontSize: 12.5, minWidth: 260 }}>{ex ? <MathText dfrac text={t(ex.fast[0], ex.fast[1])} /> : ''}</td></tr>; })}</tbody></table>
         </div>
       </ResultScreen>
     );
@@ -309,14 +310,14 @@ function Runner({ conf, onDone, onAgain, onSetup, onReview }: { conf: Conf; onDo
   return (
     <div className="col" style={{ maxWidth: 640, margin: '0 auto' }}>
       <div className="row run-bar">
-        {Number.isFinite(endAt) ? <Countdown endAt={endAt} now={card ? card.at : now} warn={15} /> : <span className="timer">{mmss(elapsed)}</span>}
-        <span className="mono">{conf.count ? `${log.length + 1} / ${conf.count}` : `#${log.length + 1}`}</span>
-        {conf.perQ ? <span className="mono faint">{Math.max(0, conf.perQ - (now - shownAt) / 1000).toFixed(1)} s</span> : null}
-        {conf.adaptive && <span className="pill" title={t('Range multiplier set by your last five answers', 'Son beş cevabınıza göre aralık çarpanı')}>{t('level', 'seviye')} ×{fmt(lvl, 2)}</span>}
-        <span className="mono">{t('Score', 'Skor')} <b className={score >= 0 ? 'up' : 'down'}>{score}</b>{conf.target ? <span className="faint"> / {conf.target}</span> : null}</span>
+        {Number.isFinite(endAt) ? <Countdown endAt={endAt} now={card ? card.at : now} warn={15} /> : <span className="timer"><M v={mmss(elapsed).replace(':', '{:}')} /></span>}
+        <span>{conf.count ? <M v={`${log.length + 1} / ${conf.count}`} /> : <>#<M v={log.length + 1} /></>}</span>
+        {conf.perQ ? <span className="faint"><M v={Math.max(0, conf.perQ - (now - shownAt) / 1000).toFixed(1)} /> s</span> : null}
+        {conf.adaptive && <span className="pill" title={t('Range multiplier set by your last five answers', 'Son beş cevabınıza göre aralık çarpanı')}>{t('level', 'seviye')} <M v={`×${fmt(lvl, 2)}`} /></span>}
+        <span>{t('Score', 'Skor')} <b className={score >= 0 ? 'up' : 'down'}><M v={score} /></b>{conf.target ? <span className="faint"> / <M v={conf.target} /></span> : null}</span>
       </div>
       <div className={`panel ${flash}`}>
-        <div className="qbig">{(card ? card.a.q : q).text.includes('?') ? (card ? card.a.q : q).text : `${(card ? card.a.q : q).text} = ?`}</div>
+        <div className="qbig"><M big v={(card ? card.a.q : q).text.includes('?') ? (card ? card.a.q : q).text : `${(card ? card.a.q : q).text} = ?`} /></div>
         {card ? (
           <CoachCard ok={card.a.ok} given={card.a.timedOut ? '' : card.a.given} answer={card.a.q.display} fast={ex?.fast} std={ex?.std} rule={ex?.rule} onNext={next} autoNext={conf.autoNext} />
         ) : conf.format === 'open' ? (
@@ -325,16 +326,16 @@ function Runner({ conf, onDone, onAgain, onSetup, onReview }: { conf: Conf; onDo
             <Keypad value={val} onChange={setVal} onEnter={() => submit(val)} allowFrac={!!q.frac || q.kind === 'frac'} />
           </div>
         ) : (
-          <div className="choices">{opts.map((o, i) => <button key={o + i} className="btn" onClick={() => submit(o)}><span className="faint mono" style={{ marginRight: 8 }}>{i + 1}</span>{o}</button>)}</div>
+          <div className="choices">{opts.map((o, i) => <button key={o + i} className="btn" onClick={() => submit(o)}><M v={o} big /></button>)}</div>
         )}
-        {coach && !card && (hint && ex ? <div className="hint"><MathText text={t(ex.fast[0].split(':')[0], ex.fast[1].split(':')[0])} />…</div>
+        {coach && !card && (hint && ex ? <div className="hint"><MathText dfrac text={t(ex.fast[0].split(':')[0], ex.fast[1].split(':')[0])} />…</div>
           : <button className="btn ghost sm" style={{ marginTop: 8 }} onClick={() => setHint(true)}>{t('Hint', 'İpucu')}</button>)}
         {conf.feedback === 'each' && last && !card && (
-          <div className={`last-strip ${last.ok ? 'up' : 'down'}`}>{last.ok ? '✓' : '✗'} <span className="mono">{last.q.text} = {last.q.display}</span>{!last.ok && <span className="faint"> · {t('you', 'siz')}: {last.timedOut ? t('time', 'süre') : last.given}</span>}</div>
+          <div className={`last-strip ${last.ok ? 'up' : 'down'}`}>{last.ok ? '✓' : '✗'} <M v={`${last.q.text} = ${last.q.display}`} />{!last.ok && <span className="faint"> · {t('you', 'siz')}: {last.timedOut ? t('time', 'süre') : <M v={last.given} />}</span>}</div>
         )}
       </div>
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <span className="faint" style={{ fontSize: 12 }}>{t('Elapsed', 'Geçen')} {mmss(elapsed)}</span>
+        <span className="faint" style={{ fontSize: 12 }}>{t('Elapsed', 'Geçen')} <M v={mmss(elapsed).replace(':', '{:}')} /></span>
         <button className="btn sm ghost" onClick={() => { setCard(null); setOver(true); }}>{t('Finish now', 'Şimdi bitir')}</button>
       </div>
     </div>

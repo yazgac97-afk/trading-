@@ -1,3 +1,4 @@
+/** @jsxImportSource ../mathjsx */
 // Generic online-assessment runner for the Company Assessments: sections with their own clock (whole section or
 // per question), free or one-way navigation, typed or multiple-choice answers, +1 / −1 / 0 scoring and a full
 // review with solutions.
@@ -49,7 +50,7 @@ export default function Assessment({ gameId, onFinish }: GameProps) {
               <Check checked={prefs.coachEach} onChange={(b) => setPrefs({ ...prefs, coachEach: b })}>{t('Solution after each answer', 'Her cevaptan sonra çözüm')}</Check></div>
             <SavedConfigs family={`assess-${gameId}`} current={prefs} onLoad={(c) => setPrefs({ ...prefs, ...c })} />
           </>}
-          <div><button className="btn primary lg" onClick={() => { savePrefs(gameId, prefs); setRun(1); }}>{t('Start', 'Başla')}</button></div>
+          <div><button className="btn primary lg" data-go="1" onClick={() => { savePrefs(gameId, prefs); setRun(1); }}>{t('Start', 'Başla')}</button></div>
         </div>
       </div>
     );
@@ -134,11 +135,11 @@ function Runner({ conf, opts, label, onDone, onAgain, onSetup }: { conf: FirmCon
             <div className="panel-h">{t(s.def.title[0], s.def.title[1])}</div>
             {s.items.map((it, k) => { const a = answers[r][k]; return (
               <details key={k} style={{ borderBottom: '1px solid var(--line)', padding: '6px 0' }}>
-                <summary style={{ cursor: 'pointer' }}><span className={a.ok === true ? 'up' : a.ok === false ? 'down' : 'faint'}>{a.ok === true ? '✓' : a.ok === false ? '✗' : '–'}</span> <b>{k + 1}.</b> <MathText text={t(it.text[0], it.text[1]).slice(0, 140) + (t(it.text[0], it.text[1]).length > 140 ? '…' : '')} /></summary>
+                <summary style={{ cursor: 'pointer' }}><span className={a.ok === true ? 'up' : a.ok === false ? 'down' : 'faint'}>{a.ok === true ? '✓' : a.ok === false ? '✗' : '–'}</span> <b>{k + 1}.</b> <MathText dfrac text={t(it.text[0], it.text[1]).slice(0, 140) + (t(it.text[0], it.text[1]).length > 140 ? '…' : '')} /></summary>
                 <div className="col" style={{ gap: 4, padding: '6px 0 4px 18px' }}>
-                  <div><MathText text={t(it.text[0], it.text[1])} /></div>
+                  <div><MathText dfrac text={t(it.text[0], it.text[1])} /></div>
                   <div>{t('You', 'Siz')}: <b className="mono">{a.given || '—'}</b> · {t('Answer', 'Cevap')}: <b className="mono gold">{it.answer}</b></div>
-                  {it.sol && <div className="muted" style={{ whiteSpace: 'pre-wrap' }}><MathText text={t(it.sol[0], it.sol[1])} /></div>}
+                  {it.sol && <div className="muted" style={{ whiteSpace: 'pre-wrap' }}><MathText dfrac text={t(it.sol[0], it.sol[1])} /></div>}
                 </div>
               </details>); })}
           </div>
@@ -152,7 +153,7 @@ function Runner({ conf, opts, label, onDone, onAgain, onSetup }: { conf: FirmCon
   return (
     <div className="col" style={{ maxWidth: 860, margin: '0 auto' }}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <span><b>{t(def.title[0], def.title[1])}</b> {sections.length > 1 && <span className="faint">({si + 1}/{sections.length})</span>}</span>
+        <span><b>{t(def.title[0], def.title[1])}</b> {sections.length > 1 && <span className="faint">({si + 1} / {sections.length})</span>}</span>
         {opts.timeMul ? <Countdown endAt={endAt} now={card ? endAt - 1 : now} warn={def.clock.kind === 'per' ? 8 : 30} /> : <span className="faint">{t('untimed', 'süresiz')}</span>}
         <span className="mono">{cur + 1} / {sec.items.length}{def.nav === 'free' ? ` · ${answered} ${t('answered', 'cevaplı')}` : ''}</span>
         {def.nav === 'free' && <button className="btn sm" onClick={() => { if (confirm(t('Submit this section?', 'Bu bölüm teslim edilsin mi?'))) nextSection(); }}>{t('Submit section', 'Bölümü teslim et')}</button>}
@@ -160,7 +161,7 @@ function Runner({ conf, opts, label, onDone, onAgain, onSetup }: { conf: FirmCon
       {def.nav === 'free' && <div className="qnav">{sec.items.map((_, k) => <button key={k} className={`${k === cur ? 'cur' : ''} ${answers[si][k].given.trim() ? 'ans' : ''}`} onClick={() => { if (!def.mc) setAnswer(cur, draft); setCur(k); setDraft(answers[si][k].given); }}>{k + 1}</button>)}</div>}
       <div className="panel">
         {it.tag && <div className="row" style={{ gap: 6, marginBottom: 6 }}><span className="pill">{t(it.tag[0], it.tag[1])}</span></div>}
-        <div style={{ fontSize: it.big ? 28 : 16.5, lineHeight: 1.55, textAlign: it.big ? 'center' : undefined, fontFamily: it.big ? 'var(--font-q)' : undefined, padding: it.big ? '14px 0' : undefined }}><MathText text={t(it.text[0], it.text[1])} /></div>
+        <div style={{ fontSize: it.big ? 28 : 16.5, lineHeight: 1.55, textAlign: it.big ? 'center' : undefined, fontFamily: it.big ? 'var(--font-q)' : undefined, padding: it.big ? '14px 0' : undefined }}><MathText dfrac text={t(it.text[0], it.text[1])} /></div>
         {card ? <CoachCard ok={card.ok} given={card.given} answer={it.answer} fast={it.sol} onNext={coachNext} /> : <div style={{ marginTop: 12 }}>
           {def.mc && it.choices ? (
             <div className="choices">{it.choices.map((c) => <button key={c} className={`btn ${answers[si][cur].given === c ? 'sel' : ''}`} onClick={() => choose(c)}>{c}</button>)}</div>

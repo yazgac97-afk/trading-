@@ -1,3 +1,4 @@
+/** @jsxImportSource ../mathjsx */
 // Basketball Game: a simulated four-quarter game. Markets open on totals, team scores, quarter / half totals,
 // the margin and the biggest lead; each stays open about two game minutes. One-unit trades, settle at the outcome.
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -29,7 +30,7 @@ export default function Basketball({ gameId, onFinish }: GameProps) {
         <div className="panel-h">{t('Setup', 'Ayarlar')}</div>
         <Field label={t('Mode', 'Mod')}><Seg value={p.mode} options={[{ v: 'easy', label: t('Easy: live P&L and expected values', 'Kolay: canlı K/Z ve beklenen değerler') }, { v: 'hard', label: t('Hard: hidden until the final whistle', 'Zor: maç sonuna kadar gizli') }]} onChange={(v) => setP({ ...p, mode: v })} /></Field>
         <Field label={t('Real-time length of the 40-minute game', '40 dakikalık maçın gerçek süresi')}><Seg value={p.minutes} options={[5, 8, 12].map((m) => ({ v: m, label: `${m} ${t('min', 'dk')}` }))} onChange={(v) => setP({ ...p, minutes: v })} /></Field>
-        <div><button className="btn primary lg" onClick={() => { savePrefs(gameId, p); setRun(1); }}>{t('Tip off', 'Başlama atışı')}</button></div>
+        <div><button className="btn primary lg" data-go="1" onClick={() => { savePrefs(gameId, p); setRun(1); }}>{t('Tip off', 'Başlama atışı')}</button></div>
       </div>
     );
   }

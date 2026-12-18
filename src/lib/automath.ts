@@ -22,11 +22,38 @@ export function spanToTex(s: string, label?: string): string {
     .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (m) => `^{${[...m].map((c) => SUP.indexOf(c)).join('')}}`)
     .replace(/√\s*(\d[\d.{},]*|\([^)]*\))/g, (_m, a: string) => `\\sqrt{${a.replace(/^\(|\)$/g, '')}}`)
     .replace(/\^\s*(\(?[−-]?\d[\d.]*\)?)/g, (_m, e: string) => `^{${e.replace(/^\(|\)$/g, '')}}`);
-  t = t.replace(/\s+/g, ' ');
+  t = fracs(t).replace(/\s+/g, ' ');
   if (label) t = `\\text{${label.replace(/([&%$#_{}])/g, '\\$1')}} ${t.startsWith('=') ? '' : '= '}${t}`;
   return t;
 }
 
+/** a/b → \frac{a}{b} for numbers, bracketed groups and an existing \frac (so 1/2/3 nests left to right). */
+const OPERAND = String.raw`(\\frac\{[^{}]*\}\{[^{}]*\}|\d+(?:\{,\}\d{3})*(?:\.\d+)?|\([^()]*\)|\\sqrt\{[^{}]*\})`;
+export function fracs(t: string): string {
+  // "3 / 10" with spaces and nothing else is a counter ("3 of 10"), not a fraction: keep the slash
+  if (/^\s*[^/]*\s\/\s[^/]*$/.test(t) && !/\\times|\\div|\\cdot|[+=^<>]|\s-\s|\\approx|\(/.test(t)) return t.replace(/\s*\/\s*/, '\\,/\\,');
+  const re = new RegExp(`${OPERAND}\\s*\\/\\s*${OPERAND}`);
+  for (let i = 0; i < 8; i++) {
+    const m = re.exec(t); if (!m) break;
+    const un = (x: string) => (/^\(.*\)$/.test(x) ? x.slice(1, -1) : x);
+    t = t.slice(0, m.index) + `\\frac{${un(m[1])}}{${un(m[2])}}` + t.slice(m.index + m[0].length);
+  }
+  return t;
+}
+
+/** LaTeX for a short value: a number, a fraction, a percentage, a signed amount, a small expression.
+ *  Returns null when the text is prose (two or more letters in a row that are not a maths function). */
+export function valueTex(v: string | number): string | null {
+  let s = String(v).trim();
+  if (!s) return null;
+  const words = s.replace(/\b(ln|log|exp|sin|cos|tan|sqrt|max|min|E|Var|P|N)\b/g, '').match(/[A-Za-zÀ-ž]{2,}/);
+  if (words) return null;
+  if (!/[0-9xyzn?]/.test(s)) return null;
+  s = s.replace(/(\d):(\d)/g, '$1{:}$2'); // clock times 2:58
+  s = s.replace(/\$/g, '\\$').replace(/€/g, '\\text{€}').replace(/£/g, '\\pounds ')
+    .replace(/±/g, '\\pm ').replace(/∞/g, '\\infty ').replace(/π/g, '\\pi ').replace(/σ/g, '\\sigma ').replace(/μ/g, '\\mu ').replace(/Δ/g, '\\Delta ');
+  return spanToTex(s);
+}
 const balanced = (s: string) => { let d = 0; for (const c of s) { if (c === '(' || c === '[') d++; else if (c === ')' || c === ']') { d--; if (d < 0) return false; } } return d === 0; };
 
 function trimSpan(s: string): string {
@@ -109,7 +136,7 @@ export function autoMath(text: string): Seg[] {
 /** Standalone numbers in prose (not part of words such as "3rd" or names such as "NeurOlympics 2"). */
 function markNums(s: string): Seg[] {
   const out: Seg[] = []; let last = 0;
-  const re = /(?<![\w$£€.,:/\-–])[−-]?\d+(?:[.,]\d+)?%?(?![\w:/–]|[.,]\d)/g;
+  const re = /(?<![\w$£€.,:/\-–])[−+-]?\d+(?:[.,]\d+)?%?(?![\w:/–]|[.,]\d)/g;
   for (let m = re.exec(s); m; m = re.exec(s)) {
     if (m.index > last) out.push({ tex: false, v: s.slice(last, m.index) });
     out.push({ tex: false, v: m[0], num: true }); last = m.index + m[0].length;

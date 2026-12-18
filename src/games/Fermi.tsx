@@ -1,3 +1,4 @@
+/** @jsxImportSource ../mathjsx */
 // Fermi Questions: one numeric estimate per round, scored on a log scale.
 import { answerNow } from '../lib/gameplay';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -40,7 +41,7 @@ export default function Fermi({ gameId, onFinish }: GameProps) {
           </select>
         </Field>
         <p className="muted">{pool.length} {t('questions in this pool. Questions and explanations are in English.', 'soru var. Sorular ve açıklamalar İngilizce.')}</p>
-        <div><button className="btn primary lg" disabled={!pool.length} onClick={start}>{t('Start', 'Başla')}</button></div>
+        <div><button className="btn primary lg" data-go="1" disabled={!pool.length} onClick={start}>{t('Start', 'Başla')}</button></div>
       </div></div>
     );
   }

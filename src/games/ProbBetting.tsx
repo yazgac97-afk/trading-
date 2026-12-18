@@ -1,3 +1,4 @@
+/** @jsxImportSource ../mathjsx */
 // Probability Betting: odds on dice / cards / coins events; bet only where the house pays more than fair,
 // size with Kelly, and use Insurance / Boost to lock in risk-free profit.
 import { useMemo, useRef, useState, useEffect } from 'react';
@@ -29,7 +30,7 @@ export default function ProbBetting({ gameId, onFinish }: GameProps) {
         <Field label={t('Ace', 'As')}><Seg value={p.aceHigh} options={[{ v: true, label: t('High (14)', 'Yüksek (14)') }, { v: false, label: t('Low (1)', 'Düşük (1)') }]} onChange={(v) => setP({ ...p, aceHigh: v })} /></Field>
         <Field label={t('Bet size', 'Bahis miktarı')}><Seg value={p.fixed} options={[{ v: false, label: t('Variable (you size)', 'Değişken (siz belirlersiniz)') }, { v: true, label: t(`Fixed $${FIXED}`, `Sabit $${FIXED}`) }]} onChange={(v) => setP({ ...p, fixed: v })} /></Field>
         <p className="muted" style={{ fontSize: 12.5 }}>{t('Odds are net (X:1): a winning $10 bet at 3.00:1 pays $30 profit. Two dice, two cards from one deck (no replacement) and three coins are drawn each round.', 'Oranlar nettir (X:1): 3.00:1\'den kazanan $10 bahis $30 kâr öder. Her tur iki zar, aynı desteden iki kart (iadesiz) ve üç para atılır.')}</p>
-        <div><button className="btn primary lg" onClick={() => { savePrefs(gameId, p); setRun(1); }}>{t('Start', 'Başla')}</button></div>
+        <div><button className="btn primary lg" data-go="1" onClick={() => { savePrefs(gameId, p); setRun(1); }}>{t('Start', 'Başla')}</button></div>
       </div>
     );
   }

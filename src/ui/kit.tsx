@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { autoMath } from '../lib/automath';
+import { autoMath, valueTex } from '../lib/automath';
 import { isCompleteNumber, stepValue, useGameplay, withAnswerTime } from '../lib/gameplay';
 import katex from 'katex';
 import { type Card, isRed, rankLabel, SUITS } from '../lib/cards';
@@ -65,7 +65,9 @@ export function NumBox({ value, onChange, onEnter, placeholder, big, autoFocus, 
     const id = window.setTimeout(() => fire(at), gp.inactivityMs);
     return () => window.clearTimeout(id);
   }, [value, answer, gp.submit, gp.inactivityMs, disabled]); // eslint-disable-line react-hooks/exhaustive-deps
-  return (
+  // what you typed, typeset: 3/8 → ⅜ as a fraction, 2^10, 12.5%, 5 1/2
+  const preview = big && /[/^%]|\d\s+\d/.test(value) && valueTex(value.replace(/(\d)\s+(\d+\s*\/)/, '$1\\,$2')) !== null;
+  const box = (
     <input
       ref={ref} className={`field num mono ${big ? 'big' : ''}`} inputMode={padOnly && coarse ? 'none' : 'decimal'} value={value} placeholder={placeholder}
       disabled={disabled} style={width ? { width } : undefined} data-answer={answer ? '1' : undefined} data-letters={letters ? '1' : undefined}
@@ -87,6 +89,8 @@ export function NumBox({ value, onChange, onEnter, placeholder, big, autoFocus, 
       }}
     />
   );
+  if (!big) return box;
+  return <span className="numbox-wrap">{box}{preview && <span className="num-preview" aria-hidden="true"><Tex src={`\\displaystyle ${valueTex(value.replace(/(\d)\s+(\d+\s*\/)/, '$1\\,$2'))}`} /></span>}</span>;
 }
 
 /** On-screen keypad for phones (hidden when a mouse is present unless forced). */
@@ -114,30 +118,54 @@ export function Quote({ bid, ask, d = 0, bidLabel, askLabel }: { bid: number; as
   const t = useT();
   return (
     <div className="quote">
-      <div className="bid"><div className="lab">{bidLabel ?? t('Bid', 'Alış (Bid)')}</div><div className="px">{fmt(bid, d)}</div></div>
-      <div className="ask"><div className="lab">{askLabel ?? t('Ask', 'Satış (Ask)')}</div><div className="px">{fmt(ask, d)}</div></div>
+      <div className="bid"><div className="lab">{bidLabel ?? t('Bid', 'Alış (Bid)')}</div><div className="px"><M v={fmt(bid, d)} /></div></div>
+      <div className="ask"><div className="lab">{askLabel ?? t('Ask', 'Satış (Ask)')}</div><div className="px"><M v={fmt(ask, d)} /></div></div>
     </div>
   );
 }
 
-export function Tex({ src, block }: { src: string; block?: boolean }) {
-  const html = useMemo(() => {
-    try { return katex.renderToString(src, { displayMode: !!block, throwOnError: false }); } catch { return src; }
-  }, [src, block]);
-  return block ? <div className="formula" dangerouslySetInnerHTML={{ __html: html }} /> : <span dangerouslySetInnerHTML={{ __html: html }} />;
+// KaTeX output is cached: games show the same numbers again and again (prices, counters, choices).
+const TEX_CACHE = new Map<string, string>();
+export function texHtml(src: string, block = false): string {
+  const k = (block ? 'B' : 'I') + src;
+  let h = TEX_CACHE.get(k);
+  if (h === undefined) {
+    try { h = katex.renderToString(src, { displayMode: block, throwOnError: false, strict: 'ignore', output: 'html' }); } catch { h = src; }
+    if (TEX_CACHE.size > 6000) TEX_CACHE.clear();
+    TEX_CACHE.set(k, h);
+  }
+  return h;
+}
+export function Tex({ src, block, className }: { src: string; block?: boolean; className?: string }) {
+  const html = texHtml(src, !!block);
+  // HTML-only KaTeX (no hidden MathML copy, so copied text and innerText are not doubled); the source stays on
+  // the element for screen readers and for the AI's page reader
+  return block ? <div className={`formula ${className ?? ''}`} role="math" aria-label={src} data-tex={src} dangerouslySetInnerHTML={{ __html: html }} />
+    : <span className={`tx ${className ?? ''}`} role="math" aria-label={src} data-tex={src} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-/** Render text with inline $...$ math. */
-/** Text with $…$ maths; plain-text calculations are typeset automatically and numbers use the maths font. */
-export function MathText({ text, plain }: { text: string; plain?: boolean }) {
+/** Any value in a game — a number, fraction, percentage, price, small expression — typeset as maths.
+ *  Prose falls back to MathText (calculations inside it are still typeset). `big` uses display-size fractions. */
+export function M({ v, big, className }: { v: ReactNode; big?: boolean; className?: string }) {
+  if (v === null || v === undefined || v === false || v === '') return null;
+  if (typeof v !== 'string' && typeof v !== 'number') return <>{v}</>;
+  const tex = valueTex(v);
+  if (tex === null) return <span className={className}><MathText text={String(v)} /></span>;
+  // fractions in games are always full size (\dfrac), never the small inline form
+  return <Tex src={big ? `\\displaystyle ${tex}` : tex.replace(/\\frac\{/g, '\\dfrac{')} className={className} />;
+}
+
+/** Text with $…$ maths; plain-text calculations and every standalone number are typeset as maths. */
+export function MathText({ text, plain, dfrac }: { text: string; plain?: boolean; dfrac?: boolean }) {
   const parts = text.split(/(\$[^$]+\$)/g);
-  return <>{parts.map((p, i) => (p.startsWith('$') && p.endsWith('$') && p.length > 2 ? <Tex key={i} src={p.slice(1, -1)} />
+  const big = (s: string) => (dfrac ? s.replace(/\\frac\{/g, '\\dfrac{') : s);
+  return <>{parts.map((p, i) => (p.startsWith('$') && p.endsWith('$') && p.length > 2 ? <Tex key={i} src={big(p.slice(1, -1))} />
     : plain ? <span key={i}>{p}</span>
-    : autoMath(p).map((g, k) => g.tex ? <Tex key={`${i}.${k}`} src={g.v} /> : g.num ? <span key={`${i}.${k}`} className="mnum">{g.v}</span> : <span key={`${i}.${k}`}>{g.v}</span>)))}</>;
+    : autoMath(p).map((g, k) => g.tex ? <Tex key={`${i}.${k}`} src={big(g.v)} /> : g.num ? <Tex key={`${i}.${k}`} src={valueTex(g.v) ?? g.v} className="mnum" /> : <span key={`${i}.${k}`}>{g.v}</span>)))}</>;
 }
 
 export function Tiles({ items }: { items: { k: ReactNode; v: ReactNode; cls?: string }[] }) {
-  return <div className="tiles">{items.map((it, i) => <div className="tile" key={i}><div className="k">{it.k}</div><div className={`v ${it.cls ?? ''}`}>{it.v}</div></div>)}</div>;
+  return <div className="tiles">{items.map((it, i) => <div className="tile" key={i}><div className="k">{it.k}</div><div className={`v ${it.cls ?? ''}`}><M v={it.v} /></div></div>)}</div>;
 }
 
 /** Wall-clock ticker (Date.now based, so it never drifts when the window is in the background). */
@@ -153,7 +181,7 @@ export function useNow(ms = 200, active = true) {
 
 export function Countdown({ endAt, now, warn = 10 }: { endAt: number; now: number; warn?: number }) {
   const left = Math.max(0, (endAt - now) / 1000);
-  return <span className={`timer ${left <= warn ? 'low' : ''}`}>{mmss(left)}</span>;
+  return <span className={`timer ${left <= warn ? 'low' : ''}`}><Tex src={mmss(left).replace(':', '{:}')} /></span>;
 }
 
 /** SVG line chart with zoom (wheel, + / −, pinch-free buttons), pan (drag, ← →), crosshair and tooltip.
@@ -251,17 +279,17 @@ export function ResultScreen({ title, score, scoreLabel, tiles, children, onAgai
         <div className="result-hero">
           <div>
             <div className="muted" style={{ fontSize: 13 }}>{title ?? t('Final score', 'Son skor')}</div>
-            <div className="score">{score}</div>
+            <div className="score"><M v={score} /></div>
             {scoreLabel && <div className="lbl2">{scoreLabel}</div>}
           </div>
           <div className="vs">
-            {best !== null && <div>{t('Your best', 'En iyiniz')}<b className="gold">{fmt(best, Math.abs(best) < 100 && !Number.isInteger(best) ? 1 : 0)}</b></div>}
-            {avg !== null && <div>{t('Your average', 'Ortalamanız')}<b>{fmt(avg, Math.abs(avg) < 100 ? 1 : 0)}</b></div>}
-            {scores.length > 0 && <div>{t('Runs', 'Oyun')}<b>{scores.length}</b></div>}
+            {best !== null && <div>{t('Your best', 'En iyiniz')}<b className="gold"><M v={fmt(best, Math.abs(best) < 100 && !Number.isInteger(best) ? 1 : 0)} /></b></div>}
+            {avg !== null && <div>{t('Your average', 'Ortalamanız')}<b><M v={fmt(avg, Math.abs(avg) < 100 ? 1 : 0)} /></b></div>}
+            {scores.length > 0 && <div>{t('Runs', 'Oyun')}<b><M v={scores.length} /></b></div>}
           </div>
           <div className="row" style={{ justifyContent: 'flex-end' }}>
             {onSetup && <button className="btn" onClick={onSetup}>{t('Change settings', 'Ayarları değiştir')}</button>}
-            <button className="btn primary lg" onClick={onAgain}>{t('Play again', 'Tekrar oyna')}</button>
+            <button className="btn primary lg" data-go="1" onClick={onAgain}>{t('Play again', 'Tekrar oyna')}</button>
           </div>
         </div>
       </div>

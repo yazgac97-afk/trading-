@@ -6,7 +6,7 @@ import type { B } from './catalog';
 import { THEMES, LangCtx, useLang, addResult, clearHistory, loadHistory, loadSettings, saveSettings, useT, type History, type Result, type Settings } from './lib/store';
 import { setSound, sfx } from './lib/sound';
 import { fmt, fmtAuto, mean } from './lib/util';
-import { Check, GameHistoryCtx, LineChart, MathText, Seg, Tex, Tiles } from './ui/kit';
+import { Check, GameHistoryCtx, LineChart, M, MathText, Seg, Tex, Tiles } from './ui/kit';
 import { App as CapApp } from '@capacitor/app';
 import iconUrl from './assets/icon.png';
 import type { LibNav, LibView } from './library/nav';
@@ -888,11 +888,11 @@ function RulesView({ id, meta, compact }: { id: string; meta?: GameMeta; compact
       </Sec>}
       <Sec k="steps" title={t('How to play', 'Nasıl oynanır')}>
         {r.steps.map((s, i) => (
-          <div className="step" key={i}><b className="n">{i + 1}</b><div><b>{t(s.t[0], s.t[1])}</b><div className="muted"><MathText text={t(s.d[0], s.d[1])} /></div></div></div>
+          <div className="step" key={i}><b className="n">{i + 1}</b><div><b><MathText text={t(s.t[0], s.t[1])} /></b><div className="muted"><MathText text={t(s.d[0], s.d[1])} /></div></div></div>
         ))}
       </Sec>
       {r.params && r.params.length > 0 && <Sec k="params" title={t('Parameters', 'Parametreler')}>
-        <table className="t dense"><tbody>{r.params.map((p, i) => <tr key={i}><td><b>{t(p.n[0], p.n[1])}</b></td><td className="mono">{p.v}</td><td className="muted"><MathText text={t(p.d[0], p.d[1])} /></td></tr>)}</tbody></table>
+        <table className="t dense"><tbody>{r.params.map((p, i) => <tr key={i}><td><b>{t(p.n[0], p.n[1])}</b></td><td><M v={p.v} /></td><td className="muted"><MathText text={t(p.d[0], p.d[1])} /></td></tr>)}</tbody></table>
       </Sec>}
       <Sec k="scoring" title={t('Scoring', 'Puanlama')}>{L(r.scoring)}</Sec>
       {r.formulas && r.formulas.length > 0 && <Sec k="formulas" title={t('Key formulas', 'Temel formüller')}>
@@ -930,7 +930,7 @@ function PracticeCards({ items }: { items: NonNullable<Rules['practice']> }) {
           <div className="row"><input className="field mono" style={{ width: 160 }} value={v} onChange={(e) => setVal({ ...val, [i]: e.target.value })} placeholder={t('your answer', 'cevabınız')} />
             {v.trim() && <b className={ok ? 'up' : 'down'}>{ok ? '✓' : '✗'}</b>}
             <button className="btn sm ghost" onClick={() => setShown({ ...shown, [i]: !shown[i] })}>{shown[i] ? t('Hide working', 'Çözümü gizle') : t('Show working', 'Çözümü göster')}</button></div>
-          {shown[i] && <div className="muted"><b className="gold mono">{p.a[0]}</b> — <MathText text={t(p.w[0], p.w[1])} /></div>}
+          {shown[i] && <div className="muted"><b className="gold"><M v={p.a[0]} /></b> — <MathText text={t(p.w[0], p.w[1])} /></div>}
         </div>
       );
     })}</div>
@@ -964,7 +964,7 @@ function HistoryView({ history, onClear, lower }: { history: Result[]; onClear: 
         <table className="t">
           <thead><tr><th>{t('Date', 'Tarih')}</th><th className="r">{t('Score', 'Skor')}</th><th>{t('Details', 'Detay')}</th></tr></thead>
           <tbody>{rs.slice().reverse().slice(0, 50).map((r) => (
-            <tr key={r.ts}><td style={{ whiteSpace: 'nowrap' }}>{new Date(r.ts).toLocaleString()}</td><td className="r">{fmtAuto(r.score, 2)}</td><td className="muted">{r.detail}</td></tr>
+            <tr key={r.ts}><td style={{ whiteSpace: 'nowrap' }}>{new Date(r.ts).toLocaleString()}</td><td className="r"><M v={fmtAuto(r.score, 2)} /></td><td className="muted"><MathText text={r.detail ?? ""} /></td></tr>
           ))}</tbody>
         </table>
       </div>

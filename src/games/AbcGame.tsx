@@ -1,3 +1,4 @@
+/** @jsxImportSource ../mathjsx */
 // Akuna Capital ABC Game: a 13 × 2 letter grid (A–M, N–Z). A plus bet X+ pays row(X) − winning row; a minus bet
 // X− pays winning row − row(X). 18 questions, each on its own 25–60 s clock; later questions scramble or hide the
 // letters (original positions still count). +1 right, 0 wrong or timed out.
@@ -61,7 +62,7 @@ export default function AbcGame({ onFinish }: GameProps) {
             <span className="muted">{t('Time per question', 'Soru başına süre')}</span><Seg value={p.timeMul} options={[0.5, 0.75, 1, 1.5, 2, 3].map((v) => ({ v, label: `×${v}` }))} onChange={(v) => setP({ ...p, timeMul: v })} />
             <Check checked={p.coachEach} onChange={(b) => setP({ ...p, coachEach: b })}>{t('Working after each answer', 'Her cevaptan sonra çözüm')}</Check>
           </div>}
-          <div><button className="btn primary lg" onClick={() => { savePrefs('co-akuna-abc', p); setRun(1); }}>{t('Start', 'Başla')}</button></div>
+          <div><button className="btn primary lg" data-go="1" onClick={() => { savePrefs('co-akuna-abc', p); setRun(1); }}>{t('Start', 'Başla')}</button></div>
         </div>
       </div>
     );

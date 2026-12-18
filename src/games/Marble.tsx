@@ -1,3 +1,4 @@
+/** @jsxImportSource ../mathjsx */
 // The Marble Olympics: a simulated marble football final. The main market settles at Orange total × Red total.
 // After a goal the quote lags for a moment (snipe it); side bets arrive in batches, each live for 60 seconds.
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -25,7 +26,7 @@ export default function Marble({ gameId, onFinish }: GameProps) {
         <div className="panel-h">{t('Setup', 'Ayarlar')}</div>
         <Field label={t('Match length (90 game minutes in…)', 'Maç süresi (90 oyun dakikası…)')}><Seg value={p.minutes} options={[5, 10, 20, 30].map((m) => ({ v: m, label: `${m} ${t('min', 'dk')}` }))} onChange={(v) => setP({ minutes: v })} /></Field>
         <p className="muted" style={{ fontSize: 12.5 }}>{t('Longer matches mean more shots per goal and more side bets. You can pause; trading is disabled while paused.', 'Uzun maçlarda gol başına daha çok şut ve daha çok yan bahis olur. Duraklatabilirsiniz; duraklatınca işlem kapanır.')}</p>
-        <div><button className="btn primary lg" onClick={() => { savePrefs(gameId, p); setRun(1); }}>{t('See the bracket', 'Eşleşmeleri gör')}</button></div>
+        <div><button className="btn primary lg" data-go="1" onClick={() => { savePrefs(gameId, p); setRun(1); }}>{t('See the bracket', 'Eşleşmeleri gör')}</button></div>
       </div>
     );
   }
@@ -155,7 +156,7 @@ function Game({ p, onDone, onAgain, onSetup }: { p: Prefs; onDone: GameProps['on
           ))}
         </div>
         <div className="panel col"><div>{t('Same accuracies and shot counts as in the final. Opening main market (Orange total × Red total):', 'Finalde de aynı isabet ve şut sayıları. Açılış ana piyasası (Turuncu toplam × Kırmızı toplam):')} <b className="mono">{quote.bid} – {quote.ask}</b></div>
-          <div><button className="btn primary lg" onClick={() => { clock.current.last = Date.now(); setStarted(true); }}>{t('Kick off', 'Başlama vuruşu')}</button></div></div>
+          <div><button className="btn primary lg" data-go="1" onClick={() => { clock.current.last = Date.now(); setStarted(true); }}>{t('Kick off', 'Başlama vuruşu')}</button></div></div>
       </div>
     );
   }

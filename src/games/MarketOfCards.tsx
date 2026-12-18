@@ -1,3 +1,4 @@
+/** @jsxImportSource ../mathjsx */
 // Market of Cards – Group Game: you and bots each hold two private cards; centre cards flip one per round.
 // The market settles at the value of every card in play. Quote in turn, trade other players' quotes,
 // read their hands from their markets.
@@ -40,7 +41,7 @@ export default function MarketOfCards({ gameId, onFinish }: GameProps) {
         </div>
         <Check checked={p.lingo} onChange={(b) => setP({ ...p, lingo: b })}>{t('Trading language', 'Trader dili')}</Check>
         <p className="muted" style={{ fontSize: 12.5 }}>{t('Values: 2–10 are worth 10× rank; red J/Q/K +110/+120/+130, black ones negative; ace per setting. Max spread 20. Missing your quote deadline costs 50.', 'Değerler: 2–10 değerin 10 katı; kırmızı J/Q/K +110/+120/+130, siyahlar negatif; as ayara göre. Maks. spread 20. Kotasyon süresini kaçırmak 50 puan.')}</p>
-        <div><button className="btn primary lg" onClick={() => { savePrefs(gameId, p); setRun(1); }}>{t('Deal', 'Dağıt')}</button></div>
+        <div><button className="btn primary lg" data-go="1" onClick={() => { savePrefs(gameId, p); setRun(1); }}>{t('Deal', 'Dağıt')}</button></div>
       </div>
     );
   }

@@ -1,3 +1,4 @@
+/** @jsxImportSource ../mathjsx */
 // ETF Challenge: eight ETFs and their component stocks. Execute the package (ETF vs basket) whenever the
 // executable sides cross; bots hunt the same gaps; news knocks one side out of line.
 import { useEffect, useRef, useState } from 'react';
@@ -50,7 +51,7 @@ export default function ETFChallenge({ gameId, onFinish }: GameProps) {
         <Field label={t('Duration', 'Süre')}><Seg value={p.minutes} options={[2, 5, 10, 20, 30, 60].map((m) => ({ v: m, label: `${m} ${t('min', 'dk')}` }))} onChange={(v) => setP({ ...p, minutes: v })} /></Field>
         <div className="row"><Check checked={p.news} onChange={(b) => setP({ ...p, news: b })}>{t('News events', 'Haber olayları')}</Check><Check checked={p.showSums} onChange={(b) => setP({ ...p, showSums: b })}>{t('Show basket sums (practice)', 'Sepet toplamlarını göster (pratik)')}</Check></div>
         <p className="muted" style={{ fontSize: 12.5 }}>{t(`Each click trades a full package: ${SHARES} ETF units against ${SHARES} of each component.`, `Her tıklama tam paket işler: ${SHARES} ETF birimine karşı her bileşenden ${SHARES} adet.`)}</p>
-        <div><button className="btn primary lg" onClick={() => { savePrefs(gameId, p); setRun(1); }}>{t('Start', 'Başla')}</button></div>
+        <div><button className="btn primary lg" data-go="1" onClick={() => { savePrefs(gameId, p); setRun(1); }}>{t('Start', 'Başla')}</button></div>
       </div>
     );
   }

@@ -1,3 +1,4 @@
+/** @jsxImportSource ../mathjsx */
 // Derivatives Exercises: quick sets of 10 with instant feedback and a worked solution after every answer.
 import { answerNow } from '../lib/gameplay';
 import { useEffect, useRef, useState } from 'react';
@@ -42,7 +43,7 @@ export default function Exercises({ gameId, onFinish }: GameProps) {
             </div>
             <SavedConfigs family={`deriv-${gameId}`} current={p} onLoad={(c) => setP({ ...p, ...c })} />
           </>}
-          <div><button className="btn primary lg" onClick={() => { savePrefs(gameId, p); setRun(1); }}>{t('Start', 'Başla')}</button></div>
+          <div><button className="btn primary lg" data-go="1" onClick={() => { savePrefs(gameId, p); setRun(1); }}>{t('Start', 'Başla')}</button></div>
         </div>
       </div>
     );
@@ -88,14 +89,14 @@ function Run({ gen, conf, label, setId, onDone, onAgain, onSetup }: { gen: () =>
     <div className="col" style={{ maxWidth: 820 }}>
       <div className="row" style={{ justifyContent: 'space-between' }}><span className="mono">{i + 1} / {qs.length}{i >= first ? ` · ${t('retry', 'tekrar')}` : ''}</span>{conf.perQ ? <Countdown endAt={endAt} now={shown ? endAt : now} warn={5} /> : null}<span className="mono">{t('Correct', 'Doğru')} {res.filter((r) => r.ok).length}</span></div>
       <div className="panel col">
-        <div style={{ fontSize: 16.5, lineHeight: 1.55 }}><MathText text={t(q.q[0], q.q[1])} /></div>
+        <div style={{ fontSize: 16.5, lineHeight: 1.55 }}><MathText dfrac text={t(q.q[0], q.q[1])} /></div>
         {!shown && (q.choices
           ? <div className="choices">{q.choices.map((c) => <button key={c} className="btn" onClick={() => answer(c)}>{c === 'Buy ETF, sell stocks' ? t(c, 'ETF al, hisse sat') : c === 'Sell ETF, buy stocks' ? t(c, 'ETF sat, hisse al') : c === 'No arbitrage' ? t(c, 'Arbitraj yok') : c}</button>)}</div>
           : <div className="row"><div className="grow"><NumBox value={val} onChange={setVal} onEnter={() => answer(val)} autoFocus big /></div><button className="btn primary lg" onClick={() => answer(val)}>{t('Check', 'Kontrol')}</button></div>)}
         {shown && (
           <div className="col fade-in">
             <div className={`banner ${shown.ok ? 'good' : 'bad'}`}>{shown.ok ? t('Correct', 'Doğru') : t(`Not quite — answer: ${q.ans}`, `Tam değil — cevap: ${q.ans}`)}</div>
-            <div className="muted"><MathText text={t(q.sol[0], q.sol[1])} /></div>
+            <div className="muted"><MathText dfrac text={t(q.sol[0], q.sol[1])} /></div>
             <div><button className="btn primary" onClick={next} autoFocus>{i + 1 < qs.length || (conf.retry && !shown.ok) ? t('Next', 'Sonraki') : t('Results', 'Sonuçlar')}</button></div>
           </div>
         )}

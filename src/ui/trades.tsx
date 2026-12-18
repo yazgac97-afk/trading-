@@ -1,3 +1,4 @@
+/** @jsxImportSource ../mathjsx */
 // Trade blotter, position summary, decision-quality attribution and session replay for the market-making games.
 // Decision quality = edge against the fair value at the moment of the trade; outcome = P&L at settlement.
 // Their difference is the luck of the draw, so a good decision with a bad outcome is shown as such.
