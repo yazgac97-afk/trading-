@@ -1,8 +1,10 @@
 name: Trader Math Assessments APK release
 
+# Every push to the `assessments` branch builds the APK and publishes (or updates) the release
+# `assessments-v<version from package.json>`. A different app lives on `main`; its workflow and its `latest` release are separate.
 on:
   push:
-    tags: ['assessments-v*']
+    branches: [assessments]
   workflow_dispatch:
 
 permissions:
@@ -75,7 +77,8 @@ jobs:
       - name: Verify signature and name the file
         id: out
         run: |
-          VER="${GITHUB_REF_NAME#assessments-v}"; [ "$GITHUB_REF_TYPE" = tag ] || VER="$(node -p "require('./package.json').version")-${GITHUB_SHA::7}"
+          VER="$(node -p "require('./package.json').version")"
+          echo "tag=assessments-v$VER" >> "$GITHUB_OUTPUT"
           SRC=android/app/build/outputs/apk/release/app-release.apk
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/apksigner" verify --verbose --print-certs "$SRC"
@@ -95,10 +98,11 @@ jobs:
             ${{ steps.out.outputs.apk }}.sha256
 
       - name: Publish GitHub release
-        if: ${{ github.ref_type == 'tag' }}
         uses: softprops/action-gh-release@v2
         with:
-          name: Trader Math Assessments ${{ github.ref_name }} (Android)
+          tag_name: ${{ steps.out.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Trader Math Assessments ${{ steps.out.outputs.tag }} (Android)
           make_latest: false
           body_path: docs/ANDROID_RELEASE_NOTES.md
           files: |
