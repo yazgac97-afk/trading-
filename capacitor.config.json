@@ -1,0 +1,7 @@
+{
+  "appId": "com.erayyazgac.tradermath",
+  "appName": "Trader Math Assessments",
+  "webDir": "www",
+  "android": { "allowMixedContent": false, "captureInput": true, "webContentsDebuggingEnabled": false },
+  "plugins": {}
+}

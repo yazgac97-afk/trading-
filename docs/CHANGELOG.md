@@ -1,0 +1,64 @@
+# Trader Math Assessments — 3.0.0 (17 Aralık 2026)
+
+Önceki sürüm: 2.3.0 (git etiketi `v2.3.0`, yedek arşivi `backups/oa-v2.3.0-20261217-1007.tgz`).
+Bu sürüm mevcut uygulamanın üzerine kuruldu; hiçbir test, soru ailesi veya kayıtlı veri kaldırılmadı.
+
+## Mimari
+- Yeni çekirdek modüller: `core/keys.js` (klavye komut yöneticisi), `core/answer.js` (cevap normalizasyonu + otomatik gönderim motoru + ilerleme ayarları), `core/data.js` (beceri taksonomisi, ustalık seviyeleri, hazırlık göstergesi, günlük planlayıcı, CSV/ayar/kart dışa-içe aktarma), `ui/typo.js` (tipografi sistemi), `ui/workspace.js` (komut çubuğu, kenar çubuğu, sekmeler, yardım), `ui/palette.js` (Ctrl+K), `ui/lobby3.js`, `ui/pages3.js`, `ui/review3.js`, `ui/settings3.js`, `learn/library3.js`, `learn/labs3.js`, `gen/extra3.js`.
+- Motorlar (`engines.js`) yeniden yazıldı: katmanlı klavye, gizli sekmede geçen sürenin cevap süresinden düşülmesi, olay günlüğü (`sess.meta.ev`), oturum sürümü `v:3`, üretici sürümü `gv:3`.
+
+## Klavye öncelikli mimari
+- Tek komut kaydı; öncelik katmanları (global 0 → sayfa 10 → lab 20 → oyun 30 → test 40 → palet 80 → diyalog 90), modal katmanlar alttakileri kapatır.
+- Metin alanında yazarken global kısayollar çalışmaz (izinli olanlar hariç: Ctrl+K, Ctrl+R gibi değiştirici tuşlu komutlar).
+- Basılı tutulan tuş tekrar eylem üretmez; düzen-toleranslı eşleşme (Türkçe Q/F, İ/ı, ABD/UK, numpad).
+- Ayarlar › Klavye: profiller, tuş yakalama ile atama, alternatif tuşlar, komut bazında sıfırlama, çakışma uyarısı, içe/dışa aktarma. Eski `oa2.keys` atamaları `oa3.keys.profiles`'a taşınır.
+
+## Evrensel otomatik gönderim motoru
+- Modlar: Enter (Enter/Numpad Enter), anında seçim (1–9, A–E, Y/N, T/F), sabit uzunluk (yalnızca sorunun `inputLen` meta verisinden — gizli cevaptan asla), hareketsizlik (250–2000 ms, isteğe bağlı; `1/`, `-`, `0.` gibi eksik girişleri asla göndermez), manuel inceleme.
+- Bağımsız anahtarlar: otomatik ilerleme, otomatik temizleme, otomatik odak, geri bildirim süresi (anında/100/250/500/1000/2000 ms/bekle), doğruyu göster, yanlışta açıkla, atlama (izinli/onaylı/asla), ses, düzen, zamanlayıcı stili, tuş takımı.
+- Reference modunda geri bildirim, ipucu ve hareketsizlik gönderimi kapalıdır. Test bazında geçersiz kılma (lobby › Yapılandır).
+- Sağlam sayısal giriş: negatif, ondalık (TR virgül / EN nokta / otomatik), kesir, oran (a:b), yüzde, bilimsel gösterim, izinli sorularda ifade; çift gönderim ve yarış koşulları engellenir.
+
+## Arayüz
+- Tipografi sistemi: rol bazında yazı tipi (Inter, IBM Plex Sans/Mono, JetBrains Mono, Roboto, Segoe UI yerel), boyutlar, ağırlık, satır yüksekliği, %80–200 yakınlaştırma; kompakt/dengeli/rahat ön ayarları.
+- Komut çubuğu (breadcrumb, palet, dil, tema, AI, yardım, tam ekran), gruplu ve katlanabilir kenar çubuğu (favoriler, sabitlemeler Ctrl+1–9, sürükle-bırak sıralama, yeniden boyutlandırma, ok tuşlarıyla gezinme), uygulama sekmeleri (Ctrl+Tab).
+- Ctrl+K komut paleti: bulanık arama (Türkçe karakter katlama, TR→EN eş anlamlılar), testler, firmalar, aileler, kütüphane, laboratuvarlar, geçmiş oturumlar, hatalar, kartlar, eylemler; test sırasında yalnızca teste ait komutlar.
+- Düzenler: Odak / Standart / Sınav / Koç; zamanlayıcı stilleri; F1 bağlamsal yardım; odak modu.
+- Temalar: Graphite ve Yüksek Kontrast eklendi; canlı önizlemeli tema düzenleyici.
+- 412 px (telefon / Fold dış ekran) ve 884 px (Fold iç ekran) düzenleri; dokunmatikte 44 px hedefler.
+
+## Sayfalar
+- Test kütüphanesi: tablo / liste / kart görünümü, filtreler (firma, beceri, süre, hiç çalışılmamış, en zayıf, favori, son), sütun seçimi, gruplama.
+- Firma hazırlık sayfaları: bağımsızlık uyarısı, beceriler, hazırlık sırası, kişisel notlar, şeffaf hazırlık göstergesi (nasıl hesaplandığı yazılı; uydurma işe alım olasılığı, eşik, sıralama veya yüzdelik yok).
+- Lobby: Genel bakış / Yapılandır / Öğren / Pratik / Analiz sekmeleri; 4 antrenman modu (Alt+1–4); ön ayarlar.
+- Sonuç ekranı, hata defteri (yeni kategoriler, elle sınıflandırma, tekrar sayısı), SRS kartları (Again/Hard/Good/Easy, aralık önizlemesi, şeffaf zamanlama), günlük planlayıcı (5–90 dk, hedefler, değiştir/atla, rapor), analiz terminali (P90/P95, histogram, aile×hafta ısı haritası, filtreler, örneklem sayıları, CSV), beceri matrisi.
+
+## Öğrenme
+- Formül kütüphanesi: 10 yeni teknik (2–20 bölünebilme kuralları ara koşul + bölüm + kalan ile, kalan, çapraz çarpım, yuvarlak sayıya yakın çarpım, 50'ye yakın kare, tamamlayıcılar, ardışık yüzdeler, ağırlıklı ortalama, oran paylaştırma, trading aritmetiği); Hızlı Başvuru görünümü (Q); 5 açıklama derinliği gerçekten farklı (5. derinlikte matematiksel gerekçe).
+- Hız oluşturucu (ör. 5 dakikada 50 soru, 100 toplama).
+- Yeni üreticiler: `ld_divis`, `ld_rem`, `ld_cross`, `ld_round`, `ld_sq50`, `ld_rainbow`, `ld_pctchg`, `ld_wavg`, `ld_ratio`, `ld_trade`, `ld_bayes3`.
+
+## Laboratuvarlar
+- Bayes v3: kaydırıcı + sayı girişi, 2×2 tablo, olasılık ağacı, 100'lük frekans ızgarası, formül ve sayılarla çözüm, adım adım doğal frekanslar, taban oranı ihmali açıklaması, P(B)=0 tanımsız durumu, 7 senaryo, drill'ler.
+- Küp: klavye ile döndürme/yakınlaştırma/kamera sıfırlama, etiket aç-kapa, kenar takibi (katlanınca birleşen kenarlar aynı renkte), 4 antrenman modülü (karşı yüz, komşu yüz, kenar eşleştirme, en hızlı eleme). Cevaplar katlanmış geometriden hesaplanır.
+- Gökdelen v3: klavyeyle ızgara gezintisi, kalem (aday) modu, çakışma işaretleme, geri al/yinele, kademeli ipucu (1 nereye bak, 2 gerekçe, 3 yerleştir), sayı + 2B blok + 3B silüet görünümleri, tek satır teknik drill'i.
+- ABC eğitmeni v3: harf↔sayı, ara toplam, ızgara tarama (2/3/4/6 sütun), satır K/Z, uyaran süresi, harf bazında istatistik, en yavaş harflere hedefli drill.
+- Yeni 8 bölümlü laboratuvarlar (Sezgi, Temel, Gösterim, Rehberli, Bağımsız, Süreli, Hata analizi, Ustalık): Beklenen değer, Kombinatorik, Kesir, Yüzde, Bölünebilme, Tahmin.
+
+## AI
+- Koç modları: hızlı, başlangıç, ayrıntılı, uzman, kısayol, Sokratik, hata teşhisi, benzer sorular, strateji, kişisel analiz (yalnızca toplu yerel istatistik, gönderilecek bağlam önizlemede görünür), mülakat pratiği. Sıkı sınav modunda yalnızca cevap vermeyen modlar açıktır.
+- Mülakatçı tarzları (nötr, samimi, hızlı, şüpheci, takip sorulu); değerlendirme ölçütleri yazılı; doğruluk yerelde doğrulanır, diğer AI puanları "öznel" olarak etiketlenir.
+
+## Masaüstü (Electron 33)
+- Ayrılabilir pencereler: kenar çubuğu sağ tık veya Ctrl+K › "Yeni pencerede aç". Aynı yerel veri; ayrılmış pencerede yalnızca içerik.
+- Pencere konum/boyutları kaydedilir; bağlantısı kesilmiş monitörde kalan pencere en yakın ekrana geri getirilir (çalışırken de).
+- Ek Chromium arka plan trafiği kapatma anahtarları; sayfanın ağ erişimi yine tamamen kapalı.
+- Sürüm 3.0.0; veri klasörü yine `OA Lab` (eski sonuçlar, ayarlar, saklanan anahtar korunur).
+
+## Düzeltilen hatalar (bu sürüm sırasında bulunan)
+- Uyarlanabilir/standart düzende “Sonraki”den sonra eski geri bildirim kutusu ekranda kalıyor ve test ilerlemiyordu.
+- Oturum bittikten sonra formun Enter ile gönderilmesi `fire` hatası veriyordu.
+- AI modülü yüklenirken `getPref` henüz tanımlı olmadığı için açılışta hata.
+- Laboratuvarlar arası geçişte önceki sayfanın klavye katmanı yeni sayfanınkini siliyordu.
+- 884 px genişlikte komut çubuğu yatay taşma yapıyordu.
+- Bayes senaryo üreticisinde “çift tura para” senaryosu soru metniyle tutarsız sayılar üretebiliyordu (kaldırıldı).

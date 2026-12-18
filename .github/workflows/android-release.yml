@@ -1,0 +1,106 @@
+name: Trader Math Assessments APK release
+
+on:
+  push:
+    tags: ['assessments-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install web + Capacitor dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Copy the web app into the Android project
+        run: npx cap sync android
+
+      # Signing key: repository secrets when they exist (same key every release → updates install over the old version).
+      # Without secrets a one-off key is generated for this build only; it is never stored anywhere.
+      - name: Signing key from repository secrets
+        if: ${{ env.KS_B64 != '' }}
+        env:
+          P1: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          P2: ${{ secrets.ANDROID_KEY_ALIAS }}
+          P3: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          {
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEYSTORE_PASSWORD=$P1"
+            echo "ANDROID_KEY_ALIAS=$P2"
+            echo "ANDROID_KEY_PASSWORD=$P3"
+            echo "SIGNING=repository secret"
+          } >> "$GITHUB_ENV"
+
+      - name: One-off signing key (no secrets configured)
+        if: ${{ env.KS_B64 == '' }}
+        run: |
+          PW="$(openssl rand -hex 24)"; echo "::add-mask::$PW"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/release.jks" -alias tradermath -keyalg RSA -keysize 4096 -validity 36500 \
+            -storepass "$PW" -keypass "$PW" -dname "CN=Trader Math Assessments, O=Private, C=TR"
+          {
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEYSTORE_PASSWORD=$PW"
+            echo "ANDROID_KEY_ALIAS=tradermath"
+            echo "ANDROID_KEY_PASSWORD=$PW"
+            echo "SIGNING=one-off key for this build"
+          } >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Verify signature and name the file
+        id: out
+        run: |
+          VER="${GITHUB_REF_NAME#assessments-v}"; [ "$GITHUB_REF_TYPE" = tag ] || VER="$(node -p "require('./package.json').version")-${GITHUB_SHA::7}"
+          SRC=android/app/build/outputs/apk/release/app-release.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --verbose --print-certs "$SRC"
+          "$BT/aapt2" dump badging "$SRC" | head -6 || true
+          echo "Signing: $SIGNING"
+          OUT="TraderMathAssessments-${VER}.apk"
+          cp "$SRC" "$OUT"
+          sha256sum "$OUT" | tee "$OUT.sha256"
+          echo "apk=$OUT" >> "$GITHUB_OUTPUT"
+          rm -f "$RUNNER_TEMP/release.jks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: |
+            ${{ steps.out.outputs.apk }}
+            ${{ steps.out.outputs.apk }}.sha256
+
+      - name: Publish GitHub release
+        if: ${{ github.ref_type == 'tag' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Trader Math Assessments ${{ github.ref_name }} (Android)
+          make_latest: false
+          body_path: docs/ANDROID_RELEASE_NOTES.md
+          files: |
+            ${{ steps.out.outputs.apk }}
+            ${{ steps.out.outputs.apk }}.sha256

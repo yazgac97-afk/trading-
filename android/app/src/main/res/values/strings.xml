@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Trader Math Assessments</string>
+    <string name="title_activity_main">Trader Math Assessments</string>
+    <string name="package_name">com.erayyazgac.tradermath</string>
+    <string name="custom_url_scheme">com.erayyazgac.tradermath</string>
+</resources>
