@@ -2,9 +2,10 @@ name: Trading Interview — Android APK
 
 # Every push to main: unit tests → build the signed APK → install and run it on an Android emulator
 # (smoke test with screenshots) → publish the APK on the Releases page (newest = "Latest").
+# Lives on the trading-interview branch of this repository; main holds a different app (Trader Math Games) and is not touched.
 on:
   push:
-    branches: [main]
+    branches: [trading-interview]
   workflow_dispatch:
 
 permissions:
@@ -15,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERSION: 3.0.${{ github.run_number }}
+  VERSION: 3.1.${{ github.run_number }}
 
 jobs:
   test:
@@ -89,6 +90,6 @@ jobs:
       - name: Publish
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh release create "v${VERSION}" TradingInterview-*.apk -R "${{ github.repository }}" --latest \
+          gh release create "trading-interview-v${VERSION}" TradingInterview-*.apk -R "${{ github.repository }}" --target "${{ github.sha }}" --latest=false \
             --title "Trading Interview ${VERSION} (Android)" \
             --notes "Open the .apk on the phone and allow installing unknown apps if asked. Updates install over the previous version and keep your progress. This build passed install-and-launch on an Android 14 emulator (phone and fold-size screenshots in the run's emulator-smoke artifact)."
