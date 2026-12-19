@@ -1,0 +1,1 @@
+run=1 sha=9db5a0f028574958f9ae8bbd4003d0f29a836f63 result=success java=success sdk=success web=success sign=success signed=0 apk=success release=success tag=trader-v11.0.0
