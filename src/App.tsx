@@ -8,6 +8,7 @@ import { setSound, sfx } from './lib/sound';
 import { fmt, fmtAuto, mean } from './lib/util';
 import { Check, GameHistoryCtx, LineChart, M, MathText, Seg, Tex, Tiles } from './ui/kit';
 import { App as CapApp } from '@capacitor/app';
+import { installAiProbe, installKeyboardFix } from './lib/mobile';
 import iconUrl from './assets/icon.png';
 import type { LibNav, LibView } from './library/nav';
 import { applyTypo, DEFAULT_COLS as DEFAULT_COLS_UI, loadBookmarks as loadBm, DENSITIES, applyWorkspace, cycleDensity, deleteWorkspace, saveWorkspace, setUi, togglePanel, togglePin, toggleBookmark, useBookmarks, useUi, type ColId } from './lib/ui';
@@ -181,6 +182,9 @@ export default function App() {
 
   // Android back button / back gesture: close what is open on top first, then go to the previous menu, tab or
   // page; on the start page a second back within 2 s closes the app (the first one only says so)
+  useEffect(() => installKeyboardFix(), []);
+  const [probe, setProbe] = useState('');
+  useEffect(() => installAiProbe(setProbe), []);
   const backState = useRef({ palette: false, help: false, ai: false, mnav: false, exitArm: 0 });
   backState.current.mnav = mnav; backState.current.palette = palette; backState.current.help = help; backState.current.ai = aiOpen;
   useEffect(() => {
@@ -536,6 +540,7 @@ export default function App() {
         </div>
         <TableDefs /><DiceDefs />
         {aiOpen && view.page !== 'ai' && <Suspense fallback={null}><AiPanel ctx={aiCtx} history={history} lang={lang} onClose={() => setAiOpen(false)} openSettings={() => root({ page: 'aiprov' })} host={aiHost} /></Suspense>}
+        {probe && <div className="probe-line" role="status">{probe}</div>}
         {toast && <div className="toast" role="status">{toast}</div>}
         <StatusBar history={history} view={view} />
         <Palette open={palette} onClose={() => setPalette(false)} cmds={cmds}

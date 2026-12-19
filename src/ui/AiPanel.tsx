@@ -217,7 +217,12 @@ When analysing answers, distinguish lack of conceptual knowledge, slow calculati
           </div>
           {off ? (
             <div className="ai-off col">
-              <p>{t('AI is optional and switched off. Choose a provider and a model and save your key; nothing is sent before that. All games, lessons, notes and statistics work offline without it.', 'AI isteğe bağlıdır ve kapalıdır. Bir sağlayıcı ve model seçip anahtarınızı kaydedin; ondan önce hiçbir şey gönderilmez. Tüm oyunlar, dersler, notlar ve istatistikler onsuz da çevrimdışı çalışır.')}</p>
+              <p>{t('AI is optional. Three things are needed — nothing is sent before all three are done. Games, lessons, notes and statistics work offline without it.', 'AI isteğe bağlıdır. Üç şey gerekir — üçü tamamlanmadan hiçbir şey gönderilmez. Oyunlar, dersler, notlar ve istatistikler onsuz da çevrimdışı çalışır.')}</p>
+              <ul className="ai-check-list">
+                <li className={ai.enabled ? 'up' : 'down'}>{ai.enabled ? '✓' : '✗'} {t('AI switched on', 'AI açık')}{!ai.enabled && <button className="btn sm primary" style={{ marginLeft: 8 }} onClick={() => saveAi({ enabled: true })}>{t('Switch on', 'Aç')}</button>}</li>
+                <li className={!providerNeedsKey(ai.provider) || key?.set ? 'up' : 'down'}>{!providerNeedsKey(ai.provider) || key?.set ? '✓' : '✗'} {t('API key saved', 'API anahtarı kayıtlı')} <span className="faint">({ai.provider})</span></li>
+                <li className={ai.model ? 'up' : 'down'}>{ai.model ? '✓' : '✗'} {t('Model chosen', 'Model seçili')}{ai.model ? <span className="faint"> ({ai.model})</span> : null}</li>
+              </ul>
               <button className="btn primary" onClick={openSettings}>{t('Open AI settings', 'AI ayarlarını aç')}</button>
             </div>
           ) : locked ? (
@@ -242,7 +247,7 @@ When analysing answers, distinguish lack of conceptual knowledge, slow calculati
             {mode === 'interview' && msgs.length > 0 && <div className="ai-quick"><button className="btn sm" disabled={busy} onClick={() => send(t('Finish now and give me the full report.', 'Şimdi bitir ve tam raporu ver.'))}>{t('Finish and report', 'Bitir ve raporla')}</button>{iv.hints !== 'none' && <button className="btn sm" disabled={busy} onClick={() => send(t('Can I have a hint?', 'İpucu alabilir miyim?'))}>{t('Hint', 'İpucu')}</button>}</div>}
             <div className="ai-input">
               <textarea className="field" rows={2} value={input} placeholder={mode === 'interview' ? t('Your answer… (Enter sends, Shift+Enter new line)', 'Cevabınız… (Enter gönderir, Shift+Enter yeni satır)') : t('Ask anything… (Enter sends, Shift+Enter new line, Esc stops)', 'Her şeyi sorun… (Enter gönderir, Shift+Enter yeni satır, Esc durdurur)')}
-                onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(input); } if (e.key === 'Escape' && busy) { e.preventDefault(); e.stopPropagation(); stop(); } }} />
+                onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(input); } if (e.key === 'Escape' && busy) { e.preventDefault(); e.stopPropagation(); stop(); } }} />
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <span className="faint" style={{ fontSize: 11 }}>{ai.provider} · {ai.model || '—'}</span>
                 {busy ? <button className="btn sm" onClick={stop}>{t('Stop', 'Durdur')}</button> : <button className="btn sm primary" disabled={!input.trim()} onClick={() => send(input)}>{t('Send', 'Gönder')}</button>}

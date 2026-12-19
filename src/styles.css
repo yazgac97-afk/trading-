@@ -997,3 +997,11 @@ table.t .tx .katex { font-size: 1.08em; }
   .body > .sidebar.mopen .navitem.active { background: var(--accent-soft); }
   .mnav-scrim { position: fixed; inset: 0; z-index: 79; background: rgba(0,0,0,.45); }
 }
+/* phone keyboard: lift the content when the system does not resize the page (see lib/mobile.ts) */
+:root { --kb: 0px; }
+.kb-open .app { height: calc(100dvh - var(--kb)); }
+.kb-open .ai-drawer { bottom: var(--kb) !important; max-height: calc(100dvh - var(--kb)); }
+.kb-open .main { padding-bottom: calc(64px + var(--kb)); }
+.ai-check-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
+.ai-check-list li { display: flex; align-items: center; gap: 6px; }
+.probe-line { position: fixed; left: 8px; bottom: 34px; z-index: 90; background: var(--panel); border: 1px solid var(--line2); padding: 6px 10px; border-radius: 6px; font-size: 13px; }

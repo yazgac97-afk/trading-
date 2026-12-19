@@ -2,6 +2,7 @@
 // Windows app: keys are encrypted by the OS and requests are made by the main process (the page never sees a key).
 // Browser / single-file: the key stays in this browser only (never in backups) and the page calls the provider.
 import { useSyncExternalStore } from 'react';
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { desktop } from './persist';
 import { loadPrefs, savePrefs } from './store';
 
@@ -75,7 +76,7 @@ export function explainError(kind: string | undefined, msg: string, tr: boolean)
     case 'rate': return T('Rate limit reached; the app retried twice. Wait a minute and try again.', 'Kullanım sınırına ulaşıldı; uygulama iki kez yeniden denedi. Bir dakika bekleyip tekrar deneyin.');
     case 'overloaded': case 'server': return T('The provider is busy or failing right now (retried twice). Try again shortly.', 'Sağlayıcı şu an yoğun veya hata veriyor (iki kez yeniden denendi). Biraz sonra tekrar deneyin.');
     case 'context': return T('The request is too long for this model. Turn off some shared context or clear the chat.', 'İstek bu model için çok uzun. Paylaşılan bağlamın bir kısmını kapatın veya sohbeti temizleyin.');
-    case 'network': return T('No connection to the provider. The rest of the app keeps working offline.', 'Sağlayıcıya bağlantı yok. Uygulamanın geri kalanı çevrimdışı çalışmaya devam eder.');
+    case 'network': return T(`No connection to the provider (${msg}). Check the internet connection; the rest of the app keeps working offline.`, `Sağlayıcıya bağlanılamadı (${msg}). İnternet bağlantısını kontrol edin; uygulamanın geri kalanı çevrimdışı çalışmaya devam eder.`);
     case 'timeout': return T('The request timed out (Settings → AI providers → timeout).', 'İstek zaman aşımına uğradı (Ayarlar → AI sağlayıcıları → zaman aşımı).');
     case 'cancelled': return T('Stopped.', 'Durduruldu.');
     case 'config': return msg;
@@ -95,8 +96,67 @@ export function streamChat(system: string, messages: Msg[], onChunk: (d: string)
     const done = new Promise<StreamDone>((resolve) => { d.aiStream!(id, req, onChunk, resolve, (m: { status: string }) => onStatus?.(m.status)); });
     return { cancel: () => { d.aiCancel?.(id); }, done };
   }
+  // phone (Android app): the request goes through Android's own HTTP client, not the WebView — no browser
+  // CORS rules, real error messages, automatic retries; the answer appears in one piece when it is complete
+  if (Capacitor.isNativePlatform()) {
+    const st = { cancelled: false };
+    let resolveCancel: (d: StreamDone) => void = () => {};
+    const cancelled = new Promise<StreamDone>((r) => { resolveCancel = r; });
+    const done = Promise.race([nativeChat(req, onChunk, st, onStatus), cancelled]);
+    return { cancel: () => { st.cancelled = true; resolveCancel({ error: 'stopped', kind: 'cancelled', partial: false }); }, done };
+  }
   const ac = new AbortController();
   return { cancel: () => ac.abort('cancelled'), done: browserStream(req, onChunk, ac) };
+}
+
+type Req = { provider: Provider; model: string; baseUrl?: string; max_tokens: number; timeoutSec: number; system: string; messages: Msg[] };
+const errKind = (status: number, msg: string) => status === 401 || status === 403 ? 'auth' : status === 404 ? 'model' : status === 429 ? 'rate' : status === 529 ? 'overloaded' : /too long|context|maximum/i.test(msg) ? 'context' : status >= 500 ? 'server' : 'other';
+
+/** Android: one non-streaming request through the native HTTP client, with up to two retries on 429/5xx. */
+async function nativeChat(req: Req, onChunk: (d: string) => void, st: { cancelled: boolean }, onStatus?: (s: string) => void): Promise<StreamDone> {
+  const key = (localStorage.getItem(bkey(req.provider)) || '').trim();
+  if (!key && providerNeedsKey(req.provider)) return { error: 'no key', kind: 'no-key' };
+  if (!req.model) return { error: 'No model selected (Settings → AI providers).', kind: 'config' };
+  const base = (req.baseUrl || PROVIDERS.find((x) => x.id === req.provider)!.base).replace(/\/+$/, '');
+  const anth = req.provider === 'anthropic';
+  const t0 = Date.now();
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    if (st.cancelled) return { error: 'stopped', kind: 'cancelled' };
+    let res;
+    try {
+      res = await CapacitorHttp.request({
+        url: anth ? `${base}/v1/messages` : `${base}/chat/completions`, method: 'POST',
+        headers: anth ? { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' } : { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
+        data: anth ? { model: req.model, max_tokens: req.max_tokens, system: req.system, messages: req.messages }
+          : { model: req.model, max_tokens: req.max_tokens, messages: [{ role: 'system', content: req.system }, ...req.messages] },
+        connectTimeout: 20000, readTimeout: req.timeoutSec * 1000, responseType: 'json',
+      });
+    } catch (e) {
+      const m = (e as Error).message || String(e);
+      if (/timeout|timed out/i.test(m)) return { error: m, kind: 'timeout' };
+      if (attempt < 3) { onStatus?.(`retry ${attempt}…`); await new Promise((r) => setTimeout(r, 1500 * attempt)); continue; }
+      return { error: m, kind: 'network' };
+    }
+    if (st.cancelled) return { error: 'stopped', kind: 'cancelled' };
+    let j = res.data as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+    if (typeof j === 'string') { try { j = JSON.parse(j); } catch { /* keep text */ } }
+    if (res.status >= 200 && res.status < 300) {
+      const text = anth ? (j?.content || []).filter((c: { type: string }) => c.type === 'text').map((c: { text: string }) => c.text).join('') : j?.choices?.[0]?.message?.content ?? '';
+      if (text) onChunk(text);
+      const u = j?.usage || {};
+      return { usage: anth ? { input: u.input_tokens, output: u.output_tokens } : { input: u.prompt_tokens, output: u.completion_tokens }, ms: Date.now() - t0, attempts: attempt };
+    }
+    const msg = (typeof j === 'object' && (j?.error?.message || j?.message)) || `HTTP ${res.status}`;
+    const kind = errKind(res.status, msg);
+    if ((kind === 'rate' || kind === 'overloaded' || kind === 'server') && attempt < 3) {
+      const ra = Number((res.headers || {})['retry-after'] ?? (res.headers || {})['Retry-After']);
+      onStatus?.(`${kind} — retry ${attempt}…`);
+      await new Promise((r) => setTimeout(r, Math.min(20, Number.isFinite(ra) && ra > 0 ? ra : 2 * attempt) * 1000));
+      continue;
+    }
+    return { error: msg, kind };
+  }
+  return { error: 'failed', kind: 'other' };
 }
 
 /** Browser version (no main process): stream straight from the provider. */
@@ -161,8 +221,17 @@ export async function chat(system: string, messages: Msg[]): Promise<string> {
 export async function listModels(): Promise<{ models?: string[]; error?: string; kind?: string }> {
   const p = loadAi(); const d = desktop();
   if (d?.aiModels) return d.aiModels({ provider: p.provider, baseUrl: p.baseUrl[p.provider] });
-  const key = localStorage.getItem(bkey(p.provider)) || '';
+  const key = (localStorage.getItem(bkey(p.provider)) || '').trim();
   const base = baseFor(p).replace(/\/+$/, '');
+  if (Capacitor.isNativePlatform()) {
+    const anth = p.provider === 'anthropic';
+    try {
+      const r = await CapacitorHttp.request({ url: anth ? `${base}/v1/models?limit=100` : `${base}/models`, method: 'GET', headers: anth ? { 'x-api-key': key, 'anthropic-version': '2023-06-01' } : key ? { authorization: `Bearer ${key}` } : {}, responseType: 'json', connectTimeout: 15000, readTimeout: 30000 });
+      let j = r.data as any; if (typeof j === 'string') { try { j = JSON.parse(j); } catch { /* text */ } } // eslint-disable-line @typescript-eslint/no-explicit-any
+      if (r.status < 200 || r.status >= 300) return { error: j?.error?.message || `HTTP ${r.status}`, kind: errKind(r.status, '') };
+      return { models: (j?.data || []).map((m: { id: string }) => m.id) };
+    } catch (e) { return { error: (e as Error).message, kind: 'network' }; }
+  }
   try {
     const anth = p.provider === 'anthropic';
     const r = await fetch(anth ? `${base}/v1/models?limit=100` : `${base}/models`, { headers: anth ? { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } : key ? { authorization: `Bearer ${key}` } : {} });

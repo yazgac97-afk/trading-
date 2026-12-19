@@ -22,6 +22,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- connectivity self-test used by the CI emulator run (sends one request with a dummy key, no user data) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="tradinginterview" android:host="ci-ai-probe" />
+            </intent-filter>
+
         </activity>
 
         <provider
