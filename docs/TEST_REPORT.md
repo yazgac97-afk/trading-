@@ -1,3 +1,11 @@
+# 3.2.0 ek testleri (19 Aralık 2026)
+- `tests/e2e/timer3.py`: 13/13 — Koç (Maven, DRW, Citadel), Uyarlanabilir, pratik drill'i, ABC koçu geri sayım gösteriyor; aşım `+m:ss` kırmızı ve oturum devam ediyor; ayar kapalıyken sayaç yok; Referans Maven Numerical 50 soru / kesin 5:00; pratik uzunluğu Standart 20, Uzun 30 soru.
+- `tests/e2e/android3.py` (Capacitor taklidi, 412 px dokunmatik): 17/17 — geri: ekranlar, lobi sekmeleri, laboratuvar adımları, palet, mobil menü, AI paneli, pencere, test içi çıkış sorusu, sonuçtan lobiye, ana ekranda çift geri ile çıkış, donanım geri dinleyicisi; AI kurulum formu, anahtarın şifreli saklanması, dışa aktarma.
+- `tests/e2e/ai3.py`: 9/9 — paneldeki kurulum, model listesi, mesaj gönderme ve yanıtta formül dizgisi, isteğe anahtarın girmemesi, çevrimdışı mod, Referans testte sıkı mod.
+- `tests/e2e/buttons3.py desktop`: 59 ekran, 689 kontrol tıklandı, 0 sayfa hatası, 0 işlevsiz düğme (aracın “tıklanamadı” dediği 6 kontrol elle denendi, çalışıyor).
+- `tests/e2e/phone3.py`: 6/6 — 412 ve 344 px'te 46 menü hedefi.
+- Gerileme: keyboard3 25/25, smoke3 hatasız, answer 71/71, gen_suite 0 hata, automath 0 KaTeX hatası, playall 75/76 (Shape Coach yalnızca adım bütçesi), 0 sayfa hatası.
+
 # 3.1.0 ek testleri (18 Aralık 2026)
 - `node tests/automath_suite.js 60`: 156 üretici × 60 örnek, 54.804 metin; üreticilerin yazdığı 24.037 formül ve otomatik dizilen 42.924 sayı/ifade KaTeX ile hata modunda derlendi: **0 hata**.
 - `python3 tests/e2e/automath3.py` (Chromium, Paper Red tema): 156 üretici × 5 soru gerçek test ekranında çizildi: 2.662 otomatik formül; **düz yazı olarak kalan sayı: 0 üretici**; dizme süresi medyan 0,40 ms, p95 1,40 ms; sayfa hatası yok.

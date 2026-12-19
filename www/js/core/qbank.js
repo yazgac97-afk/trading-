@@ -120,5 +120,11 @@
   };
   QB.fromRecipe = (rc, pool, avoid, seed) => { const r = QB.recipe(rc); return QB.make(r.producer, { pool: pool || r.family, family: r.family, recipe: rc, avoid, seed }); };
   // n questions cycling through a list of recipes without immediate repetition
-  QB.fromRecipes = (list, n, pool, avoid = new Set()) => { const out = []; let bag = []; let guard = 0; while (out.length < n && guard++ < n * 4) { if (!bag.length) bag = U.shuffle(list); const q = QB.fromRecipe(bag.pop(), pool, avoid); if (q) out.push(q); } return out; };
+  // Practice sessions (family drills, labs, library drills, skill training) were short (5–15 questions).
+  // Their length is now scaled by the "Practice length" setting: short ×1, standard ×2 (default), long ×3, marathon ×5.
+  // Explicit counts chosen by the user (custom tests, speed builder, 30+ question drills) are not scaled.
+  QB.PRACTICE_POOLS = new Set(['practice', 'lab', 'library']);
+  QB.LEN = { short: 1, standard: 2, long: 3, marathon: 5 };
+  QB.scaleN = (n, pool) => { if (!QB.PRACTICE_POOLS.has(pool) || n >= 30) return n; const f = QB.LEN[G.getPref ? G.getPref('practiceLen', 'standard') : 'standard'] || 2; return Math.max(1, Math.round(n * f)); };
+  QB.fromRecipes = (list, n, pool, avoid = new Set()) => { n = QB.scaleN(n, pool); const out = []; let bag = []; let guard = 0; while (out.length < n && guard++ < n * 4) { if (!bag.length) bag = U.shuffle(list); const q = QB.fromRecipe(bag.pop(), pool, avoid); if (q) out.push(q); } return out; };
 })(window);

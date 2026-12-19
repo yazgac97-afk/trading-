@@ -1,0 +1,39 @@
+name: Trader Math Assessments — publish release
+
+# Publishes the signed files in downloads/ (Android APK + Windows 7z) as the GitHub release
+# assessments-v<version from package.json>. Runs when downloads/ changes on the assessments branch.
+on:
+  push:
+    branches: [assessments]
+    paths: ['downloads/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version and integrity
+        id: v
+        run: |
+          VER="$(node -p "require('./package.json').version")"
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+          cd downloads
+          sha256sum -c SHA256SUMS.txt
+          ls -la
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: assessments-v${{ steps.v.outputs.ver }}
+          target_commitish: ${{ github.sha }}
+          name: Trader Math Assessments ${{ steps.v.outputs.ver }} (Android + Windows)
+          body_path: docs/ANDROID_RELEASE_NOTES.md
+          make_latest: false
+          files: |
+            downloads/TraderMathAssessments-${{ steps.v.outputs.ver }}.apk
+            downloads/TraderMathAssessments-${{ steps.v.outputs.ver }}-Windows.7z
+            downloads/SHA256SUMS.txt

@@ -1,10 +1,9 @@
-name: Trader Math Assessments APK release
+name: Trader Math Assessments — build APK from source (manual)
 
-# Every push to the `assessments` branch builds the APK and publishes (or updates) the release
-# `assessments-v<version from package.json>`. A different app lives on `main`; its workflow and its `latest` release are separate.
+# Manual build from source (Actions tab → Run workflow). Releases are published by assessments-publish.yml from the
+# signed files in downloads/. Run this one only after adding the signing-key secrets, otherwise the APK gets a one-off key
+# and will not install over the published versions.
 on:
-  push:
-    branches: [assessments]
   workflow_dispatch:
 
 permissions:
@@ -103,7 +102,7 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.out.outputs.tag }}
+          tag_name: ${{ steps.out.outputs.tag }}-ci
           target_commitish: ${{ github.sha }}
           name: Trader Math Assessments ${{ steps.out.outputs.tag }} (Android)
           make_latest: false

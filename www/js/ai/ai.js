@@ -9,7 +9,7 @@
   const $ = (s, el = document) => el.querySelector(s);
   const LS = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
   const SS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
-  AI.native = () => window.oaNative && window.oaNative.isElectron ? window.oaNative : null;
+  AI.native = () => window.oaNative && window.oaNative.isElectron ? window.oaNative : (G.AIWEB || null);   // G.AIWEB: Android app bridge (mobile.js)
   AI.cfg = () => Object.assign({ provider: AI.native() ? 'off' : 'builtin', model: '', baseUrl: '', tier: 'default' }, LS('oa2.ai', {}));
   AI.setCfg = c => SS('oa2.ai', Object.assign(AI.cfg(), c));
   AI.offline = () => !!LS('oa2.offline', false);
@@ -76,22 +76,51 @@
   AI.close = () => { if (dock) dock.hidden = true; };
   const msgHTML = m => `<div class="ai-msg ${m.role === 'user' ? 'u' : m.role === 'sys' ? 'sys' : 'a'}">${m.role === 'user' || m.role === 'sys' ? U.esc(m.content) : AI.render(m.content)}${m.verify ? `<div class="verify ${m.verify.ok ? 'ok' : 'no'}">${m.verify.ok ? '✓ ' + (G.LANG.ui === 'tr' ? 'Cevaptaki sayılar doğrulanmış cevabı içeriyor' : 'The reply contains the verified answer') : '⚠ ' + (G.LANG.ui === 'tr' ? 'Cevaptaki sayılar doğrulanmış cevapla (' + U.round(m.verify.target, 6) + ') uyuşmuyor — doğrulanmış çözüme güven' : 'Numbers in the reply do not match the verified answer (' + U.round(m.verify.target, 6) + ') — trust the verified solution')}</div>` : ''}</div>`;
   AI.render = txt => { let s = U.esc(txt); s = s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>'); return s; };
+  // ---- in-panel setup: when the coach is not ready the panel says why and fixes it there (no dead, greyed-out panel)
+  const TRL = (en, tr) => G.LANG.ui === 'tr' ? tr : en;
+  const setupHTML = () => {
+    if (AI.offline()) return `<div class="ai-msg sys">${TRL('Offline mode is on, so no AI request can be sent.', 'Çevrimdışı mod açık; hiçbir AI isteği gönderilemez.')}<div class="act-row" style="margin-top:6px"><button class="tbtn pri" id="aiOn">${TRL('Turn offline mode off', 'Çevrimdışı modu kapat')}</button></div></div>`;
+    const N = AI.native(), c = AI.cfg();
+    if (!N && !AI.builtinAvailable()) return `<div class="ai-msg sys">${TRL('The AI coach needs the Windows or Android app (your own API key) or Claude.', 'AI eğitmen için Windows ya da Android uygulaması (kendi API anahtarın) veya Claude gerekir.')}</div>`;
+    if (!N) return `<div class="ai-msg sys">${TRL('Choose “Claude (built-in)” as provider.', 'Sağlayıcı olarak “Claude (yerleşik)” seç.')}<div class="act-row" style="margin-top:6px"><button class="tbtn pri" id="aiBi">Claude</button></div></div>`;
+    const prov = c.provider === 'openai' ? 'openai' : 'anthropic';
+    return `<div class="ai-msg sys ai-setup"><b>${TRL('Set up the AI coach', 'AI eğitmeni kur')}</b><div class="muted" style="font-size:calc(var(--fs-ui)*.82);margin:2px 0 6px">${TRL('Your key is stored encrypted on this device and is only used for requests you start.', 'Anahtarın bu cihazda şifreli saklanır ve yalnızca senin başlattığın isteklerde kullanılır.')}</div>
+      <div class="act-row"><select id="aiSp"><option value="anthropic" ${prov === 'anthropic' ? 'selected' : ''}>Anthropic (Claude)</option><option value="openai" ${prov === 'openai' ? 'selected' : ''}>OpenAI</option></select><span id="aiSst" class="muted"></span></div>
+      <div class="act-row" style="margin-top:6px"><input type="password" id="aiSk" autocomplete="off" placeholder="${TRL('API key (leave empty to keep the stored one)', 'API anahtarı (kayıtlıyı kullanmak için boş bırak)')}" style="flex:1;min-width:0"><button class="tbtn pri" id="aiSs">${TRL('Save & load models', 'Kaydet ve modelleri yükle')}</button></div>
+      <div class="act-row" style="margin-top:6px"><select id="aiSm" style="flex:1;min-width:0" ${c.model ? '' : 'hidden'}>${c.model ? `<option>${U.esc(c.model)}</option>` : ''}</select><button class="tbtn" id="aiSu" ${c.model ? '' : 'hidden'}>${TRL('Use this model', 'Bu modeli kullan')}</button></div><div id="aiSmsg" class="muted" style="margin-top:4px"></div></div>`;
+  };
+  const bindSetup = () => {
+    const on = $('#aiOn', dock); if (on) on.onclick = () => { SS('oa2.offline', false); draw(); };
+    const bi = $('#aiBi', dock); if (bi) bi.onclick = () => { AI.setCfg({ provider: 'builtin' }); draw(); };
+    const N = AI.native(); const sp = $('#aiSp', dock); if (!N || !sp) return;
+    const msg = x => { const m = $('#aiSmsg', dock); if (m) m.textContent = x; };
+    const status = () => N.keyStatus(sp.value).then(ok => { const e = $('#aiSst', dock); if (e) e.textContent = ok ? TRL('key stored ✓', 'anahtar kayıtlı ✓') : TRL('no key yet', 'henüz anahtar yok'); });
+    status(); sp.onchange = () => { AI.setCfg({ provider: sp.value, model: '' }); status(); };
+    $('#aiSs', dock).onclick = async () => {
+      const k = $('#aiSk', dock).value.trim(); AI.setCfg({ provider: sp.value });
+      if (k) { const r = await N.setKey(sp.value, k); $('#aiSk', dock).value = ''; if (!r || !r.ok) return msg((r && r.error) || 'error'); }
+      msg(TRL('Loading models…', 'Modeller yükleniyor…')); const r = await N.listModels(sp.value, AI.cfg().baseUrl); status();
+      if (r.error) return msg(r.error);
+      const sm = $('#aiSm', dock); sm.innerHTML = r.models.map(x => `<option value="${U.esc(x)}">${U.esc(x)}</option>`).join(''); sm.hidden = false; $('#aiSu', dock).hidden = false; msg(TRL(`${r.models.length} models from the provider — pick one.`, `Sağlayıcıdan ${r.models.length} model geldi — birini seç.`));
+    };
+    $('#aiSu', dock).onclick = () => { const v = $('#aiSm', dock).value; if (!v) return; AI.setCfg({ provider: sp.value, model: v }); draw(); };
+  };
   const draw = () => {
     const T = G.LANG.ui === 'tr' ? 2 : 1; const avail = AI.available(); const c = AI.cfg();
     const ctx = (state.q ? AI.context(state.q, { strict: state.strict, user: state.user, rt: state.rt }) + (state.extra ? '\n' + state.extra : '') : (state.extra || '')) + modeNote();
     dock.innerHTML = `<div class="ph" style="cursor:move" id="aih"><b>${t('aiTitle')}</b><span class="muted" style="text-transform:none">${U.esc(state.topic)}</span><span class="sp"></span><button class="icon-btn" id="aiDock" title="dock">⇥</button><button class="icon-btn" id="aiMin" title="min">_</button><button class="icon-btn" id="aiX">✕</button></div>
-      <div class="ai-body" id="aib">${!avail ? `<div class="ai-msg sys">${AI.offline() ? t('s_offline') : t('aiNone')}</div>` : ''}${state.strict ? `<div class="ai-msg sys">${t('aiStrict')}</div>` : ''}${state.msgs.map(msgHTML).join('')}</div>
+      <div class="ai-body" id="aib">${!avail ? setupHTML() : ''}${state.strict ? `<div class="ai-msg sys">${t('aiStrict')}</div>` : ''}${state.msgs.map(msgHTML).join('')}</div>
       <div class="ai-mode" style="padding:4px 10px;display:flex;gap:6px;align-items:center"><span class="muted" style="font-size:calc(var(--fs-ui)*.8)">${G.LANG.ui === 'tr' ? 'Koç modu' : 'Coach mode'}</span><select id="aimode">${MODES.filter(m => !state.strict || STRICT_MODES.has(m[0])).map(m => `<option value="${m[0]}" ${modeOf()[0] === m[0] ? 'selected' : ''}>${m[T]}</option>`).join('')}</select></div>
       ${state.q ? `<div class="ai-acts">${ACTS.filter(a => !state.strict || STRICT_OK.has(a[0])).filter(a => a[0] !== 'mistake' || state.user != null).map(a => `<button class="tbtn" data-a="${a[0]}" ${!avail || state.busy ? 'disabled' : ''}>${a[T].split(/[.,(]/)[0]}</button>`).join('')}</div>` : ''}
       <details ${state.ctxOpen ? 'open' : ''} id="ctxd" style="padding:0 10px"><summary class="muted" style="font-size:calc(var(--fs-ui)*0.8214)">${t('aiContext')} (${c.provider === 'builtin' ? 'Claude' : c.provider}${c.model ? ' · ' + U.esc(c.model) : ''})</summary><div class="ctxprev">${U.esc(ctx || '—')}</div></details>
       <div class="ai-in"><textarea id="ait" placeholder="…" ${!avail ? 'disabled' : ''}></textarea><button class="btn red sm" id="ais" ${!avail || state.busy ? 'disabled' : ''}>${t('aiSend')}</button></div>`;
-    G.ENG.math(dock); const b = $('#aib', dock); b.scrollTop = b.scrollHeight;
+    G.ENG.math(dock); const b = $('#aib', dock); b.scrollTop = b.scrollHeight; bindSetup();
     $('#aiX', dock).onclick = AI.close; $('#aiMin', dock).onclick = () => dock.classList.toggle('min'); $('#aiDock', dock).onclick = () => dock.classList.toggle('docked');
     $('#ctxd', dock).ontoggle = e => state.ctxOpen = e.target.open;
     $('#aimode', dock).onchange = async e => { state.mode = e.target.value; G.setPref('aiMode', state.mode); if (state.mode === 'personal') state.personal = await personalSummary(); draw(); };
     dock.querySelectorAll('[data-a]').forEach(x => x.onclick = () => { const a = ACTS.find(y => y[0] === x.dataset.a); send(a[1], a[T]); });
     $('#ais', dock).onclick = () => { const v = $('#ait', dock).value.trim(); if (v) send(v, v); };
-    $('#ait', dock).onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#ais', dock).click(); } };
+    $('#ait', dock).onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || (!e.shiftKey && matchMedia('(pointer: coarse)').matches))) { e.preventDefault(); $('#ais', dock).click(); } };
     // drag to move when floating
     const h = $('#aih', dock); h.onpointerdown = e => { if (dock.classList.contains('docked') || e.target.closest('button')) return; const r = dock.getBoundingClientRect(); const ox = e.clientX - r.left, oy = e.clientY - r.top; const mv = ev => { dock.style.left = Math.max(0, ev.clientX - ox) + 'px'; dock.style.top = Math.max(0, ev.clientY - oy) + 'px'; dock.style.right = 'auto'; dock.style.bottom = 'auto'; }; const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); }; addEventListener('pointermove', mv); addEventListener('pointerup', up); };
   };

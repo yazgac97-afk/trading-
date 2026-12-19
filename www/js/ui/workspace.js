@@ -4,7 +4,7 @@
   'use strict';
   const U = G.U, t = k => G.t(k), UI = G.UI; const $ = (s, el = document) => el.querySelector(s);
   const T = () => G.LANG.ui === 'tr';
-  const W = G.WS = {}; G.VERSION = '3.1.0';
+  const W = G.WS = {}; G.VERSION = '3.2.0';
   // ---------------------------------------------------------------- information architecture
   // [key, icon, route] — labels come from i18n (nav_<key>), descriptions from navd_<key>
   W.GROUPS = [
@@ -110,6 +110,7 @@
       <nav class="mnav">${[['dash', '◧'], ['all', '☰'], ['daily', '◷'], ['mist', '✕'], ['anal', '◔'], ['more', '⋯']].map(([k, i]) => k === 'more' ? `<button id="mMore"><span>${i}</span>${T() ? 'Menü' : 'Menu'}</button>` : `<a href="#/t/${k}" class="${page === k ? 'on' : ''}"><span>${i}</span>${t('nav_' + k).split(' ')[0]}</a>`).join('')}</nav>`;
     UI.bindCmdbar(el); bindSidebar($('.lnav', el), page); W.tabsRender();
     const mm = $('#mMore', el); if (mm) mm.onclick = () => { $('.term', el).classList.toggle('mnav-open'); };
+    const ln = $('.lnav', el); if (ln) ln.addEventListener('click', e => { if (e.target.closest('a[href]')) { const tm = $('.term', el); if (tm) tm.classList.remove('mnav-open'); } });   // phone menu sheet closes after a choice
     if (ctx.bottom !== false) G.PAGES.bottom($('#bpanel', el)); else $('#bpanel', el).remove();
     return { main: $('#tmain', el), insp: $('#insp', el) };
   };

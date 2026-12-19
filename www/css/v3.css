@@ -209,3 +209,32 @@ html.detached .term.noinsp, html.detached .term.navc.noinsp { grid-template-colu
 .cmdbar > * { flex-shrink: 0; }
 .cmdbar .crumbs { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 1100px) { .cmdbar .cmd-pill.hide-m { display: none; } }
+/* target-time clock of untimed sessions: overtime in red */
+.clock.over b { color: var(--bad); }
+.clock.over::after { content: ''; }
+.clock.soft b { font-weight: 500; }
+/* phones (≤ 760 px, Z Fold cover screen): the side menu is a full-screen sheet opened from “Menu”, never a column over the page;
+   the command bar keeps search, AI and settings visible and drops desktop-only controls */
+@media (max-width: 760px) {
+  .term > .lnav, .term > .lnav-rs { display: none; }
+  .term.mnav-open > .lnav { display: flex !important; flex-direction: column; overflow-y: auto; background: var(--bg); }
+  .term.mnav-open > .lnav a { justify-content: flex-start; padding: 8px 14px; }
+  .cmdbar .hide-m, .cmdbar #cbLang, .cmdbar #cbTheme { display: none !important; }
+  .cmdbar .cmd-search { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .cmdbar .cmd-search kbd { display: none; }
+  .cmdbar .brand-txt { display: none; }
+  .cmdbar .icon-btn { min-width: 40px; min-height: 40px; }
+}
+/* phones: the bottom bar is pinned to the screen (not sticky inside the page), content gets room above it,
+   and the AI button floats above the bar so it can never cover “Menu” */
+@media (max-width: 760px) {
+  .mnav { position: fixed !important; left: 0; right: 0; bottom: 0; z-index: 70; }
+  .term { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .ai-fab { bottom: calc(70px + env(safe-area-inset-bottom)) !important; z-index: 65; }
+  .term.mnav-open > .lnav { inset: 40px 0 calc(58px + env(safe-area-inset-bottom)) 0 !important; z-index: 66; }
+  .mb-toast { bottom: calc(76px + env(safe-area-inset-bottom)) !important; }
+}
+/* touch-only devices: keyboard hints (kbd badges, "press 1–5") are hidden; a connected keyboard still works */
+@media (hover: none) and (pointer: coarse) {
+  .btn kbd, .tbtn kbd, button kbd, .thint, .sm-help .kh { display: none !important; }
+}

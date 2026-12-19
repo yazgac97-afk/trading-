@@ -1,0 +1,2 @@
+574761b857f4012e6fcfbb9b6d67ba2d15da8629d1816b8b4fd231fc845082c8  TraderMathAssessments-3.2.0.apk
+d53fb2eddfdf6463760706dd0bc0aa7a34b83f5b067e11782f2614478dd52c7d  TraderMathAssessments-3.2.0-Windows.7z

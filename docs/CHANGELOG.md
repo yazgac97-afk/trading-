@@ -1,3 +1,29 @@
+# Trader Math Assessments — 3.2.0 (19 Aralık 2026)
+
+## Geri sayım her modda
+- Koç, Uyarlanabilir, pratik drill'leri, laboratuvarlar ve kütüphane drill'leri artık **geri sayım** gösteriyor. Süre testin kendi temposundan gelir (ör. Maven Numerical koç modunda 5:00, DRW 45:00, Citadel 30:00); pratik drill'lerinde soru başı hedef süreden. Sıfıra inince oturum kesilmez: aşım süresi kırmızıyla `+0:12` diye sayılır. ABC'nin koç modunda soru başı sayaç var.
+- Gerçek (Referans) testler değişmedi: resmi soru sayısı ve kesin süre.
+- Ayarlar › Oyun › “Süresiz modlarda geri sayım” ile kapatılabilir.
+
+## Oyunlar artık çok çabuk bitmiyor
+- Aile drill'leri, beceri antrenmanı, laboratuvar alıştırmaları ve kütüphane drill'leri eskiden 5–15 soruydu. Yeni **Pratik uzunluğu** ayarı: Kısa ×1, **Standart ×2 (varsayılan)**, Uzun ×3, Maraton ×5. Örn. bir aile drill'i artık 20 soru.
+
+## Telefon (Android)
+- **Geri hareketi / geri tuşu her yerde bir önceki adıma gider:** açık pencere, komut paleti, AI paneli veya menü kapanır → test içindeysen “testten çık?” sorusu gelir (ikinci geri soruyu kapatır, test devam eder) → sayfa içi sekmeler (lobi sekmeleri, laboratuvar adımları, kart sekmeleri) bir önceki sekmeye döner → bir önceki ekran. Bitmiş bir teste asla geri dönülmez (sonuçtan geri = lobi). Ana ekranda ilk geri “Çıkmak için tekrar geri”, ikinci geri uygulamayı kapatır.
+- **Ana sayfa düzeltmesi:** telefonda menü sütunu sayfanın üstünü kaplıyor, içerik görünmüyordu. Menü artık alttaki “Menü” düğmesiyle açılan tam ekran bir sayfa; seçim yapınca kapanıyor.
+- Üst çubukta sağdaki Ayarlar ve AI düğmeleri ekran dışında kalıyordu; artık görünüyor. Alt çubuk ekrana sabitlendi; AI düğmesi “Menü”nün üstüne binmiyor.
+- Dokunmatik ekranda klavye ipuçları (Ctrl+Enter, “1–5'e bas”) gizlendi; bağlı bir klavye yine çalışır.
+- **KaTeX ve fontlar artık APK'nın içinde.** Önceki APK'lar matematik dizgisini internetten (cdnjs) yüklüyordu; internetsiz formüller görünmüyordu ve sayfa dışarıya bağlanıyordu.
+
+## AI
+- AI paneli hazır değilken boş ve gri duruyordu. Artık panelin içinde kurulum var: sağlayıcı (Anthropic / OpenAI) → API anahtarı → “Kaydet ve modelleri yükle” → model seç. Çevrimdışı mod açıksa panel kapatmayı teklif ediyor.
+- **Android'de AI artık çalışıyor** (önceden yalnızca Windows'ta vardı). Anahtar cihazda şifreli saklanır (dışa aktarılamayan WebCrypto anahtarıyla AES-GCM); istek yalnızca sen başlattığında doğrudan seçtiğin sağlayıcıya gider.
+- Telefonda Enter mesajı gönderir (Shift+Enter yeni satır); masaüstünde Ctrl+Enter.
+
+## Düğme denetimi
+- Masaüstünde 59 ekrandaki 689 düğme/bağlantı/sekme tek tek tıklandı: sayfa hatası yok, işlevsiz düğme yok.
+- Telefonda 46 menü hedefinin her biri “Menü”den açıldı (412 ve 344 px): hepsi açılıyor, menü kapanıyor, hiçbir şey alt çubuğun altında kalmıyor.
+
 # Trader Math Assessments — 3.1.0 (18 Aralık 2026)
 
 ## Her sayı matematik olarak dizilir

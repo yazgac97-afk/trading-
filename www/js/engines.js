@@ -43,6 +43,20 @@
     return { left: () => Math.max(0, (deadline - now()) / 1000), stop: () => { stopped = true; clearInterval(iv); clearTimeout(to); }, set: msLeft => { deadline = now() + msLeft; clearTimeout(to); to = later(tick, msLeft + 5); } };
   };
   E.deadlineTimer = deadlineTimer;
+  // ---- target clock for untimed sessions (Coach, Adaptive, practice drills, labs): it counts down like the real test
+  // and, at zero, keeps running as overtime (+m:ss in red) instead of ending the session — learning is never cut off.
+  let famSecMap = null;
+  const famSec = f => { if (!famSecMap) { famSecMap = {}; (G.ASSESS || []).forEach(A => A.modes.forEach(M => { if (!M.time || !M.n || (M.engine || A.engine) === 'abc') return; const per = M.time / M.n; (M.recipes || []).forEach(rc => { const ks = rc[0] === 'gen' ? [rc[1]] : ['p_' + rc[1], 'dp4:' + rc[1], rc[1]]; ks.forEach(k => (famSecMap[k] = famSecMap[k] || []).push(per)); }); })); for (const k in famSecMap) famSecMap[k] = U.sum(famSecMap[k]) / famSecMap[k].length; } return famSecMap[f]; };
+  E.softBudget = (qs, A, M) => {
+    if (A && A.id !== 'practice' && M && M.time && M.n) return Math.max(30, Math.ceil(M.time / M.n * qs.length / 10) * 10);
+    let sec = 0; qs.forEach(q => { const f = q.family || ''; sec += q.time || famSec(f) || (/^(dr_|mv_|ld_sq|ld_cross|ld_round|ld_rainbow|ld_rem|ld_divis)/.test(f) ? 8 : /^ld_/.test(f) ? 15 : 30); });
+    return Math.max(30, Math.ceil(sec / 10) * 10);
+  };
+  E.softOn = () => G.getPref('softClock', true) !== false;
+  const paintSoft = (left, total) => { const w = document.getElementById('clkW'); if (left >= 0) { if (w) w.classList.remove('over'); return paintClock(left, total); } const c = document.getElementById('clk'), b = document.getElementById('tbi'); if (c) c.textContent = '+' + fmtClock(-left); if (b) b.style.width = '0%'; if (w) { w.classList.add('over'); w.classList.remove('low'); } };
+  const softClock = (secs, startLeft) => { let t0 = now(), base = startLeft == null ? secs : startLeft, stopped = false; const tick = () => { if (!stopped) paintSoft(base - (now() - t0) / 1000, secs); }; tick(); const iv = every(tick, 250);
+    return { stop: () => { stopped = true; clearInterval(iv); }, left: () => base - (now() - t0) / 1000, reset: n => { t0 = now(); base = n; tick(); } }; };
+  E.softClock = softClock;
 
   // ---------------------------------------------------------------- shell: header, layouts, timer styles
   const LAYOUTS = ['focus', 'standard', 'exam', 'coach'];
@@ -70,7 +84,7 @@
     later(tick, 800);
   };
   // header: question counter, answered/unanswered, progress bar, remaining + elapsed time
-  const progHTML = (label, secsLeft, total) => `<div class="pq num" id="pqL">${label}</div><div class="ph-mid"><span class="ph-ans num" id="pqA"></span><span class="ph-bar"><i id="pqB" style="width:0%"></i></span></div><div class="pt">${total ? `<span class="clock num" id="clkW"><b id="clk">${fmtClock(secsLeft)}</b></span><span class="tbarx"><i id="tbi" style="width:100%"></i></span>` : `<span class="clock num muted">${t('untimed')}</span>`}<span class="elapsed num muted" id="ela" title="${T() ? 'Geçen süre' : 'Elapsed'}">0:00</span></div>`;
+  const progHTML = (label, secsLeft, total, soft) => `<div class="pq num" id="pqL">${label}</div><div class="ph-mid"><span class="ph-ans num" id="pqA"></span><span class="ph-bar"><i id="pqB" style="width:0%"></i></span></div><div class="pt">${total ? `<span class="clock num${soft ? ' soft' : ''}" id="clkW" title="${soft ? (T() ? 'Hedef süre: sıfıra inince oturum bitmez, aşım süresi kırmızıyla sayılır' : 'Target time: at zero the session continues and overtime is counted in red') : ''}"><b id="clk">${fmtClock(secsLeft)}</b></span><span class="tbarx"><i id="tbi" style="width:100%"></i></span>` : `<span class="clock num muted">${t('untimed')}</span>`}<span class="elapsed num muted" id="ela" title="${T() ? 'Geçen süre' : 'Elapsed'}">0:00</span></div>`;
   const paintClock = (left, total) => { const c = document.getElementById('clk'), b = document.getElementById('tbi'); if (c) c.textContent = fmtClock(left); if (b) b.style.width = Math.max(0, 100 * left / total) + '%'; const w = document.getElementById('clkW'); if (w && total) w.classList.toggle('low', left <= Math.min(30, total * 0.1)); };
   const paintProg = (i, N, answered) => { const a = document.getElementById('pqA'), b = document.getElementById('pqB'), l = document.getElementById('pqL'); if (l) l.textContent = `${t('question')} ${i + 1} ${t('of')} ${N}`; if (a && answered != null) a.textContent = `${answered} ${t('answered')} · ${N - answered} ${T() ? 'kalan' : 'left'}`; if (b) b.style.width = (100 * (answered != null ? answered : i) / N) + '%'; };
   const startElapsed = () => { const t0 = now(); every(() => { const e = document.getElementById('ela'); if (e) e.textContent = fmtClock((now() - t0) / 1000); }, 500); };
@@ -115,7 +129,8 @@
     const total = cfg.time || 0; const perQ = cfg.perQ || 0; const T0 = now(); const log = evlog(sess, T0);
     const sh = E.shell(root, A.title, t('tm_' + cfg.tmode), () => G.go(A.id === 'practice' ? '#/t/dash' : '#/a/' + A.id), { prog: P, layout: P.layout, onLayout: () => { if (state === 'feedback') placeFeedback(); } });
     watchVis(sess.meta.vis); E.running = { sess, A, M, cfg, restart: () => G.SESS.restart(A, M, cfg) };
-    sh.prog.innerHTML = progHTML('', total, total); startElapsed();
+    const soft = !total && E.softOn() ? E.softBudget(qs, A, M) : 0; sess.meta.softTime = soft || undefined;
+    sh.prog.innerHTML = progHTML('', total || soft, total || soft, !!soft); startElapsed(); if (soft) softClock(soft);
     const finish = () => { if (finished) return; finished = true; for (let i = 0; i < N; i++) if (!sess.items[i]) sess.items[i] = { qi: i, user: null, ok: false, skipped: true, timeout: !!total, rt: 0, hints: 0 }; log('finish'); E.cleanup(); G.STORE.clearActive(); done(sess); };
     const exam = total ? deadlineTimer((resume ? resume.leftMs : total * 1000), () => { log('expire'); finish(); }, l => paintClock(l, total)) : null;
     let qTimer = null;
@@ -211,7 +226,8 @@
     const ans = resume ? resume.ans : new Array(N).fill(null); const tsp = resume ? resume.tsp : new Array(N).fill(0); const firstAt = resume ? resume.firstAt : new Array(N).fill(null); const changes = resume ? resume.changes : new Array(N).fill(0); const flags = resume && resume.flags ? resume.flags : new Array(N).fill(false);
     let idx = resume ? resume.idx : 0, qStart = now(), finished = false; const total = cfg.time || 0; const T0 = now(); const log = evlog(sess, T0);
     const sh = E.shell(root, A.title, t('tm_' + cfg.tmode), () => G.go('#/a/' + A.id), { prog: P, layout: P.layout }); watchVis(sess.meta.vis); E.running = { sess, A, M, cfg, restart: () => G.SESS.restart(A, M, cfg) };
-    sh.prog.innerHTML = progHTML('', total, total); startElapsed();
+    const soft = !total && E.softOn() ? E.softBudget(qs, A, M) : 0; sess.meta.softTime = soft || undefined;
+    sh.prog.innerHTML = progHTML('', total || soft, total || soft, !!soft); startElapsed(); if (soft) softClock(soft);
     const finish = () => { if (finished) return; finished = true; tsp[idx] += now() - qStart; log('finish'); E.cleanup(); G.STORE.clearActive(); sess.items = qs.map((q, i) => ({ qi: i, user: ans[i], ok: ans[i] === q.answer, skipped: ans[i] == null, timeout: false, rt: Math.round(tsp[i]), firstRt: firstAt[i], changes: changes[i], flagged: flags[i], hints: 0 })); done(sess); };
     const exam = total ? deadlineTimer(resume ? resume.leftMs : total * 1000, () => { log('expire'); finish(); }, l => paintClock(l, total)) : null;
     const save = () => G.STORE.saveActive({ v: 3, aid: A.id, mid: M.id, cfg, sess, idx, ans, tsp, firstAt, changes, flags, nav: true, leftMs: exam ? exam.left() * 1000 : 0, savedAt: Date.now() });
@@ -253,8 +269,9 @@
     const show = () => {
       if (idx >= N) return finish();
       const q = qs[idx]; if (E.running) { E.running.q = q; E.running.tmode = cfg.tmode; } let answered = false; let shownAt = now(); const hid0 = hiddenNow();
-      const lim = cfg.tmode === 'coach' ? 0 : q.time;
-      sh.prog.innerHTML = progHTML(`${t('question')} ${idx + 1} ${t('of')} ${N} · ${t('score')} ${score}`, lim, lim); paintProg(idx, N, idx); const l0 = document.getElementById('pqL'); if (l0) l0.textContent = `${t('question')} ${idx + 1} ${t('of')} ${N} · ${t('score')} ${score}`;
+      const lim = cfg.tmode === 'coach' ? 0 : q.time; const softQ = !lim && E.softOn() ? (q.time || 45) : 0;
+      if (E._abcSoft) { E._abcSoft.stop(); E._abcSoft = null; }
+      sh.prog.innerHTML = progHTML(`${t('question')} ${idx + 1} ${t('of')} ${N} · ${t('score')} ${score}`, lim || softQ, lim || softQ, !!softQ); if (softQ) E._abcSoft = softClock(softQ); paintProg(idx, N, idx); const l0 = document.getElementById('pqL'); if (l0) l0.textContent = `${t('question')} ${idx + 1} ${t('of')} ${N} · ${t('score')} ${score}`;
       const grid = q.grid && q.grid.none ? '' : V.abcGrid({ row: q.grid ? q.grid.row : null, distort: q.grid ? q.grid.distort : null, hidden: q.grid && q.grid.hidden });
       let body = `<div class="abcq qwrap">${q.warn ? `<div class="warnb">⚠ ${t('abcWarn')}</div>` : ''}<div class="qtext">${q.q}</div>${grid ? `<div class="abcwrap">${grid}</div>` : ''}`;
       if (q.kind === 'mcq') body += `<div class="opts abcd">${q.options.map((o, i) => `<button class="opt lab" data-i="${i}"><span class="badge">${i + 1}</span><span>${o}</span></button>`).join('')}</div>`;

@@ -1,13 +1,14 @@
-**Trader Math Assessments 3.1.0 — Android**
+**Trader Math Assessments 3.2.0 — Android + Windows**
 
-New in 3.1.0: every number, fraction, percentage and operator in questions, options, feedback and explanations is typeset as mathematics (KaTeX); new theme *Paper Red (Tradermath-style)* in Settings › Appearance; several question-generator fixes (see `docs/CHANGELOG.md`).
+**New in 3.2.0**
+- A countdown in every mode: Coach, Adaptive, practice drills and labs count down at the test's own pace; at zero the session keeps going and overtime is shown in red. Real (Reference) tests are unchanged.
+- Practice sessions no longer end after a few questions: new *Practice length* setting (Standard = twice the old 5–15 questions).
+- Phone: the back gesture / Back button always goes one step back — closes the open dialog, menu or AI panel, asks before leaving a test, returns to the previous tab, then the previous screen; on the start screen press Back twice to exit. Fixed the start screen where the menu column covered the page, and the Settings / AI buttons that were off-screen.
+- The AI coach works on Android too, with setup inside the panel (provider → API key → model). Keys are stored encrypted on the device.
+- KaTeX and the fonts are inside the APK — formulas render offline.
 
-Same app as the Windows 3.1.0 build, packaged for Android 8.0+ (Galaxy Z Fold: the outer screen uses the phone layout, the inner screen the tablet layout; folding/unfolding does not restart the app or lose an answer in progress).
+**Android:** download `TraderMathAssessments-3.2.0.apk` on the phone and open it. It is signed with the same key as 3.1.0, so it installs over 3.1.0 and keeps your data. (Coming from 3.0.0: uninstall 3.0.0 first.)
 
-**Install:** download the `.apk` below on the phone → open it → allow "Install unknown apps" for your browser / file manager when Android asks.
+**Windows:** download `TraderMathAssessments-3.2.0-Windows.7z`, right-click › Extract All (Windows 11) or open it with 7-Zip, then run `Trader Math Assessments.exe`. Results and settings from earlier versions are kept.
 
-**Private & local:** results, settings, mistakes and flashcards stay on the phone (Android cloud backup is off for this app). Exports (backups, CSV, flashcards) go to *Documents/TraderMath* and to the share sheet. The only network use is the optional AI coach, and only when you start it.
-
-**Phone-specific:** hardware Back closes the open dialog / palette / AI panel first, then goes back a page; from the overview it exits. A Bluetooth/USB keyboard uses the same shortcuts as the desktop app.
-
-Full change log: `docs/CHANGELOG.md`.
+`SHA256SUMS.txt` holds the checksums. Full change log: `docs/CHANGELOG.md`.
