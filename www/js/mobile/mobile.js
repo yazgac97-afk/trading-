@@ -87,6 +87,31 @@
   const master = async () => { let k = await kv('readonly', st => st.get('master')); if (!k) { k = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); await kv('readwrite', st => st.put(k, 'master')); } return k; };
   const getKey = async p => { const rec = await kv('readonly', st => st.get('key:' + p)); if (!rec) return null; try { const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: rec.iv }, await master(), rec.ct); return new TextDecoder().decode(pt); } catch (e) { return null; } };
   const scrub = (m, key) => String(m || '').split(key || '\u0000').join('•••');
+  // streamed chat (Server-Sent Events) for Anthropic Messages and OpenAI-compatible Chat Completions
+  const STREAMS = new Map();
+  const oaiBody = (o, field, stream) => { const b = { model: o.model, messages: [{ role: 'system', content: o.system }].concat(o.messages) }; b[field] = o.maxTokens || 4096; if (stream) b.stream = true; return b; };
+  const streamChat = async (o, key, onText, browser) => {
+    const p = o.provider, isA = p === 'anthropic'; const ctl = new AbortController(); if (o.reqId) STREAMS.set(o.reqId, ctl);
+    let text = '', err = null, stop = null;
+    try {
+      const url = base(p, o.baseUrl) + (isA ? '/v1/messages' : '/chat/completions');
+      const headers = isA ? Object.assign({ 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, browser ? { 'anthropic-dangerous-direct-browser-access': 'true' } : {}) : { Authorization: 'Bearer ' + key, 'content-type': 'application/json' };
+      const go = field => fetch(url, { method: 'POST', headers, signal: ctl.signal, body: JSON.stringify(isA ? { model: o.model, max_tokens: o.maxTokens || 4096, system: o.system, messages: o.messages, stream: true } : oaiBody(o, field, true)) });
+      let r = await go(/api\.openai\.com/.test(url) ? 'max_completion_tokens' : 'max_tokens');
+      if (!r.ok && !isA && r.status === 400) { let m = ''; try { m = JSON.stringify(await r.clone().json()); } catch (e) { } if (/max_(completion_)?tokens/.test(m)) r = await go(/max_completion_tokens/.test(m) && !/Unsupported parameter: 'max_tokens'/.test(m) ? 'max_tokens' : 'max_completion_tokens'); }
+      if (!r.ok) { let j = {}; try { j = await r.json(); } catch (e) { } return { error: scrub((j.error && j.error.message) || ('HTTP ' + r.status), key) }; }
+      const line = l => { if (!l.startsWith('data:')) return; const d = l.slice(5).trim(); if (!d || d === '[DONE]') return; let j; try { j = JSON.parse(d); } catch (e) { return; }
+        if (isA) { if (j.type === 'content_block_delta' && j.delta && j.delta.type === 'text_delta') text += j.delta.text; else if (j.type === 'message_delta' && j.delta) stop = j.delta.stop_reason; else if (j.type === 'error') err = (j.error && j.error.message) || 'stream error'; }
+        else { if (j.error) err = j.error.message || 'stream error'; const c = j.choices && j.choices[0]; if (c && c.delta && typeof c.delta.content === 'string') text += c.delta.content; if (c && c.finish_reason) stop = c.finish_reason; } };
+      if (!r.body || !r.body.getReader) { const raw = await r.text(); raw.split('\n').forEach(l => line(l.trim())); }
+      else { const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+        for (;;) { const { done, value } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); const n0 = text.length; let i; while ((i = buf.indexOf('\n')) >= 0) { line(buf.slice(0, i).replace(/\r$/, '')); buf = buf.slice(i + 1); } if (text.length !== n0) onText(text); if (err) break; }
+        if (buf.trim()) line(buf.trim()); }
+      if (err && !text) return { error: scrub(err, key) };
+      return { text, truncated: stop === 'max_tokens' || stop === 'length' };
+    } catch (e) { if (e && e.name === 'AbortError') return { aborted: true, text }; return text ? { text } : { error: scrub(e && e.message, key) }; }
+    finally { if (o.reqId) STREAMS.delete(o.reqId); }
+  };
   G.AIWEB = {
     isAndroid: true,
     keyStatus: async p => !!(await kv('readonly', st => st.get('key:' + p))),
@@ -95,6 +120,8 @@
     listModels: async (p, u) => { const key = await getKey(p); if (!key) return { error: TR() ? 'Kayıtlı API anahtarı yok' : 'No API key stored' };
       try { const r = p === 'anthropic' ? await fetch(base(p, u) + '/v1/models?limit=100', { headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } }) : await fetch(base(p, u) + '/models', { headers: { Authorization: 'Bearer ' + key } });
         const j = await r.json(); if (!r.ok) return { error: scrub((j.error && j.error.message) || r.status, key) }; return { models: (j.data || []).map(m => m.id).filter(Boolean) }; } catch (e) { return { error: scrub(e.message, key) + (TR() ? ' — internet bağlantısını kontrol et' : ' — check the internet connection') }; } },
+    chatStream: async (o, cb) => { const key = await getKey(o.provider); if (!key) return { error: TR() ? 'Kayıtlı API anahtarı yok' : 'No API key stored' }; return streamChat(o, key, cb, true); },
+    abort: id => { const c = STREAMS.get(id); if (c) c.abort(); return true; },
     chat: async o => { const p = o.provider; const key = await getKey(p); if (!key) return { error: TR() ? 'Kayıtlı API anahtarı yok' : 'No API key stored' };
       try { let r, j;
         if (p === 'anthropic') { r = await fetch(base(p, o.baseUrl) + '/v1/messages', { method: 'POST', headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true', 'content-type': 'application/json' }, body: JSON.stringify({ model: o.model, max_tokens: o.maxTokens || 1500, system: o.system, messages: o.messages }) }); j = await r.json(); if (!r.ok) return { error: scrub((j.error && j.error.message) || r.status, key) }; return { text: (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('') }; }

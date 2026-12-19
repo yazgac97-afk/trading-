@@ -94,7 +94,7 @@
 
   // ================= progression settings =================
   const PROG = G.PROG = {};
-  PROG.DEF = { instantChoice: true, autoAdvance: true, autoClear: true, autoFocus: true, fixedLen: true, inactivity: 0, feedback: 'mode', feedbackMs: 'wait', showCorrect: true, explainWrong: true, skip: 'allowed', sound: false, transition: 0, layout: 'auto', timerStyle: 'digital', navAutoAdvance: false, keypad: 'auto' };
+  PROG.DEF = { instantChoice: true, autoAdvance: true, autoClear: true, autoFocus: true, fixedLen: true, inactivity: 0, feedback: 'mode', feedbackMs: 'wait', waitWrong: true, showCorrect: true, explainWrong: true, skip: 'allowed', sound: false, transition: 0, layout: 'auto', timerStyle: 'digital', navAutoAdvance: false, keypad: 'auto' };
   PROG.INACT = [0, 250, 300, 500, 750, 1000, 1500, 2000];
   PROG.FBMS = [0, 100, 250, 500, 1000, 2000, 'wait'];
   PROG.get = aid => Object.assign({}, PROG.DEF, LS('oa3.prog', {}), aid ? LS('oa3.prog.' + aid, {}) : {});

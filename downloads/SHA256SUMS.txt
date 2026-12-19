@@ -1,2 +1,2 @@
-574761b857f4012e6fcfbb9b6d67ba2d15da8629d1816b8b4fd231fc845082c8  TraderMathAssessments-3.2.0.apk
-d53fb2eddfdf6463760706dd0bc0aa7a34b83f5b067e11782f2614478dd52c7d  TraderMathAssessments-3.2.0-Windows.7z
+142f0bc76c252cab1dfce0659c93bfc8cbc6684fc557c50f8449190d10554c8f  TraderMathAssessments-3.3.0.apk
+f82ed26f30f67decc7866c0bf433777f07254ac8c47ad5c066657e63aa58dd32  TraderMathAssessments-3.3.0-Windows.7z

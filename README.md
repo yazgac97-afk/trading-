@@ -4,7 +4,7 @@ This is the `assessments` branch. `main` holds a different app (Trader Math Game
 
 Private training app for quantitative-trading online assessments (independent practice material; not affiliated with any firm).
 
-- `www/` — the web app (same code as the Windows 3.0.0 build) plus `www/js/mobile/mobile.js` (Back button, file export).
+- `www/` — the web app (same code as the Windows build of the same version) plus `www/js/mobile/mobile.js` (Back button, file export).
 - `android/` — Capacitor 9 Android project (app id `com.erayyazgac.tradermath`, Android 8.0+).
 - `downloads/` — the signed Android APK and the Windows build (7z) of the current version, with `SHA256SUMS.txt`.
 - `.github/workflows/assessments-publish.yml` — publishes the files in `downloads/` as the GitHub release `assessments-v<version>` whenever they change.

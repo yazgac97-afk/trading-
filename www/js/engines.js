@@ -154,7 +154,7 @@
       sh.body.querySelectorAll('.opt').forEach(b => { const i = +b.dataset.i; b.disabled = true; if (P.showCorrect && i === q.answer) b.classList.add('good'); if (i === it.user && !it.ok) b.classList.add('bad'); if (i === it.user && it.ok) b.classList.add('good'); });
       const inp = $('#ans', sh.body); if (inp) { inp.disabled = true; inp.classList.add(it.ok ? 'is-ok' : 'is-no'); }
       fbEl = fbBox(q, it, P, idx, N); placeFeedback();
-      const fx = $('#fbx', fbEl); xOpen = P.explainWrong && (!it.ok || cfg.tmode === 'coach'); fx.hidden = !xOpen;
+      const fx = $('#fbx', fbEl); const holdWrong = !it.ok && P.waitWrong !== false; xOpen = holdWrong || (P.explainWrong && (!it.ok || cfg.tmode === 'coach')); fx.hidden = !xOpen;
       if (xOpen && G.EXPLAIN) { G.EXPLAIN.mount(fx, q, { user: it.user }); math(fbEl); }
       $('#srsAdd', fbEl).onclick = e => { G.SRS && G.SRS.addQuestion(q, sess); e.currentTarget.disabled = true; e.currentTarget.textContent = '✓ ' + t('added'); };
       $('#fxT', fbEl).onclick = () => toggleX();
@@ -163,7 +163,7 @@
       if (xOpen) fx.dataset.done = 1;
       $('#nx', fbEl).onclick = go;
       layer({ 'ans.next': () => go(), 'ans.explain': () => toggleX(), 'ans.depth': () => { if (fx.hidden) toggleX(); const sel = fx.querySelector('[data-d].on'); const nx = sel && sel.nextElementSibling ? sel.nextElementSibling : fx.querySelector('[data-d]'); if (nx) nx.click(); }, 'ans.layout': () => sh.cycle(), 'ans.quit': () => sh.quit() }, { text: ['ans.next', 'ans.layout', 'ans.quit'] });
-      const ms = P.feedbackMs; const wait = ms === 'wait' || !P.autoAdvance || (!it.ok && xOpen && cfg.tmode === 'coach');
+      const ms = P.feedbackMs; const wait = ms === 'wait' || !P.autoAdvance || holdWrong || (!it.ok && xOpen && cfg.tmode === 'coach');
       if (!wait) later(go, +ms || 0); else $('#nx', fbEl).focus({ preventScroll: true });
     };
     const hintStep = () => { if (!P.hints || state !== 'answer') return; const q = qs[idx]; hints++; const steps = G.EXPLAIN ? G.EXPLAIN.hints(q) : [q.sol]; const h = steps[Math.min(hints, steps.length) - 1]; const box = $('#hintbox', sh.body); if (!box) return; box.hidden = false; box.innerHTML += `<div class="hint"><b>${t('hint')} ${hints}</b> ${h}</div>`; math(box); log('hint', { i: idx, n: hints }); if (hints >= steps.length) { const hb = $('#hintB', sh.body); if (hb) hb.disabled = true; } };
@@ -282,7 +282,7 @@
       const commit = (val, isIdx, skipped, e, how) => { if (answered || finished) return; answered = true; if (qt) qt.stop(); if (E._ans) E._ans.lock(); const ok = skipped ? false : isIdx ? val === q.answer : G.ANS.check(q, val); if (ok) score++; const hid = hiddenNow() - hid0;
         sess.items.push(Object.assign({ qi: idx, user: skipped ? null : val, ok, skipped: !!skipped, timeout: !!skipped && !!lim, rt: Math.round(Math.max(0, evTime(e) - shownAt - hid)), cat: q.cat, hints: 0 }, hid > 50 ? { hiddenMs: Math.round(hid) } : {})); log(skipped ? 'timeout' : 'answer', { i: idx, ok, how });
         if (P.sound && P.feedbackOn) G.ANS.beep(ok);
-        if (P.feedbackOn) { const box = document.createElement('div'); box.className = 'fbk ' + (ok ? 'ok' : 'no'); box.innerHTML = `<div class="fbk-h"><b>${ok ? '✓ ' + t('right') : '✕ ' + t('wrong')}</b> <span class="muted">${t('corrAns')}: ${q.kind === 'mcq' ? q.options[q.answer] : U.esc(q.answerText)}</span></div><div class="fbk-x">${q.sol}</div><div class="fbk-b"><button class="btn red" id="nx">${t('next')} <kbd>↵</kbd></button></div>`; sh.body.querySelector('.abcq').appendChild(box); math(box); let moved = false; const go = () => { if (moved || finished) return; moved = true; idx++; show(); }; $('#nx', box).onclick = go; layer({ 'ans.next': go, 'ans.quit': () => sh.quit() }, { text: ['ans.next'] }); if (P.feedbackMs !== 'wait' && P.autoAdvance) later(go, +P.feedbackMs || 0); return; }
+        if (P.feedbackOn) { const box = document.createElement('div'); box.className = 'fbk ' + (ok ? 'ok' : 'no'); box.innerHTML = `<div class="fbk-h"><b>${ok ? '✓ ' + t('right') : '✕ ' + t('wrong')}</b> <span class="muted">${t('corrAns')}: ${q.kind === 'mcq' ? q.options[q.answer] : U.esc(q.answerText)}</span></div><div class="fbk-x">${q.sol}</div><div class="fbk-b"><button class="btn red" id="nx">${t('next')} <kbd>↵</kbd></button></div>`; sh.body.querySelector('.abcq').appendChild(box); math(box); let moved = false; const go = () => { if (moved || finished) return; moved = true; idx++; show(); }; $('#nx', box).onclick = go; layer({ 'ans.next': go, 'ans.quit': () => sh.quit() }, { text: ['ans.next'] }); if (P.feedbackMs !== 'wait' && P.autoAdvance && (ok || P.waitWrong === false)) later(go, +P.feedbackMs || 0); else $('#nx', box).focus({ preventScroll: true }); return; }
         idx++; later(show, P.transition || 0); };
       if (lim) qt = deadlineTimer(lim * 1000, () => commit(null, false, true, null, 'timeout'), l => paintClock(l, lim));
       if (q.kind === 'mcq') { const pick = (i, e) => { const b = sh.body.querySelector(`.opt[data-i="${i}"]`); if (!b) return; b.classList.add('sel'); commit(i, true, false, e, 'key'); }; sh.body.querySelectorAll('.opt').forEach(b => b.onclick = e => pick(+b.dataset.i, e)); layer({ 'ans.choice': (e, m) => pick(m.idx, e), 'ans.quit': () => sh.quit(), 'ans.layout': () => sh.cycle() }); }

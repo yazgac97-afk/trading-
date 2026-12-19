@@ -1,3 +1,19 @@
+# Trader Math Assessments — 3.3.0 (19 Aralık 2026)
+
+## AI sohbeti baştan yapıldı
+- **Telefonda tam ekran.** AI paneli telefonda tüm ekranı kaplıyor ve klavyenin üstünde kalan görünür alana göre boyutlanıyor. Yazı alanı ve Gönder düğmesi klavye açıkken de görünüyor; klavye açılınca koç modu ve hızlı düğme satırları gizlenip yer mesajlara kalıyor.
+- **Cevap gelince klavye kapanmıyor.** Panel artık her cevapta baştan çizilmiyor; yalnızca mesaj listesi yenileniyor. Yazdığın taslak ve imleç yerinde kalıyor.
+- **Okunur cevaplar.** Başlıklar, numaralı ve iç içe listeler, tablolar, kalın/italik, kod blokları ve alıntılar düzgün gösteriliyor. Formüller (`$…$`, `$$…$$`, `\(…\)`, `\[…\]`) KaTeX ile diziliyor; uzun formüller ve tablolar dar ekranda yatay kayıyor. Yazı 15–16 px, A−/A+ ile 12–24 px arası ayarlanıyor.
+- **Cevap yazılırken akıyor.** Windows ve Android'de kendi anahtarınla gelen cevaplar kelime kelime görünüyor. Gönder düğmesi bekleme sırasında **Durdur** oluyor; durdurunca gelen kısım kalıyor.
+- Hata olursa kırmızı mesaj ve **Tekrar dene**. Her cevapta **Kopyala**. Yukarı kaydırınca "↓" ile son mesaja dönülüyor. **⟲ Yeni sohbet** iki dokunuşla o konunun geçmişini siliyor.
+- Masaüstünde Enter gönderir, Shift+Enter yeni satır, Esc kapatır. Pencere 520×700, boyutu köşeden değiştirilebiliyor.
+- Cevap uzunluk sınırı 1500'den 4096 token'a çıktı; sınıra takılırsa "devam et" yazman söyleniyor. OpenAI'nin yeni modelleri için doğru token parametresi kullanılıyor.
+- Başlıktaki "AI Kant Eğitmeni" yazım hatası "AI Quant Eğitmeni" oldu.
+
+## Yanlışta çözümde kal
+- Yanlış ya da atlanan cevaptan sonra çözüm, geri bildirim süresi kaç ms seçilmiş olursa olsun, sen **Geç**'e (Enter) basana kadar açık kalıyor. Soru-cevap testlerinde (koç, uyarlanabilir, özel, pratik), ABC testlerinin koç modunda ve ABC Akademisi drill'inde geçerli. Doğru cevaplar seçtiğin süreyle otomatik ilerlemeye devam ediyor.
+- Ayarlar › Test tercihleri › Geri bildirim altında "Yanlış cevapta çözümde kal" anahtarı (varsayılan açık).
+
 # Trader Math Assessments — 3.2.0 (19 Aralık 2026)
 
 ## Geri sayım her modda
