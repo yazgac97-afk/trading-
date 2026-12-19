@@ -50,7 +50,8 @@ export async function setKey(key: string, provider = loadAi().provider): Promise
   const d = desktop(); let ok = false;
   if (d?.aiSetKey) ok = await d.aiSetKey(provider, key.trim());
   else { try { if (key.trim()) localStorage.setItem(bkey(provider), key.trim()); else localStorage.removeItem(bkey(provider)); ok = true; } catch { ok = false; } }
-  saveAi({}); return ok;
+  // saving a key is the explicit switch-on: AI no longer stays off because a separate tick was missed
+  saveAi(ok && key.trim() ? { enabled: true } : {}); return ok;
 }
 export async function keyInfo(provider = loadAi().provider): Promise<{ set: boolean; tail?: string; where: 'desktop' | 'browser'; encrypted?: boolean }> {
   const d = desktop();

@@ -979,3 +979,21 @@ table.t .tx .katex { font-size: 1.08em; }
 [data-theme^='ti'] .topbar .search input:focus { border-color: #1477ec; box-shadow: 0 0 0 3px rgba(20,119,236,.25); }
 [data-theme^='ti'] .topbar svg { color: rgba(255,255,255,.75); }
 [data-theme^='ti'] .topbar .kbd { color: #fff; border-color: rgba(255,255,255,.3); background: transparent; }
+
+/* ---------- phone menu: ☰ opens the full grouped menu as a drawer ---------- */
+.menu-btn { display: none; }
+@media (max-width: 760px) {
+  .menu-btn { display: inline-flex; }
+  .body > .sidebar { display: none; }
+  .body > .sidebar.mopen {
+    display: flex !important; flex-direction: column; position: fixed; z-index: 80; top: 0; left: 0; bottom: 0;
+    width: min(320px, 86vw); overflow-y: auto; overflow-x: hidden; padding: 10px 8px 40px; gap: 0;
+    background: var(--panel); border-right: 1px solid var(--line2); border-bottom: 0; box-shadow: 8px 0 28px rgba(0,0,0,.35);
+  }
+  .body > .sidebar.mopen > span { display: block; }
+  .body > .sidebar.mopen h6.sec { display: flex !important; }
+  .body > .sidebar.mopen .navitem { width: 100%; border: 0; border-radius: 6px; padding: 10px 12px; white-space: normal; min-height: 44px; }
+  .body > .sidebar.mopen .navitem .count { display: inline; margin-left: auto; }
+  .body > .sidebar.mopen .navitem.active { background: var(--accent-soft); }
+  .mnav-scrim { position: fixed; inset: 0; z-index: 79; background: rgba(0,0,0,.45); }
+}

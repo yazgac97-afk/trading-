@@ -37,7 +37,7 @@ function ReadingList({ tab, nav }: { tab: ReadTab; nav: LibNav }) {
     <div className="col" style={{ gap: 14 }}>
       <div><h1>{t('Firms and articles', 'Firmalar ve makaleler')}</h1>
         <p className="muted" style={{ maxWidth: 760 }}>{t('What each firm does and how it hires, lists of prop firms by city, and the site\'s articles, all offline.', 'Her firmanın ne yaptığı ve nasıl işe aldığı, şehirlere göre prop firma listeleri ve sitenin makaleleri; hepsi çevrimdışı.')}</p></div>
-      <div className="tabs" style={{ margin: 0 }}>{tabs.map(([k, label, n]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => nav.replace({ page: 'read', tab: k })}>{label} ({n})</button>)}</div>
+      <div className="tabs" style={{ margin: 0 }}>{tabs.map(([k, label, n]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => (nav.tab ?? nav.replace)({ page: 'read', tab: k })}>{label} ({n})</button>)}</div>
       {tab === 'videos' ? (
         <section className="wl">
           {VIDEOS.map((v) => (

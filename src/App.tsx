@@ -132,6 +132,7 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [palette, setPalette] = useState(false);
   const [help, setHelp] = useState(false);
+  const [mnav, setMnav] = useState(false); // phone: the full menu as a drawer
   const [toast, setToastRaw] = useState(''); const toastT = useRef(0);
   const setToast = (m: string) => { setToastRaw(m); window.clearTimeout(toastT.current); toastT.current = window.setTimeout(() => setToastRaw(''), 2600); };
   const restartArm = useRef(0);
@@ -164,18 +165,45 @@ export default function App() {
   const fwd = useRef<View[]>([]);
   const go = useCallback((v: View) => { fwd.current = []; setStack((s) => { scrolls.current[s.length - 1] = document.querySelector('.main')?.scrollTop ?? 0; return [...s, v]; }); }, []);
   const replace = useCallback((v: View) => setStack((s) => [...s.slice(0, -1), v]), []);
+  // tabs and sub-menus are recorded in the back history, so the phone's back gesture (and Alt+←) returns to the
+  // previous tab; going back and forth between two tabs does not pile up entries
+  const switchTab = useCallback((v: View) => setStack((s) => {
+    const k = (x: View | undefined) => JSON.stringify(x);
+    if (k(s[s.length - 1]) === k(v)) return s;
+    if (s.length > 1 && k(s[s.length - 2]) === k(v)) return s.slice(0, -1);
+    fwd.current = [];
+    return [...s, v];
+  }), []);
   const back = useCallback(() => setStack((s) => { if (s.length <= 1) return s; fwd.current = [s[s.length - 1], ...fwd.current].slice(0, 30); return s.slice(0, -1); }), []);
   const forward = useCallback(() => { const v = fwd.current.shift(); if (v) setStack((s) => [...s, v]); }, []);
   const home = () => { fwd.current = []; setStack([{ page: 'home' }]); };
   const root = useCallback((v: View) => { fwd.current = []; setStack([{ page: 'home' }, v]); }, []);
 
+  // Android back button / back gesture: close what is open on top first, then go to the previous menu, tab or
+  // page; on the start page a second back within 2 s closes the app (the first one only says so)
+  const backState = useRef({ palette: false, help: false, ai: false, mnav: false, exitArm: 0 });
+  backState.current.mnav = mnav; backState.current.palette = palette; backState.current.help = help; backState.current.ai = aiOpen;
   useEffect(() => {
     let remove: (() => void) | undefined;
     CapApp.addListener('backButton', () => {
-      setStack((s) => { if (s.length > 1) return s.slice(0, -1); CapApp.exitApp(); return s; });
+      const st = backState.current;
+      if (st.mnav) { setMnav(false); return; }
+      if (st.palette) { setPalette(false); return; }
+      if (st.help) { setHelp(false); return; }
+      // any dialog or overlay inside a page closes the way Esc closes it
+      const dlg = [...document.querySelectorAll<HTMLElement>('.overlay, [role="dialog"], .modal')].find((e) => e.offsetParent !== null && !e.closest('.ai-drawer'));
+      if (dlg) { (document.activeElement as HTMLElement | null)?.blur?.(); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return; }
+      if (st.ai) { setAiOpen(false); return; }
+      setStack((s) => {
+        if (s.length > 1) { st.exitArm = 0; return s.slice(0, -1); }
+        if (s[0]?.page !== 'home') return [{ page: 'home' }];
+        if (Date.now() - st.exitArm < 2000) { void CapApp.exitApp(); return s; }
+        st.exitArm = Date.now(); setToast(loadSettings().lang === 'tr' ? 'Çıkmak için tekrar geri' : 'Back again to exit');
+        return s;
+      });
     }).then((h) => { remove = () => h.remove(); }).catch(() => { /* not on Android */ });
     return () => remove?.();
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const runStart = useRef<Record<string, number>>({});
   const onFinish = useCallback((gameId: string, mode: Mode, r: Omit<Result, 'ts'>) => {
@@ -224,13 +252,13 @@ export default function App() {
   useEffect(() => { const id = setTimeout(() => { try { const sub = (document.querySelector('.main h1')?.textContent ?? '').replace(/[☆★]/g, '').trim(); localStorage.setItem('ti.aiCtx', JSON.stringify({ ...aiCtx, sub })); } catch { /* ignore */ } }, 300); return () => clearTimeout(id); }, [aiCtx]);
   const activeCat = view.page === 'cat' ? view.cat : view.page === 'game' ? gameById(view.id)?.cat : undefined;
   const openGame = useCallback((id: string, mode?: Mode, tab: Tab = 'play') => { setQuery(''); runStart.current[id] = Date.now(); go({ page: 'game', id, tab, mode }); }, [go]);
-  const libNav: LibNav = useMemo(() => ({ go: (v) => go(v), replace: (v) => replace(v), openGame: (id) => go({ page: 'game', id, tab: 'play' }) }), [go, replace]);
+  const libNav: LibNav = useMemo(() => ({ go: (v) => go(v), replace: (v) => replace(v), tab: (v) => switchTab(v), openGame: (id) => go({ page: 'game', id, tab: 'play' }) }), [go, replace, switchTab]);
   const sec = libSection(view);
   const libRoot = (v: LibView) => root(v);
   const cycleTab = (d: 1 | -1) => {
     const g = view.page === 'game' ? view : null; if (!g) return;
     const tabs: Tab[] = ['play', 'rules', 'history']; const i = tabs.indexOf(g.tab);
-    replace({ ...g, tab: tabs[(i + d + tabs.length) % tabs.length] });
+    switchTab({ ...g, tab: tabs[(i + d + tabs.length) % tabs.length] });
   };
   const toggleFull = () => { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch { /* not allowed here */ } };
 
@@ -321,7 +349,7 @@ export default function App() {
         palette: () => setPalette((p) => !p), ai: () => setAiOpen((o) => !o), help: () => setHelp((x) => !x), home, analytics: () => root({ page: 'analytics' }), plan: () => root({ page: 'daily' }), mistakes: () => root({ page: 'mistakes' }),
         continue: continueTraining, back, focus: () => setUi((u) => ({ focus: !u.focus })), sidebar: () => setUi((u) => ({ sidebarCollapsed: !u.sidebarCollapsed })), density: cycleDensity, glayout: () => { const L = ['focus', 'professional', 'terminal'] as const; const n = L[(L.indexOf(loadGameplay().layout) + 1) % 3]; saveGameplay({ layout: n }); setToast(`${t('Game layout', 'Oyun düzeni')}: ${n === 'focus' ? t('Focus', 'Odak') : n === 'terminal' ? 'Terminal' : t('Professional', 'Profesyonel')}`); },
         lang: () => setSettings((s) => ({ ...s, lang: s.lang === 'tr' ? 'en' : 'tr' })),
-        tab1: () => g && replace({ ...g, tab: 'play' }), tab2: () => g && replace({ ...g, tab: 'rules' }), tab3: () => g && replace({ ...g, tab: 'history' }), dock: () => g && setUi((u) => ({ rulesDock: !u.rulesDock })),
+        tab1: () => g && switchTab({ ...g, tab: 'play' }), tab2: () => g && switchTab({ ...g, tab: 'rules' }), tab3: () => g && switchTab({ ...g, tab: 'history' }), dock: () => g && setUi((u) => ({ rulesDock: !u.rulesDock })),
         forward, settings: () => root({ page: 'settings' }), flash: () => root({ page: 'flash' }),
         search: () => { const el = document.querySelector('.topbar .search input') as HTMLInputElement | null; el?.focus(); el?.select(); },
         nextTab: () => cycleTab(1), prevTab: () => cycleTab(-1),
@@ -358,7 +386,7 @@ export default function App() {
   const retryMath = (qs: { text: string; display: string }[]) => { try { sessionStorage.setItem('ti.pendingReview', JSON.stringify(qs)); } catch { /* ignore */ } setStack([{ page: 'home' }, { page: 'game', id: 'mm-custom', tab: 'play' }]); };
   const continueTraining = () => { const g = lastGameId(); if (g) openGame(g); else root({ page: 'daily' }); };
   const nav = (active: boolean, ico: ReactNode, label: string, count: ReactNode, onClick: () => void, extra?: ReactNode) => (
-    <button className={`navitem ${active ? 'active' : ''}`} onClick={onClick} title={ui.sidebarCollapsed ? label : undefined}><span className="ico">{ico}</span><span className="lbl">{label}</span><span className="count">{count}</span>{extra}</button>
+    <button className={`navitem ${active ? 'active' : ''}`} onClick={() => { setMnav(false); onClick(); }} title={ui.sidebarCollapsed ? label : undefined}><span className="ico">{ico}</span><span className="lbl">{label}</span><span className="count">{count}</span>{extra}</button>
   );
 
   return (
@@ -370,6 +398,7 @@ export default function App() {
             <div className="brand-name">TRADING INTERVIEW<small>{t('Quantitative trading training', 'Kantitatif trading eğitimi')}</small></div>
           </div>
           <div className="lead">
+            <button className="iconbtn menu-btn" onClick={() => setMnav((o) => !o)} aria-label={t('Menu', 'Menü')} aria-expanded={mnav} title={t('Menu', 'Menü')}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" /></svg></button>
             {stack.length > 1 && <button className="iconbtn" onClick={back} aria-label={t('Back', 'Geri')} title={`${t('Back', 'Geri')} (Alt+←)`}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M10 3L5 8l5 5" /></svg></button>}
             <label className="search">
               <SearchIcon />
@@ -390,7 +419,8 @@ export default function App() {
           </div>
         </header>
         <div className="body">
-          <nav className={`sidebar ${ui.sidebarCollapsed ? 'collapsed' : ''}`}>
+          {mnav && <div className="mnav-scrim" onClick={() => setMnav(false)} />}
+          <nav className={`sidebar ${ui.sidebarCollapsed ? 'collapsed' : ''} ${mnav ? 'mopen' : ''}`}>
             {group('ws', t('Workspace', 'Çalışma alanı'), <>
               {nav(view.page === 'home', IC.dash, t('Dashboard', 'Kontrol paneli'), '', home)}
               {nav(false, IC.play, t('Continue', 'Devam et'), '', continueTraining)}
@@ -455,7 +485,7 @@ export default function App() {
               <>
                 <GamePage
                   key={view.id}
-                  meta={gameById(view.id)!} tab={view.tab} setTab={(tab) => replace({ ...view, tab })} history={history[view.id] || []} initialMode={view.mode}
+                  meta={gameById(view.id)!} tab={view.tab} setTab={(tab) => switchTab({ ...view, tab })} history={history[view.id] || []} initialMode={view.mode}
                   playKey={playKey} restart={() => setPlayKey((k) => k + 1)} onFinish={(m, r) => onFinish(view.id, m, r)}
                   onClear={() => { clearHistory(view.id); clearAttempts(view.id); setHistory(loadHistory()); }}
                   openCat={(cat) => root({ page: 'cat', cat })}
@@ -498,7 +528,7 @@ export default function App() {
               {view.page === 'labs' && <Labs />}
               {view.page === 'aiprov' && <div className="col"><h1>{t('AI providers', 'AI sağlayıcıları')}</h1><AiSettingsPanel /></div>}
               {view.page === 'btlab' && <BtLab openQuestion={(id) => go({ page: 'q', id })} askAi={(p) => { try { sessionStorage.setItem('ti.aiPrompt', p); } catch { /* ignore */ } setAiOpen(true); window.dispatchEvent(new Event('ti-ai-prompt')); }} />}
-              {view.page === 'ai' && <AiWorkspace tab={view.mode ?? 'copilot'} setTab={(m) => setStack((st) => [...st.slice(0, -1), { page: 'ai', mode: m }])} ctx={{ key: 'ai-ws', kind: 'home', title: t('AI workspace', 'AI çalışma alanı') }} history={history} lang={lang} host={aiHost} openSettings={() => root({ page: 'aiprov' })} retryMath={retryMath} />}
+              {view.page === 'ai' && <AiWorkspace tab={view.mode ?? 'copilot'} setTab={(m) => switchTab({ page: 'ai', mode: m })} ctx={{ key: 'ai-ws', kind: 'home', title: t('AI workspace', 'AI çalışma alanı') }} history={history} lang={lang} host={aiHost} openSettings={() => root({ page: 'aiprov' })} retryMath={retryMath} />}
               {view.page === 'formulas' && <Formulas openGame={openGame} />}
               {view.page === 'mshort' && <MShort practise={() => openGame('mm-full', 'coach')} />}
             </Suspense>

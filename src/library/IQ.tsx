@@ -84,7 +84,7 @@ function QuestionsHome({ tab, nav }: { tab: IqTab; nav: LibNav }) {
   const [f, setF] = useFilter();
   const all = countBy(QS, m);
   const shown = useMemo(() => applyFilter(f, m), [f, m]);
-  const setTab = (tb: IqTab) => nav.replace({ page: 'iq', tab: tb });
+  const setTab = (tb: IqTab) => (nav.tab ?? nav.replace)({ page: 'iq', tab: tb });
   const pick = (patch: Partial<IqFilter>) => { setF({ ...NO_FILTER, ...patch }); setTab('list'); };
   return (
     <div className="col" style={{ gap: 14 }}>

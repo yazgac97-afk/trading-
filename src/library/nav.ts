@@ -15,6 +15,8 @@ export type LibView =
 export interface LibNav {
   go: (v: LibView) => void;
   replace: (v: LibView) => void;
+  /** switch a tab or menu: recorded in the back history (phone back gesture returns to the previous tab) */
+  tab?: (v: LibView) => void;
   openGame: (id: string) => void;
 }
 
