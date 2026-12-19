@@ -1,0 +1,1 @@
+{ "appId": "com.eray.tradergym", "appName": "Trader Gym", "webDir": "dist", "android": { "backgroundColor": "#09090b", "allowMixedContent": false, "webContentsDebuggingEnabled": false } }

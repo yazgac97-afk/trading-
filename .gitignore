@@ -1,0 +1,6 @@
+node_modules/
+dist/
+release/
+*.log
+android/app/tg-release.keystore
+android/app/tmg-release.keystore

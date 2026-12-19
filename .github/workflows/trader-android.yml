@@ -1,0 +1,88 @@
+name: Build Trader Gym APK
+
+# Every push to the `trader` branch builds the Trader Gym Android app (Capacitor) and publishes
+# the release tagged trader-v<version>. It reuses the repository's TMG_KEYSTORE_B64 / TMG_STORE_PASSWORD
+# secrets when they exist, so every Trader Gym build is signed with the same key and installs over the
+# previous one. Without them a debug-signed APK is published. Private repository, personal use only.
+on:
+  push:
+    branches: [trader]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - id: java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - id: sdk
+        name: Android SDK (preinstalled on GitHub runners)
+        run: |
+          test -d "$ANDROID_HOME" || { echo "::error::No Android SDK on the runner"; exit 1; }
+          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
+      - id: web
+        name: Build the web app and copy it into Android
+        run: |
+          set -o pipefail
+          ( npm ci && npx vite build && npx cap sync android ) 2>&1 | tee web.log
+      - id: sign
+        name: Signing key (repository secrets)
+        env:
+          KEYSTORE_B64: ${{ secrets.TMG_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "signed=0" >> "$GITHUB_OUTPUT"; echo "::warning::No signing secrets: debug-signed APK."; exit 0; fi
+          echo "$KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > android/app/tmg-release.keystore
+          echo "signed=1" >> "$GITHUB_OUTPUT"
+      - id: apk
+        name: Build APK
+        working-directory: android
+        env:
+          TMG_STORE_PASSWORD: ${{ secrets.TMG_STORE_PASSWORD }}
+        run: |
+          set -o pipefail
+          export TMG_VERSION_CODE=$((1100 + ${{ github.run_number }}))
+          chmod +x gradlew
+          if [ -f app/tmg-release.keystore ] && [ -n "$TMG_STORE_PASSWORD" ]; then TASK=assembleRelease; OUT=app/build/outputs/apk/release/app-release.apk; else TASK=assembleDebug; OUT=app/build/outputs/apk/debug/app-debug.apk; fi
+          ./gradlew $TASK --no-daemon --console=plain 2>&1 | tee ../gradle.log
+          VER=$(node -p "require('../package.json').version")
+          cp "$OUT" "../TraderGym-v${VER%%.*}.apk"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "../TraderGym-v${VER%%.*}.apk" 2>&1 | tee ../verify.log
+          "$BT/aapt2" dump badging "../TraderGym-v${VER%%.*}.apk" 2>&1 | head -4 | tee -a ../verify.log
+      - id: release
+        name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          VER=$(node -p "require('./package.json').version"); MAJ=${VER%%.*}
+          TAG="trader-v${VER}"
+          gh release delete "$TAG" --repo "$REPO" --yes --cleanup-tag || true
+          gh release create "$TAG" "TraderGym-v${MAJ}.apk" --repo "$REPO" --target "${{ github.sha }}" --latest=false \
+            --title "Trader Gym v${MAJ} — Android" \
+            --notes "Trader Gym v${MAJ} (${VER}), Android APK, build ${{ github.run_number }}. Telefonda TraderGym-v${MAJ}.apk dosyasını indirip aç; ilk kurulumda bilinmeyen kaynaklara izin vermen istenir. Tüm veriler telefonda kalır. / On the phone: download TraderGym-v${MAJ}.apk and open it. All data stays on the phone. Personal use only."
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - name: Report to trader-ci branch
+        if: always()
+        env:
+          RESULT: ${{ job.status }}
+        run: |
+          mkdir -p /tmp/ci && cd /tmp/ci && git init -q && git checkout -q -b trader-ci
+          echo "run=${{ github.run_number }} sha=${{ github.sha }} result=$RESULT java=${{ steps.java.outcome }} sdk=${{ steps.sdk.outcome }} web=${{ steps.web.outcome }} sign=${{ steps.sign.outcome }} signed=${{ steps.sign.outputs.signed }} apk=${{ steps.apk.outcome }} release=${{ steps.release.outcome }} tag=${{ steps.release.outputs.tag }}" > status.txt
+          for f in web.log gradle.log verify.log; do [ -f "$GITHUB_WORKSPACE/$f" ] && tail -n 200 "$GITHUB_WORKSPACE/$f" > "$f" || true; done
+          cp "$GITHUB_WORKSPACE"/TraderGym-v*.apk . 2>/dev/null || true
+          git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Trader Gym CI run ${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" trader-ci
