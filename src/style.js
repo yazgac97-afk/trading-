@@ -103,7 +103,7 @@ h1{font-size:20px;margin:6px 0 2px}h2{font-size:16px;margin:18px 0 8px;font-weig
 .ai-panel.on{display:flex}.ai-head{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--hdr,var(--pn2));border-bottom:1px solid var(--bd)}.ai-head .sp{flex:1}
 .ai-msgs{flex:1;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:8px}
 .ai-msg{padding:8px 10px;border-radius:6px;font-size:13.5px;line-height:1.5;max-width:92%;word-wrap:break-word}.ai-msg.user{align-self:flex-end;background:rgba(242,169,59,.14);border:1px solid var(--bd2)}.ai-msg.assistant{align-self:flex-start;background:var(--pn2);border:1px solid var(--bd)}.ai-msg.err{border-color:var(--red)}
-.ai-msg code{font-family:var(--mono);font-size:12.5px}.ai-in{padding:8px;border-top:1px solid var(--bd);display:flex;flex-direction:column;gap:6px;padding-bottom:76px}
+.ai-msg code{font-family:var(--mono);font-size:12.5px}.ai-in{padding:8px;border-top:1px solid var(--bd);display:flex;flex-direction:column;gap:6px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 .rules2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.rules2>div{min-width:0}.rules2 .lang{font:600 11px var(--mono);letter-spacing:1px;color:var(--acc);border-bottom:1px solid var(--bd);margin-bottom:6px;padding-bottom:3px}
 @media(max-width:760px){.rules2{grid-template-columns:1fr}}
 .modal{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding:40px 12px;overflow:auto}.modal>.panel{max-width:1100px;width:100%}

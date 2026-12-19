@@ -33,7 +33,7 @@ export function runQA(stage, cfg, api, gen, o = {}) {
   const res = cfg.__resume; if (res) Object.assign(st, { k: res.k - 1, c: res.c, w: res.w, sk: res.sk, streak: res.streak, best: res.best, log: res.log, el0: res.el });
   let lvl = 0; const AD = cfg.adaptive && o.adaptive ? o.adaptive : null; if (AD) { lvl = res?.lvl ?? (AD.start || 0); AD.set(lvl); }
   let lvlWhy = '';
-  const elapsed = () => st.el0 + (st.paused ? st.pauseAt : performance.now()) - t0 - st.pauseTot;
+  const elapsed = () => st.el0 + (st.paused ? st.pauseAt : st.revAt || performance.now()) - t0 - st.pauseTot;
   const total = byMin ? cfg.min * 60000 : 0;
   // ---------- layout ----------
   clear(stage); const ibar = h('div.ibar'); const grid = h('div.pgrid'); const qbox = h('div.center', { style: { marginTop: '18px' } }); const abox = h('div.center'); const fb = h('div.qa-fb.center'); const xbox = h('div'); const legend = h('div.qa-keys.center');
@@ -67,7 +67,7 @@ export function runQA(stage, cfg, api, gen, o = {}) {
   api.snapshot = snap;
   // ---------- flow ----------
   const next = () => {
-    if (st.over) return; waiting = false; if (hasN && st.k >= cfg.n) return end();
+    if (st.over) return; waiting = false; if (st.revAt) { st.pauseTot += performance.now() - st.revAt; st.revAt = 0; } if (hasN && st.k >= cfg.n) return end();
     if (AD) adapt();
     st.k++; lastSeed = R.state(); if (res && st.k === res.k && res.seed != null) { R.seed(res.seed); lastSeed = res.seed; }
     stage.classList.remove('qa-locked'); Q = gen(st.k); done = false; sel = -1; hinted = false; clear(qbox); clear(xbox); clear(abox); fb.textContent = ''; fb.className = 'qa-fb center';
@@ -104,7 +104,12 @@ export function runQA(stage, cfg, api, gen, o = {}) {
     fb.textContent = ok ? '✓ ' + L('Correct', 'Doğru') : (ok === null ? (tmo ? L('Time up. ', 'Süre doldu. ') : L('Skipped. ', 'Geçildi. ')) : '✗ ') + (showCorrect ? L('Answer: ', 'Cevap: ') + ansTxt : '');
     const explain = (!ok && explainWrong && Q.expl) || (ok && o.alwaysExplain && Q.expl && !exam);
     if (explain) { clear(xbox); xbox.appendChild(h('div.panel', { style: { textAlign: 'left', maxWidth: '720px', margin: '8px auto' } }, Q.expl)); }
-    const wait = explain || !autoAdv || fbMs === 'wait' || mode === 'manual';
+    // v1.7.2: a wrong / skipped / timed-out answer always stays on screen with its solution until the user presses Next;
+    // the clock is frozen while the solution is being read (not in exam mode, which keeps its strict pacing)
+    const review = ok !== true && !exam;
+    if (review && !Q.opts) { const sol = Q.expl ? null : h('div.panel.sol', { style: { textAlign: 'left', maxWidth: '720px', margin: '8px auto' } }, h('b', L('Correct answer: ', 'Doğru cevap: ')), ansTxt, given !== '' && given != null && ok === false ? h('span.dimc', L('  ·  you answered ', '  ·  senin cevabın ') + given) : null); if (sol && !explain) { clear(xbox); xbox.appendChild(sol); } }
+    if (review) st.revAt = performance.now();
+    const wait = review || explain || !autoAdv || fbMs === 'wait' || mode === 'manual';
     if (wait) { waiting = true; xbox.appendChild(h('div.center', h('button.btn.pri', { onclick: () => next() }, L('Next', 'Sonraki') + ' ↵'), h('span.note', { style: { marginLeft: '8px' } }, L('Enter or Space to continue', 'Devam için Enter ya da Boşluk')))); if (!Q.opts) inp.blur(); }
     else if (!fbMs) next(); else clock.after(fbMs, () => { if (!waiting) next(); });
   };

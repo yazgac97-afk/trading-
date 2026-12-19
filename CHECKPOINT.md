@@ -97,3 +97,7 @@ Backup before work: /home/claude/backup-v1.4-202612171002.tgz
 
 ## v1.7.1 (2026-12-19)
 - ☰ menu button bigger (46×42, red border, thick bars). On phones (≤760px) it opens the sidebar as a drawer under the top bar with a dimmed backdrop; tapping an item, the backdrop, the button again or the back gesture closes it. Wide screens keep full / icons / hidden.
+
+## v1.7.2 (2026-12-19)
+- AI chat on phones: full-screen, sized to the visible area above the keyboard (visualViewport + Android adjustResize); typed text and focus kept while an answer streams (only the message list redraws); no auto-jump when scrolled up to read; 15.5px text; ⚡ folds quick actions/options; big ✕ and ➤; Enter = new line on phones. test/ai_mobile.py 14/14.
+- Wrong / skipped / timed-out answers (QA games, not exam mode) stay on screen with the correct answer (and explanation if any) until Next; the clock is frozen while reading.

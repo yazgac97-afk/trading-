@@ -66,8 +66,8 @@ async function send(text) {
   if (!model) { showSet = true; return push({ role: 'assistant', content: L('No model available for this key.', 'Bu anahtar için kullanılabilir model yok.'), err: true }); }
   const content = []; if (pendingImg) content.push({ type: 'image', source: { type: 'base64', media_type: pendingImg.type, data: pendingImg.data } }); content.push({ type: 'text', text: text || L('Explain this screen.', 'Bu ekranı açıkla.') });
   th.push({ role: 'user', content, img: pendingImg && pendingImg.url }); pendingImg = null; busy = true;
-  const ans = { role: 'assistant', content: '', pending: true }; th.push(ans); draw();
-  let lastDraw = 0; const upd = () => { const now = Date.now(); if (now - lastDraw > 80) { lastDraw = now; draw(); } };
+  const ans = { role: 'assistant', content: '', pending: true }; th.push(ans); draft = ''; if (inpRef) inpRef.value = ''; refreshMsgs(true);
+  let lastDraw = 0; const upd = () => { const now = Date.now(); if (now - lastDraw > 80) { lastDraw = now; refreshMsgs(); } };
   try {
     const body = { model, max_tokens: DEPTH[store.get('ai.depth', 'medium')][0], system: systemPrompt(), messages: apiMessages(th), stream: true };
     const r = await call('/messages', { method: 'POST', headers: headers(key), body: JSON.stringify(body) }, 180000);
@@ -84,13 +84,31 @@ async function send(text) {
     if (!ans.content) ans.content = '…'; delete ans.pending;
   } catch (e) { const i = th.indexOf(ans); if (i >= 0 && !ans.content) th.splice(i, 1); else delete ans.pending;
     th.push({ role: 'assistant', content: '⚠ ' + (e.name === 'AbortError' ? L('Timed out: no answer within 3 minutes.', 'Zaman aşımı: 3 dakika içinde cevap gelmedi.') : /Failed to fetch|NetworkError|Load failed/i.test(e.message) ? L('Connection failed: check your internet connection.', 'Bağlantı başarısız: internet bağlantını kontrol et.') : e.message), err: true }); }
-  busy = false; draw();
+  busy = false; refreshMsgs();
 }
 function md(t) { const esc = t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); return mathifyAI(esc).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/^#+ (.*)$/gm, '<b>$1</b>').replace(/\n/g, '<br>'); }
 
 let root, fab;
+// v1.7.2: chat state kept between redraws so typing is never lost (streaming no longer rebuilds the input box)
+let draft = '', msgsRef = null, inpRef = null, optsOpen = false;
+const isPhone = () => window.matchMedia('(max-width: 760px)').matches;
+function fitViewport() {
+  if (!root) return; const vv = window.visualViewport;
+  const hgt = vv ? vv.height : window.innerHeight, top = vv ? vv.offsetTop : 0;
+  root.style.setProperty('--vvh', Math.round(hgt) + 'px'); root.style.setProperty('--vvt', Math.round(top) + 'px');
+}
+const nearBottom = (el) => el.scrollHeight - el.scrollTop - el.clientHeight < 90;
+function renderMsgs(el, th, force) {
+  const stick = force || nearBottom(el); const keep = el.scrollTop; clear(el);
+  if (!th.length) el.appendChild(h('div.note', { style: { padding: '8px' } }, mode === 'coach' ? L('Ask about the open game, paste (Ctrl+V) or attach a screenshot, or use a quick action. Context is sent only when you send a message.', 'Açık oyunu sor, ekran görüntüsü yapıştır (Ctrl+V) ya da ekle, veya hızlı bir eylem seç. Bağlam sadece mesaj gönderdiğinde iletilir.') : L('Pick a type and level, then Start interview. Answer in the box; "end" for the report.', 'Tür ve seviye seç, sonra Mülakatı başlat. Kutuya cevap yaz; rapor için "bitir".')));
+  for (const m of th) { if (m.pending && !m.content) continue; const b = h('div.ai-msg.' + m.role + (m.err ? '.err' : '')); if (m.img) b.appendChild(h('img', { src: m.img, style: { maxWidth: '100%', marginBottom: '4px' } })); const t = typeof m.content === 'string' ? m.content : m.content.filter((x) => x.type === 'text').map((x) => x.text).join('\n'); b.appendChild(h('div', { html: md(t) })); el.appendChild(b); }
+  if (busy && !th.some((m) => m.pending && m.content)) el.appendChild(h('div.ai-msg.assistant.dimc', L('Thinking…', 'Düşünüyor…')));
+  if (stick) el.scrollTop = el.scrollHeight; else el.scrollTop = keep;
+}
+function refreshMsgs(force) { if (!open || !msgsRef || !msgsRef.isConnected) return draw(); renderMsgs(msgsRef, thread(), force); const sb = root.querySelector('.ai-send'); if (sb) sb.disabled = busy; }
 export function mountAi() {
   fab = h('button.ai-fab', { title: 'AI', onclick: () => { open = !open; draw(); } }, 'AI'); root = h('div.ai-panel'); document.body.append(fab, root);
+  if (window.visualViewport) { window.visualViewport.addEventListener('resize', () => { fitViewport(); if (msgsRef && open) msgsRef.scrollTop = msgsRef.scrollHeight; }); window.visualViewport.addEventListener('scroll', fitViewport); } addEventListener('resize', fitViewport); fitViewport();
   document.addEventListener('paste', (e) => { if (!open) return; const it = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith('image/')); if (it) { readImg(it.getAsFile()); e.preventDefault(); } });
   draw();
 }
@@ -101,33 +119,33 @@ export function askAi(text) { mode = 'coach'; open = true; draw(); send(text); }
 function readImg(file) { const fr = new FileReader(); fr.onload = () => { const url = fr.result; pendingImg = { url, type: file.type || 'image/png', data: url.split(',')[1] }; draw(); }; fr.readAsDataURL(file); }
 const QUICK = [['Explain this', 'Bunu açıkla'], ['Explain more simply', 'Daha basit anlat'], ['Show the mathematics', 'Matematiğini göster'], ['Show the mental shortcut', 'Zihinsel kısayolu göster'], ['Why was I wrong?', 'Neden yanlış yaptım?'], ['What should I have done?', 'Ne yapmalıydım?'], ['Give me a similar question', 'Benzer bir soru ver'], ['Test me again', 'Beni tekrar test et'], ['Analyze my performance', 'Performansımı analiz et'], ["Create today's training plan", 'Bugünün antrenman planını oluştur']];
 function draw() {
-  if (!root) return; fab.style.display = open ? 'none' : ''; root.classList.toggle('on', open); root.style.width = maxed ? '100vw' : store.get('ai.w', 440) + 'px'; root.style.left = store.get('ai.dock', 'right') === 'left' ? '0' : 'auto'; root.style.right = store.get('ai.dock', 'right') === 'left' ? 'auto' : '0'; clear(root); if (!open) return;
+  if (!root) return; fab.style.display = open ? 'none' : ''; root.classList.toggle('on', open); root.style.width = maxed ? '100vw' : store.get('ai.w', 440) + 'px'; root.classList.toggle('phone', isPhone()); fitViewport(); root.style.left = store.get('ai.dock', 'right') === 'left' ? '0' : 'auto'; root.style.right = store.get('ai.dock', 'right') === 'left' ? 'auto' : '0'; const hadFocus = inpRef && document.activeElement === inpRef; clear(root); msgsRef = null; if (!open) { inpRef = null; return; }
   const c = ctxFn(); const th = thread();
   const handle = h('div', { style: { position: 'absolute', top: 0, bottom: 0, [store.get('ai.dock', 'right') === 'left' ? 'right' : 'left']: 0, width: '5px', cursor: 'col-resize', zIndex: 2 } });
   handle.onpointerdown = (e) => { e.preventDefault(); const x0 = e.clientX, w0 = store.get('ai.w', 440); const left = store.get('ai.dock', 'right') === 'left'; const mv = (ev) => { const w = Math.max(300, Math.min(window.innerWidth, w0 + (left ? ev.clientX - x0 : x0 - ev.clientX))); root.style.width = w + 'px'; store.set('ai.w', w); }; const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); }; addEventListener('pointermove', mv); addEventListener('pointerup', up); };
   root.appendChild(handle);
   root.appendChild(h('div.ai-head', h('b', 'AI'), seg([{ v: 'coach', l: ['Coach', 'Koç'] }, { v: 'interview', l: ['Interviewer', 'Mülakatçı'] }], mode, (v) => { mode = v; draw(); }), h('span.sp'),
-    h('button.tbtn', { title: L('Dock left/right', 'Sola/sağa yerleştir'), onclick: () => { store.set('ai.dock', store.get('ai.dock', 'right') === 'left' ? 'right' : 'left'); draw(); } }, '⇄'),
-    h('button.tbtn', { title: L('Expand', 'Genişlet'), onclick: () => { maxed = !maxed; draw(); } }, maxed ? '❐' : '□'), h('button.tbtn', { onclick: () => { showSet = !showSet; draw(); } }, '⚙'),
-    h('button.tbtn', { title: L('New conversation', 'Yeni sohbet'), onclick: () => { th.length = 0; draw(); } }, '⟲'), h('button.tbtn', { title: L('Minimise', 'Küçült'), onclick: () => { open = false; draw(); } }, '—')));
-  root.appendChild(h('div.note', { style: { padding: '3px 10px', borderBottom: '1px solid var(--bd)' } }, (c.game ? c.game + ' · ' : L('General · ', 'Genel · ')) + (mode === 'coach' ? L('separate conversation per game', 'her oyun için ayrı sohbet') : L('simulated interview', 'simüle mülakat')) + (c.page === 'playing' && store.get('ai.strict', true) ? ' · ' + L('strict mode: no live answers', 'sıkı mod: canlı cevap yok') : '')));
+    h('button.tbtn.ai-opt-t', { title: L('Quick actions & options', 'Hızlı eylemler & seçenekler'), onclick: () => { optsOpen = !optsOpen; draw(); } }, optsOpen ? '▴' : '⚡'),
+    h('button.tbtn.ai-wide', { title: L('Dock left/right', 'Sola/sağa yerleştir'), onclick: () => { store.set('ai.dock', store.get('ai.dock', 'right') === 'left' ? 'right' : 'left'); draw(); } }, '⇄'),
+    h('button.tbtn.ai-wide', { title: L('Expand', 'Genişlet'), onclick: () => { maxed = !maxed; draw(); } }, maxed ? '❐' : '□'), h('button.tbtn', { onclick: () => { showSet = !showSet; draw(); } }, '⚙'),
+    h('button.tbtn', { title: L('New conversation', 'Yeni sohbet'), onclick: () => { th.length = 0; draw(); } }, '⟲'), h('button.tbtn.ai-close', { title: L('Close', 'Kapat'), 'aria-label': L('Close', 'Kapat'), onclick: () => { open = false; draw(); } }, isPhone() ? '✕' : '—')));
+  root.appendChild(h('div.note.ai-ctx', { style: { padding: '3px 10px', borderBottom: '1px solid var(--bd)' } }, (c.game ? c.game + ' · ' : L('General · ', 'Genel · ')) + (mode === 'coach' ? L('separate conversation per game', 'her oyun için ayrı sohbet') : L('simulated interview', 'simüle mülakat')) + (c.page === 'playing' && store.get('ai.strict', true) ? ' · ' + L('strict mode: no live answers', 'sıkı mod: canlı cevap yok') : '')));
   if (showSet || !enabled()) root.appendChild(settingsBox());
-  if (mode === 'interview') root.appendChild(h('div', { style: { padding: '6px 8px', display: 'flex', gap: '6px', flexWrap: 'wrap', borderBottom: '1px solid var(--bd)' } },
+  if (mode === 'interview') root.appendChild(h('div.ai-bar' + (optsOpen ? '.open' : ''), { style: { padding: '6px 8px', display: 'flex', gap: '6px', flexWrap: 'wrap', borderBottom: '1px solid var(--bd)' } },
     h('select.inp', { onchange: (e) => store.set('ai.itype', e.target.value) }, ITYPES.map(([v, en, tr]) => h('option', { value: v, selected: store.get('ai.itype', 'mixed') === v }, L(en, tr)))),
     h('select.inp', { onchange: (e) => store.set('ai.ilevel', e.target.value) }, ILEVELS.map(([v, en, tr]) => h('option', { value: v, selected: store.get('ai.ilevel', 'junior') === v }, L(en, tr)))),
     btn(L('Start interview', 'Mülakatı başlat'), () => send(L('Start the interview.', 'Mülakatı başlat.')), 'sm pri'), btn(L('End & report', 'Bitir & rapor'), () => send(L('end', 'bitir')), 'sm')));
-  else root.appendChild(h('div', { style: { padding: '6px 8px', display: 'flex', gap: '4px', flexWrap: 'wrap', borderBottom: '1px solid var(--bd)' } }, h('span.dimc', { style: { fontSize: '11px' } }, L('Depth', 'Derinlik')), seg([{ v: 'short', l: ['Short', 'Kısa'] }, { v: 'medium', l: ['Medium', 'Orta'] }, { v: 'long', l: ['Long', 'Uzun'] }, { v: 'xlong', l: ['Extra long', 'Çok uzun'] }, { v: 'expert', l: ['Expert', 'Uzman'] }], store.get('ai.depth', 'medium'), (v) => store.set('ai.depth', v)), h('span.dimc', { style: { fontSize: '11px', marginLeft: '6px' } }, L('Language', 'Dil')), seg([{ v: 'auto', l: ['App', 'Uygulama'] }, { v: 'tr', l: ['TR', 'TR'] }, { v: 'en', l: ['EN', 'EN'] }], store.get('ai.lang', 'auto'), (v) => store.set('ai.lang', v)),
-    ...QUICK.map(([en, tr]) => h('button.chip', { style: { cursor: 'pointer' }, onclick: () => send(L(en, tr)) }, L(en, tr)))));
-  const msgsEl = h('div.ai-msgs');
-  if (!th.length) msgsEl.appendChild(h('div.note', { style: { padding: '8px' } }, mode === 'coach' ? L('Ask about the open game, paste (Ctrl+V) or attach a screenshot, or use a quick action. Context is sent only when you send a message.', 'Açık oyunu sor, ekran görüntüsü yapıştır (Ctrl+V) ya da ekle, veya hızlı bir eylem seç. Bağlam sadece mesaj gönderdiğinde iletilir.') : L('Pick a type and level, then Start interview. Answer in the box; "end" for the report.', 'Tür ve seviye seç, sonra Mülakatı başlat. Kutuya cevap yaz; rapor için "bitir".')));
-  for (const m of th) { if (m.pending && !m.content) continue; const b = h('div.ai-msg.' + m.role + (m.err ? '.err' : '')); if (m.img) b.appendChild(h('img', { src: m.img, style: { maxWidth: '100%', marginBottom: '4px' } })); const t = typeof m.content === 'string' ? m.content : m.content.filter((x) => x.type === 'text').map((x) => x.text).join('\n'); b.appendChild(h('div', { html: md(t) })); msgsEl.appendChild(b); }
-  if (busy && !th.some((m) => m.pending && m.content)) msgsEl.appendChild(h('div.ai-msg.assistant.dimc', '…'));
-  root.appendChild(msgsEl); setTimeout(() => (msgsEl.scrollTop = msgsEl.scrollHeight), 0);
+  else root.appendChild(h('div.ai-bar' + (optsOpen ? '.open' : ''), { style: { padding: '6px 8px', display: 'flex', gap: '4px', flexWrap: 'wrap', borderBottom: '1px solid var(--bd)' } }, h('span.dimc', { style: { fontSize: '11px' } }, L('Depth', 'Derinlik')), seg([{ v: 'short', l: ['Short', 'Kısa'] }, { v: 'medium', l: ['Medium', 'Orta'] }, { v: 'long', l: ['Long', 'Uzun'] }, { v: 'xlong', l: ['Extra long', 'Çok uzun'] }, { v: 'expert', l: ['Expert', 'Uzman'] }], store.get('ai.depth', 'medium'), (v) => store.set('ai.depth', v)), h('span.dimc', { style: { fontSize: '11px', marginLeft: '6px' } }, L('Language', 'Dil')), seg([{ v: 'auto', l: ['App', 'Uygulama'] }, { v: 'tr', l: ['TR', 'TR'] }, { v: 'en', l: ['EN', 'EN'] }], store.get('ai.lang', 'auto'), (v) => store.set('ai.lang', v)),
+    ...QUICK.map(([en, tr]) => h('button.chip', { style: { cursor: 'pointer' }, onclick: () => { if (isPhone()) optsOpen = false; send(L(en, tr)); } }, L(en, tr)))));
+  const msgsEl = h('div.ai-msgs'); msgsRef = msgsEl;
+  root.appendChild(msgsEl); renderMsgs(msgsEl, th, true); setTimeout(() => (msgsEl.scrollTop = msgsEl.scrollHeight), 0);
   const file = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' }, onchange: (e) => e.target.files[0] && readImg(e.target.files[0]) });
-  const inp = h('textarea.inp', { rows: 2, placeholder: mode === 'coach' ? L('Ask the coach…', 'Koça sor…') : L('Your answer…', 'Cevabın…'), style: { flex: 1, resize: 'none', fontFamily: 'var(--sans)' }, onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } } });
-  const go = () => { if (busy) return; const v = inp.value.trim(); if (!v && !pendingImg) return; send(v); };
+  const grow = (el) => { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight + 2, Math.round((window.visualViewport ? window.visualViewport.height : innerHeight) * 0.35)) + 'px'; };
+  const inp = h('textarea.inp.ai-ta', { rows: 1, enterkeyhint: 'send', oninput: (e) => { draft = e.target.value; grow(e.target); }, onfocus: () => { root.classList.add('typing'); setTimeout(() => { fitViewport(); msgsEl.scrollTop = msgsEl.scrollHeight; }, 300); }, onblur: () => setTimeout(() => root && root.classList.remove('typing'), 150), placeholder: mode === 'coach' ? L('Ask the coach…', 'Koça sor…') : L('Your answer…', 'Cevabın…'), style: { flex: 1, resize: 'none', fontFamily: 'var(--sans)' }, onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey && !isPhone()) { e.preventDefault(); go(); } } });
+  const go = () => { if (busy) return; const v = inp.value.trim(); if (!v && !pendingImg) return; draft = ''; inp.value = ''; grow(inp); send(v); };
   root.appendChild(h('div.ai-in', pendingImg ? h('div.row', h('img', { src: pendingImg.url, style: { height: '40px' } }), btn('✕', () => { pendingImg = null; draw(); }, 'sm')) : null,
-    h('div.row', { style: { flexWrap: 'nowrap' } }, file, h('button.tbtn', { title: L('Attach screenshot', 'Ekran görüntüsü ekle'), onclick: () => file.click() }, '📎'), inp, btn('➤', go, 'pri'))));
+    h('div.row', { style: { flexWrap: 'nowrap' } }, file, h('button.tbtn', { title: L('Attach screenshot', 'Ekran görüntüsü ekle'), onclick: () => file.click() }, '📎'), inp, h('button.btn.pri.ai-send', { title: L('Send', 'Gönder'), 'aria-label': L('Send', 'Gönder'), disabled: busy, onclick: go }, '➤'))));
+  inpRef = inp; inp.value = draft; if (draft) setTimeout(() => grow(inp), 0); if (hadFocus) inp.focus({ preventScroll: true });
 }
 let note = ''; // shared so a status message survives the panel being redrawn
 export function settingsBox() {

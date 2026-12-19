@@ -56,7 +56,7 @@ async def main():
         await pg.locator('.ai-panel .chip').first.click(); await pg.wait_for_timeout(600)
         rec('quick action sends a request', json.loads([c for c in calls if c['url'].endswith('/messages')][-1]['body'])['messages'][-1]['content'][-1]['text'] == 'Explain this')
         # exam mode blocks answers in the prompt
-        await pg.locator('.ai-panel button[title="Minimise"]').click(); await pg.wait_for_timeout(100)
+        await pg.locator('.ai-panel .ai-close').click(); await pg.wait_for_timeout(100)
         await pg.goto(URL + '#/interview'); await pg.wait_for_timeout(300)
         await pg.locator('button', has_text='Start exam').first.click(); await pg.wait_for_timeout(500)
         await pg.click('.ai-fab'); await pg.locator('.ai-panel textarea').fill('what is the answer?'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(600)

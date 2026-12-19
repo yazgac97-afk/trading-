@@ -15706,7 +15706,7 @@ h1{font-size:20px;margin:6px 0 2px}h2{font-size:16px;margin:18px 0 8px;font-weig
 .ai-panel.on{display:flex}.ai-head{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--hdr,var(--pn2));border-bottom:1px solid var(--bd)}.ai-head .sp{flex:1}
 .ai-msgs{flex:1;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:8px}
 .ai-msg{padding:8px 10px;border-radius:6px;font-size:13.5px;line-height:1.5;max-width:92%;word-wrap:break-word}.ai-msg.user{align-self:flex-end;background:rgba(242,169,59,.14);border:1px solid var(--bd2)}.ai-msg.assistant{align-self:flex-start;background:var(--pn2);border:1px solid var(--bd)}.ai-msg.err{border-color:var(--red)}
-.ai-msg code{font-family:var(--mono);font-size:12.5px}.ai-in{padding:8px;border-top:1px solid var(--bd);display:flex;flex-direction:column;gap:6px;padding-bottom:76px}
+.ai-msg code{font-family:var(--mono);font-size:12.5px}.ai-in{padding:8px;border-top:1px solid var(--bd);display:flex;flex-direction:column;gap:6px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 .rules2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.rules2>div{min-width:0}.rules2 .lang{font:600 11px var(--mono);letter-spacing:1px;color:var(--acc);border-bottom:1px solid var(--bd);margin-bottom:6px;padding-bottom:3px}
 @media(max-width:760px){.rules2{grid-template-columns:1fr}}
 .modal{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding:40px 12px;overflow:auto}.modal>.panel{max-width:1100px;width:100%}
@@ -16015,6 +16015,34 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .mb-ic{display:flex;flex-direction:column;gap:5px;width:22px}.mb-ic i{display:block;height:3px;border-radius:2px;background:var(--acc)}
 [data-theme=tradermath] .top .menubtn{border-color:#B11405;background:#FAF9F7}[data-theme=tradermath] .mb-ic i{background:#B11405}
 .shell.mob-open .menubtn,.top .menubtn[aria-expanded=true]{background:var(--acc)}
+/* v1.7.2 AI chat: readable, keyboard-aware, nothing lost while typing */
+.ai-panel{top:var(--vvt,0)!important;bottom:auto!important;height:var(--vvh,100vh)}
+.ai-msgs{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.ai-in .row{align-items:flex-end}
+.ai-ta{min-height:44px;max-height:35vh;line-height:1.4;font-size:15px;padding:10px 12px}
+.ai-send{min-width:48px;height:44px;font-size:18px;padding:0 12px}
+.ai-send:disabled{opacity:.45}
+.ai-opt-t{display:none}
+@media(max-width:760px){
+.ai-panel{width:100vw!important;left:0!important;right:0!important;border-left:0;box-shadow:none}
+.ai-panel>div[style*=col-resize]{display:none}
+.ai-head{padding:6px 8px;gap:6px;flex-wrap:nowrap}.ai-head .seg{flex:none}
+.ai-head .tbtn{min-width:40px;height:38px;font-size:16px}
+.ai-wide{display:none!important}.ai-opt-t{display:inline-block}
+.ai-close{font-size:18px!important;font-weight:700}
+.ai-ctx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px}
+.ai-bar{display:none!important}
+.ai-bar.open{display:flex!important;max-height:38vh;overflow-y:auto}
+.ai-bar .chip{font-size:13.5px;padding:7px 11px}
+.ai-msgs{padding:10px 10px 14px;gap:10px}
+.ai-msg{font-size:15.5px;line-height:1.6;max-width:100%;padding:10px 12px}
+.ai-msg.user{max-width:88%}
+.ai-msg .katex{font-size:1.05em}
+.ai-msg .katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0}
+.ai-ta{font-size:16px}
+.ai-panel.typing .ai-ctx,.ai-panel.typing .ai-bar{display:none!important}
+.ai-in{padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+}
 `;
 
   // src/games/taker.js
@@ -19847,7 +19875,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
       AD.set(lvl);
     }
     let lvlWhy = "";
-    const elapsed = () => st.el0 + (st.paused ? st.pauseAt : performance.now()) - t0 - st.pauseTot;
+    const elapsed = () => st.el0 + (st.paused ? st.pauseAt : st.revAt || performance.now()) - t0 - st.pauseTot;
     const total = byMin ? cfg.min * 6e4 : 0;
     clear(stage);
     const ibar = h("div.ibar");
@@ -19960,6 +19988,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
     const next = () => {
       if (st.over) return;
       waiting = false;
+      if (st.revAt) {
+        st.pauseTot += performance.now() - st.revAt;
+        st.revAt = 0;
+      }
       if (hasN && st.k >= cfg.n) return end();
       if (AD) adapt();
       st.k++;
@@ -20081,7 +20113,16 @@ button:disabled{opacity:.45;cursor:not-allowed}
         clear(xbox);
         xbox.appendChild(h("div.panel", { style: { textAlign: "left", maxWidth: "720px", margin: "8px auto" } }, Q.expl));
       }
-      const wait = explain || !autoAdv || fbMs === "wait" || mode2 === "manual";
+      const review2 = ok !== true && !exam;
+      if (review2 && !Q.opts) {
+        const sol = Q.expl ? null : h("div.panel.sol", { style: { textAlign: "left", maxWidth: "720px", margin: "8px auto" } }, h("b", L("Correct answer: ", "Doğru cevap: ")), ansTxt, given !== "" && given != null && ok === false ? h("span.dimc", L("  ·  you answered ", "  ·  senin cevabın ") + given) : null);
+        if (sol && !explain) {
+          clear(xbox);
+          xbox.appendChild(sol);
+        }
+      }
+      if (review2) st.revAt = performance.now();
+      const wait = review2 || explain || !autoAdv || fbMs === "wait" || mode2 === "manual";
       if (wait) {
         waiting = true;
         xbox.appendChild(h("div.center", h("button.btn.pri", { onclick: () => next() }, L("Next", "Sonraki") + " ↵"), h("span.note", { style: { marginLeft: "8px" } }, L("Enter or Space to continue", "Devam için Enter ya da Boşluk"))));
@@ -26025,13 +26066,15 @@ ${ctx2}`;
     busy = true;
     const ans2 = { role: "assistant", content: "", pending: true };
     th.push(ans2);
-    draw();
+    draft = "";
+    if (inpRef) inpRef.value = "";
+    refreshMsgs(true);
     let lastDraw = 0;
     const upd = () => {
       const now3 = Date.now();
       if (now3 - lastDraw > 80) {
         lastDraw = now3;
-        draw();
+        refreshMsgs();
       }
     };
     try {
@@ -26080,7 +26123,7 @@ ${ctx2}`;
       th.push({ role: "assistant", content: "⚠ " + (e.name === "AbortError" ? L("Timed out: no answer within 3 minutes.", "Zaman aşımı: 3 dakika içinde cevap gelmedi.") : /Failed to fetch|NetworkError|Load failed/i.test(e.message) ? L("Connection failed: check your internet connection.", "Bağlantı başarısız: internet bağlantını kontrol et.") : e.message), err: true });
     }
     busy = false;
-    draw();
+    refreshMsgs();
   }
   function md(t) {
     const esc = t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -26088,6 +26131,42 @@ ${ctx2}`;
   }
   var root;
   var fab;
+  var draft = "";
+  var msgsRef = null;
+  var inpRef = null;
+  var optsOpen = false;
+  var isPhone = () => window.matchMedia("(max-width: 760px)").matches;
+  function fitViewport() {
+    if (!root) return;
+    const vv = window.visualViewport;
+    const hgt = vv ? vv.height : window.innerHeight, top = vv ? vv.offsetTop : 0;
+    root.style.setProperty("--vvh", Math.round(hgt) + "px");
+    root.style.setProperty("--vvt", Math.round(top) + "px");
+  }
+  var nearBottom = (el2) => el2.scrollHeight - el2.scrollTop - el2.clientHeight < 90;
+  function renderMsgs(el2, th, force) {
+    const stick = force || nearBottom(el2);
+    const keep = el2.scrollTop;
+    clear(el2);
+    if (!th.length) el2.appendChild(h("div.note", { style: { padding: "8px" } }, mode === "coach" ? L("Ask about the open game, paste (Ctrl+V) or attach a screenshot, or use a quick action. Context is sent only when you send a message.", "Açık oyunu sor, ekran görüntüsü yapıştır (Ctrl+V) ya da ekle, veya hızlı bir eylem seç. Bağlam sadece mesaj gönderdiğinde iletilir.") : L('Pick a type and level, then Start interview. Answer in the box; "end" for the report.', 'Tür ve seviye seç, sonra Mülakatı başlat. Kutuya cevap yaz; rapor için "bitir".')));
+    for (const m of th) {
+      if (m.pending && !m.content) continue;
+      const b = h("div.ai-msg." + m.role + (m.err ? ".err" : ""));
+      if (m.img) b.appendChild(h("img", { src: m.img, style: { maxWidth: "100%", marginBottom: "4px" } }));
+      const t = typeof m.content === "string" ? m.content : m.content.filter((x) => x.type === "text").map((x) => x.text).join("\n");
+      b.appendChild(h("div", { html: md(t) }));
+      el2.appendChild(b);
+    }
+    if (busy && !th.some((m) => m.pending && m.content)) el2.appendChild(h("div.ai-msg.assistant.dimc", L("Thinking…", "Düşünüyor…")));
+    if (stick) el2.scrollTop = el2.scrollHeight;
+    else el2.scrollTop = keep;
+  }
+  function refreshMsgs(force) {
+    if (!open2 || !msgsRef || !msgsRef.isConnected) return draw();
+    renderMsgs(msgsRef, thread(), force);
+    const sb = root.querySelector(".ai-send");
+    if (sb) sb.disabled = busy;
+  }
   function mountAi() {
     fab = h("button.ai-fab", { title: "AI", onclick: () => {
       open2 = !open2;
@@ -26095,6 +26174,15 @@ ${ctx2}`;
     } }, "AI");
     root = h("div.ai-panel");
     document.body.append(fab, root);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", () => {
+        fitViewport();
+        if (msgsRef && open2) msgsRef.scrollTop = msgsRef.scrollHeight;
+      });
+      window.visualViewport.addEventListener("scroll", fitViewport);
+    }
+    addEventListener("resize", fitViewport);
+    fitViewport();
     document.addEventListener("paste", (e) => {
       if (!open2) return;
       const it = [...e.clipboardData?.items || []].find((i) => i.type.startsWith("image/"));
@@ -26136,10 +26224,17 @@ ${ctx2}`;
     fab.style.display = open2 ? "none" : "";
     root.classList.toggle("on", open2);
     root.style.width = maxed ? "100vw" : store.get("ai.w", 440) + "px";
+    root.classList.toggle("phone", isPhone());
+    fitViewport();
     root.style.left = store.get("ai.dock", "right") === "left" ? "0" : "auto";
     root.style.right = store.get("ai.dock", "right") === "left" ? "auto" : "0";
+    const hadFocus = inpRef && document.activeElement === inpRef;
     clear(root);
-    if (!open2) return;
+    msgsRef = null;
+    if (!open2) {
+      inpRef = null;
+      return;
+    }
     const c = ctxFn();
     const th = thread();
     const handle = h("div", { style: { position: "absolute", top: 0, bottom: 0, [store.get("ai.dock", "right") === "left" ? "right" : "left"]: 0, width: "5px", cursor: "col-resize", zIndex: 2 } });
@@ -26168,11 +26263,15 @@ ${ctx2}`;
         draw();
       }),
       h("span.sp"),
-      h("button.tbtn", { title: L("Dock left/right", "Sola/sağa yerleştir"), onclick: () => {
+      h("button.tbtn.ai-opt-t", { title: L("Quick actions & options", "Hızlı eylemler & seçenekler"), onclick: () => {
+        optsOpen = !optsOpen;
+        draw();
+      } }, optsOpen ? "▴" : "⚡"),
+      h("button.tbtn.ai-wide", { title: L("Dock left/right", "Sola/sağa yerleştir"), onclick: () => {
         store.set("ai.dock", store.get("ai.dock", "right") === "left" ? "right" : "left");
         draw();
       } }, "⇄"),
-      h("button.tbtn", { title: L("Expand", "Genişlet"), onclick: () => {
+      h("button.tbtn.ai-wide", { title: L("Expand", "Genişlet"), onclick: () => {
         maxed = !maxed;
         draw();
       } }, maxed ? "❐" : "□"),
@@ -26184,15 +26283,15 @@ ${ctx2}`;
         th.length = 0;
         draw();
       } }, "⟲"),
-      h("button.tbtn", { title: L("Minimise", "Küçült"), onclick: () => {
+      h("button.tbtn.ai-close", { title: L("Close", "Kapat"), "aria-label": L("Close", "Kapat"), onclick: () => {
         open2 = false;
         draw();
-      } }, "—")
+      } }, isPhone() ? "✕" : "—")
     ));
-    root.appendChild(h("div.note", { style: { padding: "3px 10px", borderBottom: "1px solid var(--bd)" } }, (c.game ? c.game + " · " : L("General · ", "Genel · ")) + (mode === "coach" ? L("separate conversation per game", "her oyun için ayrı sohbet") : L("simulated interview", "simüle mülakat")) + (c.page === "playing" && store.get("ai.strict", true) ? " · " + L("strict mode: no live answers", "sıkı mod: canlı cevap yok") : "")));
+    root.appendChild(h("div.note.ai-ctx", { style: { padding: "3px 10px", borderBottom: "1px solid var(--bd)" } }, (c.game ? c.game + " · " : L("General · ", "Genel · ")) + (mode === "coach" ? L("separate conversation per game", "her oyun için ayrı sohbet") : L("simulated interview", "simüle mülakat")) + (c.page === "playing" && store.get("ai.strict", true) ? " · " + L("strict mode: no live answers", "sıkı mod: canlı cevap yok") : "")));
     if (showSet || !enabled()) root.appendChild(settingsBox());
     if (mode === "interview") root.appendChild(h(
-      "div",
+      "div.ai-bar" + (optsOpen ? ".open" : ""),
       { style: { padding: "6px 8px", display: "flex", gap: "6px", flexWrap: "wrap", borderBottom: "1px solid var(--bd)" } },
       h("select.inp", { onchange: (e) => store.set("ai.itype", e.target.value) }, ITYPES.map(([v, en, tr]) => h("option", { value: v, selected: store.get("ai.itype", "mixed") === v }, L(en, tr)))),
       h("select.inp", { onchange: (e) => store.set("ai.ilevel", e.target.value) }, ILEVELS.map(([v, en, tr]) => h("option", { value: v, selected: store.get("ai.ilevel", "junior") === v }, L(en, tr)))),
@@ -26200,30 +26299,38 @@ ${ctx2}`;
       btn(L("End & report", "Bitir & rapor"), () => send(L("end", "bitir")), "sm")
     ));
     else root.appendChild(h(
-      "div",
+      "div.ai-bar" + (optsOpen ? ".open" : ""),
       { style: { padding: "6px 8px", display: "flex", gap: "4px", flexWrap: "wrap", borderBottom: "1px solid var(--bd)" } },
       h("span.dimc", { style: { fontSize: "11px" } }, L("Depth", "Derinlik")),
       seg([{ v: "short", l: ["Short", "Kısa"] }, { v: "medium", l: ["Medium", "Orta"] }, { v: "long", l: ["Long", "Uzun"] }, { v: "xlong", l: ["Extra long", "Çok uzun"] }, { v: "expert", l: ["Expert", "Uzman"] }], store.get("ai.depth", "medium"), (v) => store.set("ai.depth", v)),
       h("span.dimc", { style: { fontSize: "11px", marginLeft: "6px" } }, L("Language", "Dil")),
       seg([{ v: "auto", l: ["App", "Uygulama"] }, { v: "tr", l: ["TR", "TR"] }, { v: "en", l: ["EN", "EN"] }], store.get("ai.lang", "auto"), (v) => store.set("ai.lang", v)),
-      ...QUICK.map(([en, tr]) => h("button.chip", { style: { cursor: "pointer" }, onclick: () => send(L(en, tr)) }, L(en, tr)))
+      ...QUICK.map(([en, tr]) => h("button.chip", { style: { cursor: "pointer" }, onclick: () => {
+        if (isPhone()) optsOpen = false;
+        send(L(en, tr));
+      } }, L(en, tr)))
     ));
     const msgsEl = h("div.ai-msgs");
-    if (!th.length) msgsEl.appendChild(h("div.note", { style: { padding: "8px" } }, mode === "coach" ? L("Ask about the open game, paste (Ctrl+V) or attach a screenshot, or use a quick action. Context is sent only when you send a message.", "Açık oyunu sor, ekran görüntüsü yapıştır (Ctrl+V) ya da ekle, veya hızlı bir eylem seç. Bağlam sadece mesaj gönderdiğinde iletilir.") : L('Pick a type and level, then Start interview. Answer in the box; "end" for the report.', 'Tür ve seviye seç, sonra Mülakatı başlat. Kutuya cevap yaz; rapor için "bitir".')));
-    for (const m of th) {
-      if (m.pending && !m.content) continue;
-      const b = h("div.ai-msg." + m.role + (m.err ? ".err" : ""));
-      if (m.img) b.appendChild(h("img", { src: m.img, style: { maxWidth: "100%", marginBottom: "4px" } }));
-      const t = typeof m.content === "string" ? m.content : m.content.filter((x) => x.type === "text").map((x) => x.text).join("\n");
-      b.appendChild(h("div", { html: md(t) }));
-      msgsEl.appendChild(b);
-    }
-    if (busy && !th.some((m) => m.pending && m.content)) msgsEl.appendChild(h("div.ai-msg.assistant.dimc", "…"));
+    msgsRef = msgsEl;
     root.appendChild(msgsEl);
+    renderMsgs(msgsEl, th, true);
     setTimeout(() => msgsEl.scrollTop = msgsEl.scrollHeight, 0);
     const file = h("input", { type: "file", accept: "image/*", style: { display: "none" }, onchange: (e) => e.target.files[0] && readImg(e.target.files[0]) });
-    const inp = h("textarea.inp", { rows: 2, placeholder: mode === "coach" ? L("Ask the coach…", "Koça sor…") : L("Your answer…", "Cevabın…"), style: { flex: 1, resize: "none", fontFamily: "var(--sans)" }, onkeydown: (e) => {
-      if (e.key === "Enter" && !e.shiftKey) {
+    const grow = (el2) => {
+      el2.style.height = "auto";
+      el2.style.height = Math.min(el2.scrollHeight + 2, Math.round((window.visualViewport ? window.visualViewport.height : innerHeight) * 0.35)) + "px";
+    };
+    const inp = h("textarea.inp.ai-ta", { rows: 1, enterkeyhint: "send", oninput: (e) => {
+      draft = e.target.value;
+      grow(e.target);
+    }, onfocus: () => {
+      root.classList.add("typing");
+      setTimeout(() => {
+        fitViewport();
+        msgsEl.scrollTop = msgsEl.scrollHeight;
+      }, 300);
+    }, onblur: () => setTimeout(() => root && root.classList.remove("typing"), 150), placeholder: mode === "coach" ? L("Ask the coach…", "Koça sor…") : L("Your answer…", "Cevabın…"), style: { flex: 1, resize: "none", fontFamily: "var(--sans)" }, onkeydown: (e) => {
+      if (e.key === "Enter" && !e.shiftKey && !isPhone()) {
         e.preventDefault();
         go2();
       }
@@ -26232,6 +26339,9 @@ ${ctx2}`;
       if (busy) return;
       const v = inp.value.trim();
       if (!v && !pendingImg) return;
+      draft = "";
+      inp.value = "";
+      grow(inp);
       send(v);
     };
     root.appendChild(h(
@@ -26240,8 +26350,12 @@ ${ctx2}`;
         pendingImg = null;
         draw();
       }, "sm")) : null,
-      h("div.row", { style: { flexWrap: "nowrap" } }, file, h("button.tbtn", { title: L("Attach screenshot", "Ekran görüntüsü ekle"), onclick: () => file.click() }, "📎"), inp, btn("➤", go2, "pri"))
+      h("div.row", { style: { flexWrap: "nowrap" } }, file, h("button.tbtn", { title: L("Attach screenshot", "Ekran görüntüsü ekle"), onclick: () => file.click() }, "📎"), inp, h("button.btn.pri.ai-send", { title: L("Send", "Gönder"), "aria-label": L("Send", "Gönder"), disabled: busy, onclick: go2 }, "➤"))
     ));
+    inpRef = inp;
+    inp.value = draft;
+    if (draft) setTimeout(() => grow(inp), 0);
+    if (hadFocus) inp.focus({ preventScroll: true });
   }
   var note = "";
   function settingsBox() {
@@ -29465,7 +29579,7 @@ ${ctx2}`;
   }
   function statusbar() {
     const n = GAMES.reduce((a, g) => a + history(g.id).filter((r) => Date.now() - r.t < 864e5).length, 0);
-    return h("div.statusbar", h("span", h("span.dot"), L("LOCAL", "YEREL")), h("span", store.get("offline", false) ? L("OFFLINE MODE", "ÇEVRİMDIŞI MOD") : L("no telemetry", "telemetri yok")), h("span", "AI: " + (store.get("ai.enabled", false) && !store.get("offline", false) ? L("on", "açık") : L("off", "kapalı"))), h("span", L(`today ${n} sessions`, `bugün ${n} oturum`)), h("span", { style: { marginLeft: "auto" } }, "Ctrl+K " + L("command palette", "komut paleti") + " · ? " + L("shortcuts", "kısayollar") + " · v1.7.1"));
+    return h("div.statusbar", h("span", h("span.dot"), L("LOCAL", "YEREL")), h("span", store.get("offline", false) ? L("OFFLINE MODE", "ÇEVRİMDIŞI MOD") : L("no telemetry", "telemetri yok")), h("span", "AI: " + (store.get("ai.enabled", false) && !store.get("offline", false) ? L("on", "açık") : L("off", "kapalı"))), h("span", L(`today ${n} sessions`, `bugün ${n} oturum`)), h("span", { style: { marginLeft: "auto" } }, "Ctrl+K " + L("command palette", "komut paleti") + " · ? " + L("shortcuts", "kısayollar") + " · v1.7.2"));
   }
   var parse = (hs) => {
     const [path2, qs] = hs.split("?");

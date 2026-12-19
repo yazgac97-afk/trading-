@@ -208,6 +208,23 @@ async def main():
         rec('back gesture on home returns false (app goes to background)', await pg.evaluate("window.__tmBack()") in (False, True))
         rec('no page errors (timers/back)', not errs, errs)
         await ctx.close()
+
+        # P: a wrong answer waits with its solution until Next; the clock is frozen meanwhile
+        ctx, pg, errs = await new_page(b)
+        await start(pg, 'math-trainer'); q1 = await qtext(pg); t1 = (await stats(pg)).get('time left', '')
+        await pg.locator('.stage input').first.fill('987654'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(3500)
+        q2 = await qtext(pg); t2 = (await stats(pg)).get('time left', ''); txt = await pg.inner_text('.stage')
+        rec('wrong answer: stays on the question with the correct answer shown', q1 == q2 and ('Correct answer' in txt or 'Answer:' in txt), txt[-200:])
+        rec('wrong answer: Next button shown, no automatic skip', await pg.locator('.stage button', has_text='Next').count() == 1)
+        await pg.wait_for_timeout(1500); t3 = (await stats(pg)).get('time left', '')
+        rec('clock frozen while reading the solution', t2 == t3, f'{t1} {t2} {t3}')
+        await pg.locator('.stage button', has_text='Next').click(); await pg.wait_for_timeout(300)
+        rec('Next moves on', await qtext(pg) != q1)
+        a = await answer_mt(pg)
+        if a: await pg.locator('.stage input').first.fill(a); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(1500)
+        rec('correct answers still move on by themselves', a is None or await pg.locator('.stage button', has_text='Next').count() == 0)
+        rec('no page errors (review)', not errs, errs)
+        await ctx.close()
         await b.close()
     fails = [r for r in results if not r['pass']]
     print(f'\n{len(results) - len(fails)}/{len(results)} passed')
