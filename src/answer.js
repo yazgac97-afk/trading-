@@ -70,7 +70,7 @@ export function runQA(stage, cfg, api, gen, o = {}) {
     if (st.over) return; waiting = false; if (hasN && st.k >= cfg.n) return end();
     if (AD) adapt();
     st.k++; lastSeed = R.state(); if (res && st.k === res.k && res.seed != null) { R.seed(res.seed); lastSeed = res.seed; }
-    Q = gen(st.k); done = false; sel = -1; hinted = false; clear(qbox); clear(xbox); clear(abox); fb.textContent = ''; fb.className = 'qa-fb center';
+    stage.classList.remove('qa-locked'); Q = gen(st.k); done = false; sel = -1; hinted = false; clear(qbox); clear(xbox); clear(abox); fb.textContent = ''; fb.className = 'qa-fb center';
     qbox.appendChild(typeof Q.q === 'string' ? h(Q.big === false ? 'div.q-txt' : 'div.q-big', Q.q) : Q.q);
     if (Q.opts) { optRow = h('div.opts', { style: { margin: '18px auto' } }, Q.opts.map((op, i) => h('div.opt', { onclick: () => choose(i) }, h('span.k', optKey(Q, i)), Q.optFmt ? Q.optFmt(op) : String(op))));
       abox.appendChild(optRow); legend.replaceChildren(L('Keys: ', 'Tuşlar: '), ...Q.opts.map((_, i) => h('span.kbd', optKey(Q, i))), mode === 'instant' ? L(' submit at once', ' anında gönderir') : L(' select · Enter submit', ' seçer · Enter gönderir'), ' · ', h('span.kbd', 'Esc'), L(' skip', ' geç'), exam ? '' : ' · Ctrl+H ' + L('hint', 'ipucu') + ' · Ctrl+P ' + L('pause', 'duraklat'));
@@ -93,7 +93,7 @@ export function runQA(stage, cfg, api, gen, o = {}) {
   const skip = () => { if (done || st.paused || st.over) return; if (!ans('skipKey') && !cfg.__forceSkip) return; fin(null, ''); };
   const timeout = () => { if (done) return; fin(null, '', true); };
   const fin = (ok, given, tmo) => {
-    done = true; clearTimeout(inactT); const rt = performance.now() - tQ - qPause0;
+    done = true; clearTimeout(inactT); stage.classList.add('qa-locked'); const rt = performance.now() - tQ - qPause0;
     if (ok === null) { st.sk++; st.streak = 0; } else if (ok) { st.c++; st.streak++; st.best = Math.max(st.best, st.streak); } else { st.w++; st.streak = 0; }
     const ansTxt = Q.fmt ? Q.fmt(Q.a) : String(Q.a);
     st.log.push({ k: st.k, txt: Q.txt || (typeof Q.q === 'string' ? Q.q : Q.q?.textContent || '…'), ans: ansTxt, given, ok, rt, hint: hinted || undefined, lvl: AD ? lvl : undefined, tmo: tmo || undefined, q: Q });

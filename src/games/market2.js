@@ -90,7 +90,7 @@ export const etfArb = {
       const slider = h('input', { type: 'range', min: 1, max: 50, value: units, style: { width: '100%' }, oninput: (e) => { units = +e.target.value; uLab.textContent = units; } });
       const msg = h('div.center', { style: { minHeight: '22px' } });
       const act = (side) => {
-        if (done) return; done = true; tb.stop();
+        if (done) return; done = true; tb.stop(); stage.querySelectorAll('button.buy, button.sell, button.big').forEach((x) => (x.disabled = true));
         const p = etfPnl(side, units, nav, bid, ask, cfg.cost); my += p;
         const best = etfBest(nav, bid0, ask0, cfg.cost, units);
         log.push({ round, nav, bid: bid0, ask: ask0, bidX: bid, askX: ask, side, units, p, best, gone, cost: cfg.cost, tick: tick.slice(), prices: prices.slice(), chg: chg.slice(), w: w.slice(), news: LL(news) });

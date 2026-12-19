@@ -69,7 +69,7 @@ export const pincode = {
     { k: 'mode', l: ['Mode', 'Mod'], t: 'seg', o: [{ v: 'repeat', l: ['Repeat', 'Tekrar'] }, { v: 'reverse', l: ['Reverse', 'Ters'] }, { v: 'sort', l: ['Sort', 'Sırala'] }, { v: 'mix', l: ['Mixed', 'Karışık'] }], def: 'repeat' },
     { k: 'plan', l: ['Length plan', 'Uzunluk planı'], t: 'seg', o: [{ v: 'adaptive', l: ['Adaptive', 'Uyarlanır'] }, { v: 'fixed', l: ['Fixed', 'Sabit'] }], def: 'adaptive' },
     { k: 'len', l: ['Max / fixed length', 'Maks / sabit uzunluk'], t: 'num', min: 3, max: 12, def: 8 },
-    { k: 'n', l: ['Sequences', 'Dizi sayısı'], t: 'num', min: 5, max: 60, def: 20 },
+    { k: 'n', l: ['Sequences (max)', 'Dizi sayısı (en çok)'], t: 'num', min: 5, max: 200, def: 60 },
     { k: 'speed', l: ['Flash per digit', 'Rakam başı gösterim'], t: 'num', min: 250, max: 1500, step: 50, def: 700, unit: ['ms', 'ms'] },
   ],
   howto: () => h('div',
@@ -78,9 +78,10 @@ export const pincode = {
     h('p', L('Adaptive: start at 5 digits, +1 after a correct answer, −1 after a mistake, between 4 and your cap. +1 point per correct, −1 per wrong.', 'Uyarlanır: 5 rakamla başla, doğrudan sonra +1, hatadan sonra −1, 4 ile tavanın arasında. Doğru başına +1, yanlış başına −1 puan.')),
     h('div.tip', L('Chunk: hear 7 digits as 3-2-2 ("481 · 92 · 57"). For Reverse, read your chunks backwards; for Sort, keep a mental tally of how many of each digit you saw.', 'Gruplara böl: 7 rakamı 3-2-2 diye duy ("481 · 92 · 57"). Ters modda grupları sondan oku. Sırala modunda her rakamdan kaç tane gördüğünü aklında say.'))),
   run(stage, cfg, api) {
+    api.onTimeUp = () => end(); // session timer (framework) ends the game at 0:00
     const clock = api.clock; let len = cfg.plan === 'fixed' ? cfg.len : Math.min(5, cfg.len); let k = 0, pts = 0, maxOk = 0; const log = [];
     const round = async () => {
-      if (k >= cfg.n) return end(); k++;
+      if (k >= cfg.n || api.timeUp) return end(); k++;
       const mode = cfg.mode === 'mix' ? R.pick(['repeat', 'reverse', 'sort']) : cfg.mode; const seq = Array.from({ length: len }, () => R.int(0, 9));
       clear(stage); stage.appendChild(h('div.hud', h('span', L('Sequence ', 'Dizi '), h('b', `${k}/${cfg.n}`)), h('span', L('Length ', 'Uzunluk '), h('b', String(len))), h('span', L('Mode ', 'Mod '), h('b', { repeat: L('Repeat', 'Tekrar'), reverse: L('Reverse', 'Ters'), sort: L('Sort', 'Sırala') }[mode])), h('span.sp'), h('span', L('Points ', 'Puan '), h('b', String(pts)))));
       const big = h('div', { style: { font: '700 72px var(--mono)', height: '110px', display: 'grid', placeItems: 'center' } }); stage.appendChild(h('div.center', big));
@@ -140,7 +141,7 @@ export const codeMatch = {
   run(stage, cfg, api) {
     const clock = api.clock; let k = 0, c = 0, wrong = 0, to = 0; const [w0, w1] = cfg.mode === 'std' ? [6, 3.5] : [5, 2];
     const next = () => {
-      if (k >= cfg.n) return end(); k++; const prog = (k - 1) / Math.max(1, cfg.n - 1); const win = w0 + (w1 - w0) * prog; const hard = cfg.mode === 'press' || R.chance(prog);
+      if (k >= cfg.n || api.timeUp) return end(); k++; const prog = (k - 1) / Math.max(1, cfg.n - 1); const win = w0 + (w1 - w0) * prog; const hard = cfg.mode === 'press' || R.chance(prog);
       const len = R.int(7, 10); let ref = ''; for (let i = 0; i < len; i++) ref += R.pick([...ALNUM]);
       const opts = new Set([ref]); while (opts.size < 4) opts.add(mutate(ref, hard)); const arr = R.shuffle([...opts]);
       clear(stage); const tb = timeBar(clock);
@@ -166,7 +167,7 @@ export const gridRecall = {
   settings: [
     { k: 'mode', l: ['Mode', 'Mod'], t: 'seg', o: [{ v: 'std', l: ['Standard', 'Standart'] }, { v: 'seq', l: ['Sequential', 'Sıralı gösterim'] }, { v: 'order', l: ['In order', 'Sırayla'] }], def: 'std' },
     { k: 'size', l: ['Grid size', 'Izgara boyutu'], t: 'seg', o: [{ v: 4, l: ['4×4', '4×4'] }, { v: 5, l: ['5×5', '5×5'] }, { v: 6, l: ['6×6', '6×6'] }], def: 5 },
-    { k: 'n', l: ['Rounds', 'Tur'], t: 'num', min: 5, max: 60, def: 20 },
+    { k: 'n', l: ['Rounds (max)', 'Tur (en çok)'], t: 'num', min: 5, max: 200, def: 60 },
     { k: 'start', l: ['Starting pattern size', 'Başlangıç desen boyu'], t: 'num', min: 2, max: 10, def: 3 },
   ],
   howto: () => h('div',
@@ -174,9 +175,10 @@ export const gridRecall = {
     h('ul', h('li', h('b', L('Standard', 'Standart')), ': ', L('all cells flash together.', 'tüm hücreler birlikte yanar.')), h('li', h('b', L('Sequential', 'Sıralı gösterim')), ': ', L('cells light one at a time; click them in any order.', 'hücreler tek tek yanar, istediğin sırayla tıkla.')), h('li', h('b', L('In order', 'Sırayla')), ': ', L('cells light one at a time; click them in the same order.', 'hücreler tek tek yanar, aynı sırayla tıkla.'))),
     h('div.tip', L('Group the cells into a shape (an L, a diagonal, a box). Ignore red cells while they flash: label them "not mine" instead of memorising them.', 'Hücreleri bir şekle grupla (L, çapraz, kutu). Kırmızılar yanarken onları ezberleme, "benim değil" diye etiketle.'))),
   run(stage, cfg, api) {
-    const clock = api.clock; const N = cfg.size; let size = cfg.start, streak = 0, k = 0, best = 0, good = 0;
+    api.onTimeUp = () => end(); // session timer (framework) ends the game at 0:00
+    const clock = api.clock; const N = cfg.size; let size = cfg.start, streak = 0, k = 0, best = 0, good = 0, done = 0;
     const round = async () => {
-      if (k >= cfg.n) return end(); k++; size = Math.min(size, N * N - 3);
+      if (k >= cfg.n || api.timeUp) return end(); k++; size = Math.min(size, N * N - 3);
       const cells = R.sample([...Array(N * N).keys()], size + 3); const pat = cells.slice(0, size); const decoy = k % 2 === 0 ? cells.slice(size, size + R.int(1, 3)) : [];
       clear(stage); stage.appendChild(h('div.hud', h('span', L('Round ', 'Tur '), h('b', `${k}/${cfg.n}`)), h('span', L('Pattern ', 'Desen '), h('b', String(size))), decoy.length ? h('span.bad', L('decoys!', 'tuzak!')) : null, h('span.sp'), h('span', L('Best ', 'En iyi '), h('b', String(best)))));
       const g = h('div', { style: { display: 'grid', gridTemplateColumns: `repeat(${N},1fr)`, gap: '6px', width: 'min(92vw,380px)', margin: '20px auto' } });
@@ -192,10 +194,10 @@ export const gridRecall = {
       els.forEach((e, i) => (e.onclick = () => { if (over || got.includes(i)) return; got.push(i); col(i, 'var(--acc)');
         const bad = decoy.includes(i) || !pat.includes(i) || (cfg.mode === 'order' && pat[got.length - 1] !== i);
         if (bad || got.length === pat.length) { over = true; const ok = !bad; pat.forEach((p) => { if (!got.includes(p)) col(p, 'rgba(78,163,255,.35)'); }); if (bad) col(i, 'var(--red)');
-          if (ok) { good++; best = Math.max(best, size); streak++; if (streak >= 2) { size++; streak = 0; } } else { streak = 0; size = Math.max(2, size - 1); }
+          done++; if (ok) { good++; best = Math.max(best, size); streak++; if (streak >= 2) { size++; streak = 0; } } else { streak = 0; size = Math.max(2, size - 1); }
           msg.innerHTML = ''; msg.appendChild(ok ? h('span.good', L('Correct', 'Doğru')) : h('span.bad', L('Miss', 'Hata'))); clock.after(ok ? 700 : 1300, round); } }));
     };
-    const end = () => api.finish({ score: best, summary: h('div.row', { style: { justifyContent: 'center', gap: '18px' } }, stat(L('Correct rounds', 'Doğru tur'), `${good}/${cfg.n}`, 'g'), stat(L('Final size', 'Son boyut'), String(size))) });
+    const end = () => api.finish({ score: best, summary: h('div.row', { style: { justifyContent: 'center', gap: '18px' } }, stat(L('Correct rounds', 'Doğru tur'), `${good}/${done}`, 'g'), stat(L('Final size', 'Son boyut'), String(size))) });
     round();
   },
 };
@@ -215,7 +217,7 @@ export const holdFire = {
   blurb: ['A response inhibition drill: press fast for the targets and hold fire for everything else, while the cue rule keeps changing and the window tightens.', 'Tepki ketleme drill\'i: hedeflerde hızlı bas, diğerlerinde bekle. İpucu kuralı değişir, süre penceresi daralır.'],
   scoreLabel: ['Balanced accuracy (%)', 'Dengeli isabet (%)'], scoreDp: 0,
   settings: [
-    { k: 'n', l: ['Stimuli', 'Uyaran'], t: 'num', min: 20, max: 200, def: 60 },
+    { k: 'n', l: ['Stimuli (max)', 'Uyaran (en çok)'], t: 'num', min: 20, max: 600, def: 300 },
     { k: 'switching', l: ['Switching mode (rule changes 8 in 10)', 'Değişim modu (kural 10\'da 8 değişir)'], t: 'bool', def: false },
   ],
   howto: () => h('div',
@@ -224,11 +226,12 @@ export const holdFire = {
     h('p', L('Score = balanced accuracy: the average of the share of targets you pressed and the share of non-targets you held.', 'Puan = dengeli isabet: bastığın hedef oranı ile beklediğin hedef-dışı oranının ortalaması.')),
     h('div.tip', L('Read the cue every time. A red square is a target after COLOUR but not after SHAPE; that flip is where errors happen.', 'İpucunu her seferinde oku. Kırmızı kare RENK sonrası hedeftir ama ŞEKİL sonrası değildir. Hatalar bu dönüşte olur.'))),
   run(stage, cfg, api) {
+    api.onTimeUp = () => end(); // session timer (framework) ends the game at 0:00
     const clock = api.clock; let k = 0, deadline = 900, streak = 0; let rule = 'colour'; const st = { hit: 0, miss: 0, cr: 0, fa: 0 }; let cur = null;
     clear(stage); const hud = h('div.hud'); const cue = h('div', { style: { font: '700 28px var(--mono)', height: '44px', letterSpacing: '3px' } }); const box = h('div', { style: { height: '140px', display: 'grid', placeItems: 'center', cursor: 'pointer' }, onclick: () => press() }); const fb = h('div', { style: { height: '24px' } });
     stage.append(hud, h('div.center', { style: { marginTop: '30px' } }, cue, box, fb, btn(L('Fire (Space)', 'Ateş (Boşluk)'), () => press(), 'pri big')));
     const next = async () => {
-      if (k >= cfg.n) return end(); k++; clear(hud); hud.append(h('span', L('Stimulus ', 'Uyaran '), h('b', `${k}/${cfg.n}`)), h('span', L('Window ', 'Pencere '), h('b', deadline + 'ms')));
+      if (k >= cfg.n || api.timeUp) return end(); k++; clear(hud); hud.append(h('span', L('Stimulus ', 'Uyaran '), h('b', `${k}/${cfg.n}`)), h('span', L('Window ', 'Pencere '), h('b', deadline + 'ms')));
       if (k === 1 || R.chance(cfg.switching ? 0.8 : 0.4)) rule = R.chance(0.5) ? 'colour' : 'shape';
       clear(box); fb.textContent = ''; cue.textContent = rule === 'colour' ? L('COLOUR', 'RENK') : L('SHAPE', 'ŞEKİL'); cue.style.color = 'var(--acc)';
       await clock.wait(650);
@@ -257,28 +260,29 @@ export const signalOdds = {
   name: ['Signal Odds', 'Sinyal Olasılıkları'],
   blurb: ['Forecast Sun or Rain from symbols that each point to one outcome with fixed odds; scored on the forecast, not the luck.', 'Her biri sabit olasılıkla bir sonuca işaret eden sembollerden Güneş ya da Yağmur tahmin et. Puan şansa değil tahmine göre.'],
   scoreLabel: ['Optimal forecasts (%)', 'Doğru yöndeki tahmin (%)'], scoreDp: 0,
-  settings: [{ k: 'n', l: ['Forecasts', 'Tahmin'], t: 'num', min: 20, max: 200, def: 40 }],
+  settings: [{ k: 'n', l: ['Forecasts (max)', 'Tahmin (en çok)'], t: 'num', min: 20, max: 400, def: 200 }],
   howto: () => h('div',
     h('p', L('Each trial shows one, two or three of four symbols; forecast Sun or Rain. Each symbol points to one outcome with a fixed probability (e.g. 80% or 60%), and you learn which from feedback alone. Symbol meanings are re-drawn every session.', 'Her denemede dört sembolden bir, iki ya da üçü görünür. Güneş ya da Yağmur tahmin et. Her sembol sabit bir olasılıkla bir sonuca işaret eder (ör. %80 ya da %60). Hangisi olduğunu sadece geri bildirimden öğrenirsin. Anlamlar her oturumda yeniden çekilir.')),
     h('p', L('The weather is random: a strong combination still brings the other outcome sometimes. Your score is the share of trials where you picked the more likely outcome.', 'Hava rastgeledir: güçlü bir kombinasyon bile bazen diğer sonucu getirir. Puanın, daha olası sonucu seçtiğin denemelerin oranıdır.')),
     h('div.tip', L('Avoid win-stay / lose-shift: one wrong forecast says almost nothing. Keep a tally per symbol and combine them: two symbols pointing the same way make the outcome more likely than either alone.', 'Kazanınca-kal / kaybedince-değiştir yapma: tek yanlış tahmin neredeyse hiçbir şey söylemez. Her sembol için sayım tut ve birleştir: aynı yönü gösteren iki sembol, tek başına her birinden daha güçlüdür.'))),
   run(stage, cfg, api) {
+    api.onTimeUp = () => end(); // session timer (framework) ends the game at 0:00
     const clock = api.clock; const probs = R.shuffle([0.8, 0.6, 0.4, 0.2]); // P(sun | symbol present)
-    const lo = (p) => Math.log(p / (1 - p)); let k = 0, opt = 0, right = 0;
+    const lo = (p) => Math.log(p / (1 - p)); let k = 0, opt = 0, right = 0, answered = 0;
     const next = () => {
-      if (k >= cfg.n) return end(); k++;
+      if (k >= cfg.n || api.timeUp) return end(); k++;
       const m = R.int(1, 3); const set = R.sample([0, 1, 2, 3], m).sort();
       const pSun = 1 / (1 + Math.exp(-set.reduce((a, i) => a + lo(probs[i]), 0))); const sun = R.f() < pSun;
       clear(stage); stage.appendChild(h('div.hud', h('span', L('Forecast ', 'Tahmin '), h('b', `${k}/${cfg.n}`)), h('span', L('Block ', 'Blok '), h('b', k <= cfg.n / 2 ? '1' : '2'))));
       stage.appendChild(h('div.row', { style: { justifyContent: 'center', gap: '14px', margin: '40px 0 20px' } }, [0, 1, 2, 3].map((i) => h('div', { style: { width: '74px', height: '74px', border: '1px solid var(--bd2)', borderRadius: '8px', display: 'grid', placeItems: 'center', font: '40px var(--mono)', color: set.includes(i) ? ['var(--acc)', 'var(--cy)', 'var(--pur)', 'var(--grn)'][i] : 'transparent' } }, SYMS[i]))));
       const fb = h('div.center', { style: { minHeight: '30px' } });
-      const pick = (s) => { if (fb.dataset.d) return; fb.dataset.d = 1; const best = pSun >= 0.5; if ((s === 'sun') === best) opt++; if ((s === 'sun') === sun) right++;
+      const pick = (s) => { if (fb.dataset.d) return; fb.dataset.d = 1; answered++; const best = pSun >= 0.5; if ((s === 'sun') === best) opt++; if ((s === 'sun') === sun) right++;
         fb.appendChild(h('div', { style: { fontSize: '22px' } }, sun ? L('☀ Sun', '☀ Güneş') : L('☂ Rain', '☂ Yağmur'), ' ', (s === 'sun') === sun ? h('span.good', '✓') : h('span.bad', '✗'))); clock.after(900, next); };
       stage.appendChild(h('div.row', { style: { justifyContent: 'center' } }, btn(L('☀ Sun (S)', '☀ Güneş (S)'), () => pick('sun'), 'big'), btn(L('☂ Rain (R)', '☂ Yağmur (R)'), () => pick('rain'), 'big')));
       stage.appendChild(fb);
       clock.key((e) => { const x = e.key.toLowerCase(); if (x === 's' || x === 'g' || e.key === 'ArrowLeft') pick('sun'); else if (x === 'r' || x === 'y' || e.key === 'ArrowRight') pick('rain'); });
     };
-    const end = () => api.finish({ score: Math.round(100 * opt / cfg.n), summary: h('div', h('div.row', { style: { justifyContent: 'center', gap: '18px' } }, stat(L('Outcomes called right', 'Doğru bilinen sonuç'), Math.round(100 * right / cfg.n) + '%')),
+    const end = () => api.finish({ score: Math.round(100 * opt / Math.max(1, answered)), summary: h('div', h('div.row', { style: { justifyContent: 'center', gap: '18px' } }, stat(L('Outcomes called right', 'Doğru bilinen sonuç'), Math.round(100 * right / Math.max(1, answered)) + '%')),
       h('div.center', { style: { marginTop: '8px' } }, h('div.dimc', L('The hidden rules this session (P(Sun) when the symbol appears):', 'Bu oturumun gizli kuralları (sembol varken P(Güneş)):')), h('div.row', [0, 1, 2, 3].map((i) => h('span.chip', `${SYMS[i]} ${Math.round(probs[i] * 100)}%`))))) });
     next();
   },
@@ -297,9 +301,10 @@ export const boxSearch = {
       h('li', h('b', L('Within-search error: ', 'Arama içi hata: ')), L('reopening an empty box while looking for the current token.', 'mevcut jetonu ararken boş bir kutuyu tekrar açmak.'))),
     h('div.tip', L('Use a fixed search path (e.g. left to right, top to bottom) and remember the token boxes as a shape. Boxes do not move, so let the path do the memory work.', 'Sabit bir arama yolu kullan (ör. soldan sağa, yukarıdan aşağı) ve jeton veren kutuları bir şekil olarak hatırla. Kutular yer değiştirmez, hafıza işini yol yapsın.'))),
   run(stage, cfg, api) {
+    api.onTimeUp = () => end(); // session timer (framework) ends the game at 0:00
     const clock = api.clock; const plan = { short: [3, 4], full: [3, 3, 4, 4, 6, 6, 8, 8], big: [6, 8, 10, 12] }[cfg.sizes]; let ri = 0, between = 0, within = 0;
     const round = () => {
-      if (ri >= plan.length) return end(); const n = plan[ri++];
+      if (ri >= plan.length || api.timeUp) return end(); const n = plan[ri++];
       const pos = []; while (pos.length < n) { const p = [R.int(6, 86), R.int(8, 80)]; if (pos.every((q) => Math.abs(q[0] - p[0]) > 13 || Math.abs(q[1] - p[1]) > 15)) pos.push(p); }
       const given = new Set(); let opened = new Set(); let tok = R.pick([...Array(n).keys()]);
       clear(stage); const hud = h('div.hud'); const drawHud = () => { clear(hud); hud.append(h('span', L('Round ', 'Tur '), h('b', `${ri}/${plan.length}`)), h('span', L('Tokens ', 'Jeton '), h('b', `${given.size}/${n}`)), h('span.sp'), h('span', L('Errors ', 'Hata '), h('b', String(between + within)))); };

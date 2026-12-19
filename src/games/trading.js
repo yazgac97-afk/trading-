@@ -93,7 +93,8 @@ export const tradingGame = {
         const submitQ = (timeout) => {
           let b = Math.round(num(bi.value)), a = Math.round(num(ai.value));
           if (timeout && !(isFinite(b) && isFinite(a))) { st.myQuote = null; afterQuote(); return; }
-          if (!isFinite(b) || !isFinite(a) || a - b < cfg.minS || a - b > cfg.maxS) { msg.textContent = L('Spread must be between min and max.', 'Spread min ile maks arasında olmalı.'); flash(ai, 'bad'); return; }
+          if (!isFinite(b) || !isFinite(a)) { msg.textContent = L('Type a bid and an ask first (e.g. 28 and 32).', 'Önce alış ve satış fiyatı yaz (ör. 28 ve 32).'); flash(isFinite(b) ? ai : bi, 'bad'); return; }
+          if (a - b < cfg.minS || a - b > cfg.maxS) { msg.textContent = L(`Spread must be between ${cfg.minS} and ${cfg.maxS}.`, `Spread ${cfg.minS} ile ${cfg.maxS} arasında olmalı.`); flash(ai, 'bad'); return; }
           tb.stop(); st.myQuote = [b, a]; afterQuote();
         };
         box.appendChild(h('div.row', bi, h('span.dimc', '/'), ai, btn(L('Submit quote', 'Kotasyonu gönder'), () => submitQ(), 'pri')));

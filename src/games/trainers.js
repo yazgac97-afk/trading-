@@ -17,7 +17,7 @@ function makeTrainer(def) {
     id: def.id, mod: 'trading', icon: def.icon, name: def.name, blurb: def.blurb,
     scoreLabel: ['Drill / case score (%)', 'Drill / vaka puanı (%)'], scoreDp: 0,
     settings: [
-      { k: 'mode', l: ['Section', 'Bölüm'], t: 'seg', o: [{ v: 'learn', l: ['Learn (lessons)', 'Öğren (dersler)'] }, { v: 'drill', l: ['Drills', 'Drill\'ler'] }, { v: 'case', l: ['Timed case (8 screens)', 'Süreli vaka (8 ekran)'] }], def: 'learn' },
+      { k: 'mode', l: ['Section', 'Bölüm'], t: 'seg', o: [{ v: 'learn', l: ['Learn (lessons)', 'Öğren (dersler)'] }, { v: 'drill', l: ['Drills', 'Drill\'ler'] }, { v: 'case', l: ['Timed case (8 screens)', 'Süreli vaka (8 ekran)'] }], def: 'drill' },
       { k: 'n', l: ['Drill questions', 'Drill sorusu'], t: 'num', min: 5, max: 60, def: 12, show: (c) => c.mode === 'drill' },
       { k: 'sec', l: ['Seconds per case screen', 'Vaka ekranı başı saniye'], t: 'num', min: 20, max: 300, def: 75, show: (c) => c.mode === 'case' },
     ],

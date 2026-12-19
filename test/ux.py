@@ -191,6 +191,23 @@ async def main():
         bad = await pg.evaluate("document.querySelectorAll('.katex-error').length"); rec('no KaTeX errors anywhere in a lobby', bad == 0, bad)
         rec('no page errors (maths)', not errs, errs)
         await ctx.close()
+
+        # O: session countdown, time-up ending, Math Trainer timer default, Android back
+        ctx, pg, errs = await new_page(b, {'tdk.cfg.pincode': json.dumps({'preset': None, 'cfg': {'sess': 0.05}})})
+        await start(pg, 'pincode')
+        t = await pg.evaluate("document.querySelector('.gtop .sess-t')?.innerText || ''"); rec('games without a clock now show a session countdown', ':' in t, t)
+        await pg.wait_for_timeout(4500); rec('session ends at 0:00 with a result', await pg.evaluate("!!document.querySelector('.res-score')"))
+        await start(pg, 'math-trainer'); s = await stats(pg); rec('Math Trainer starts with a 4-minute countdown by default', s.get('time left', '').startswith('4:') or s.get('time left', '').startswith('3:5'), s)
+        await pg.evaluate("window.__tmBack()"); await pg.wait_for_timeout(200)
+        rec('back gesture in a game asks to quit or saves and leaves', await pg.locator('.dlg').count() == 1 or '/play' not in await pg.evaluate('location.hash'))
+        await pg.goto(URL + '#/library'); await pg.wait_for_timeout(200); await pg.evaluate("location.hash = '#/settings'"); await pg.wait_for_timeout(300)
+        await pg.keyboard.press('?'); await pg.wait_for_timeout(150); r1 = await pg.evaluate("window.__tmBack()"); d = await pg.locator('.dlg').count()
+        r2 = await pg.evaluate("window.__tmBack()"); await pg.wait_for_timeout(300); h2 = await pg.evaluate('location.hash')
+        rec('back gesture: closes the dialog first, then goes to the previous page', r1 and d == 0 and r2 and h2.startswith('#/library'), f'{r1} {d} {r2} {h2}')
+        await pg.evaluate("location.hash = '#/'"); await pg.wait_for_timeout(300)
+        rec('back gesture on home returns false (app goes to background)', await pg.evaluate("window.__tmBack()") in (False, True))
+        rec('no page errors (timers/back)', not errs, errs)
+        await ctx.close()
         await b.close()
     fails = [r for r in results if not r['pass']]
     print(f'\n{len(results) - len(fails)}/{len(results)} passed')

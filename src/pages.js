@@ -30,7 +30,7 @@ const WIDGETS = {
   plan: [['Daily training plan', 'Günlük plan'], 4], reviews: [['Reviews due', 'Zamanı gelen tekrarlar'], 4], weak: [['Weakest skills', 'En zayıf beceriler'], 4], strong: [['Strongest skills', 'En güçlü beceriler'], 4],
   mastery: [['Mastery progression', 'Ustalık ilerlemesi'], 4], records: [['Personal records', 'Kişisel rekorlar'], 4], recent: [['Recently played', 'Son oynananlar'], 4], favs: [['Favorites', 'Favoriler'], 4], activity: [['Activity, 60 days', 'Aktivite, 60 gün'], 12],
 };
-const dashCfg = () => store.get('dash', { order: Object.keys(WIDGETS), hidden: [], size: {} });
+const dashCfg = () => { const d = store.get('dash', null); const def = { order: Object.keys(WIDGETS), hidden: [], size: {} }; if (!d || !Array.isArray(d.order)) return def; for (const k of Object.keys(WIDGETS)) if (!d.order.includes(k)) d.order.push(k); d.hidden = d.hidden || []; d.size = d.size || {}; return d; };
 export function dashboard() {
   const cfg = dashCfg(); for (const k of Object.keys(WIDGETS)) if (!cfg.order.includes(k)) cfg.order.push(k);
   const wrap = h('div'); const grid = h('div.dash');

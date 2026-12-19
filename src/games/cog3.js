@@ -87,14 +87,15 @@ export const trustGame = {
   name: ['Trust Game', 'Güven Oyunu'],
   blurb: ['A game of cooperation: you and a rival seller price High or Low each round. Trust pays, betrayal pays more once, and the rival remembers.', 'İş birliği oyunu: sen ve rakip satıcı her tur Yüksek ya da Düşük fiyat verirsiniz. Güven kazandırır, ihanet bir kez daha çok kazandırır ve rakip unutmaz.'],
   scoreLabel: ['Points (vs always-High pair)', 'Puan (hep-Yüksek çifte göre)'], scoreDp: 0,
-  settings: [{ k: 'matches', l: ['Matches (different rivals)', 'Maç (farklı rakipler)'], t: 'num', min: 1, max: 8, def: 4 }],
+  settings: [{ k: 'matches', l: ['Matches (different rivals, max)', 'Maç (farklı rakipler, en çok)'], t: 'num', min: 1, max: 8, def: 8 }],
   howto: () => h('div', h('p', L('You and a rival seller each set a price every round without seeing the other\'s choice. Both High: 5 each. You Low while they stay High: you 10, they 0 (and the other way round). Both Low: 2 each. A match lasts about a dozen rounds; the exact length is hidden so the last round is not special.', 'Sen ve rakip satıcı her tur birbirinizin seçimini görmeden fiyat verirsiniz. İkiniz de Yüksek: 5\'er. Onlar Yüksek kalırken sen Düşük: sen 10, onlar 0 (tersi de geçerli). İkiniz de Düşük: 2\'şer. Bir maç yaklaşık bir düzine tur sürer. Kesin uzunluk gizlidir, son tur özel değildir.')),
     h('p', L('Each match is against a different rival style. The result compares your total with two sellers who always price High (5 per round) and shows your style: how you open, whether you hit back, whether you forgive, and whether you defect when trusted.', 'Her maç farklı bir rakip tarzına karşıdır. Sonuç toplamını hep Yüksek fiyat veren iki satıcıyla (tur başı 5) karşılaştırır ve tarzını gösterir: nasıl açtığın, karşılık verip vermediğin, affedip affetmediğin ve güvenildiğinde ihanet edip etmediğin.')),
     h('div.tip', L('Robust play against unknown rivals: open High, answer a Low with a Low once, then return to High when they do. Probe early only if you can afford a grudge for the rest of the match.', 'Bilinmeyen rakiplere karşı sağlam oyun: Yüksek aç, bir Düşük\'e bir kez Düşük ile karşılık ver, onlar dönünce Yüksek\'e dön. Erken yoklama sadece maçın geri kalanında kin tutulmasını kaldırabiliyorsan.'))),
   run(stage, cfg, api) {
+    api.onTimeUp = () => end(); // session timer (framework) ends the game at 0:00
     const clock = api.clock; const rivals = R.sample(RIVALS, cfg.matches); let mi = 0, total = 0, base = 0; const log = []; const style = { open: 0, defectAfterHH: [0, 0], forgive: [0, 0], lastLow: 0 };
     const match = () => {
-      if (mi >= rivals.length) return end(); const rv = rivals[mi++]; const len = R.int(10, 14); const my = [], op = []; let mine = 0, theirs = 0;
+      if (mi >= rivals.length || api.timeUp) return end(); const rv = rivals[mi++]; const len = R.int(10, 14); const my = [], op = []; let mine = 0, theirs = 0;
       const turn = () => {
         clear(stage); stage.append(h('div.hud', h('span', L('Match ', 'Maç '), h('b', `${mi}/${rivals.length}`)), h('span', L('Round ', 'Tur '), h('b', String(my.length + 1))), h('span.sp'), h('span', L('You ', 'Sen '), h('b', String(mine))), h('span', L('Rival ', 'Rakip '), h('b', String(theirs)))));
         stage.append(h('div', { style: { overflowX: 'auto', margin: '10px 0' } }, h('div.row', { style: { flexWrap: 'nowrap', gap: '4px' } }, my.map((m, i) => h('div.panel', { style: { margin: 0, padding: '4px 6px', textAlign: 'center', minWidth: '44px' } }, h('div.mono' + (m === 'H' ? '.good' : '.bad'), m), h('div.mono' + (op[i] === 'H' ? '.good' : '.bad'), op[i]))))));
@@ -135,15 +136,16 @@ export const hiddenRules = {
   name: ['Hidden Rules', 'Gizli Kurallar'],
   blurb: ['A rule-discovery game: four generators change an energy meter by rules you cannot see. Reach the target in as few clicks as you can, then name each rule.', 'Kural keşfi oyunu: dört jeneratör enerji göstergesini göremediğin kurallarla değiştirir. Hedefe en az tıkla ulaş, sonra her kuralı adlandır.'],
   scoreLabel: ['Points (max 100 per round)', 'Puan (tur başı maks 100)'], scoreDp: 0,
-  settings: [{ k: 'rounds', l: ['Rounds', 'Tur'], t: 'num', min: 1, max: 10, def: 4 }],
+  settings: [{ k: 'rounds', l: ['Rounds (max)', 'Tur (en çok)'], t: 'num', min: 1, max: 20, def: 12 }],
   howto: () => h('div', h('p', L('Each generator follows its own rule. Press them to find out how, and use the best ones to reach the target energy. Each generator\'s history of changes is shown under it. When the target is reached, name every rule from the list.', 'Her jeneratörün kendi kuralı var. Nasıl çalıştığını görmek için bas ve hedef enerjiye ulaşmak için en iyilerini kullan. Her jeneratörün değişim geçmişi altında görünür. Hedefe ulaşınca her kuralı listeden adlandır.')),
     h('ul', Object.keys(RULE_NAMES).map((k) => h('li', h('b', LL(RULE_NAMES[k])), ': ', LL(RULE_DESC[k])))),
     h('p', L('Each round scores up to 100: 60 for the rules you name right (15 each) and 40 for efficiency: fewest clicks that reach the target ÷ clicks you used. Not reaching the target gives no efficiency credit.', 'Her tur en fazla 100 puan: doğru adlandırdığın kurallar için 60 (her biri 15) ve verimlilik için 40: hedefe ulaşan en az tık ÷ senin kullandığın tık. Hedefe ulaşmazsan verimlilik puanı yok.')),
     h('div.tip', L('Spend two or three clicks per generator to identify it, then exploit: Growing gets better the more you use it; Fading and Gamble are best early; Alternating is worth it only in pairs.', 'Her jeneratöre iki üç tık harcayıp tanı, sonra kullan: Artan kullandıkça iyileşir. Azalan ve Kumar başta iyidir. Dönüşümlü sadece çift tıkta değer.'))),
   run(stage, cfg, api) {
+    api.onTimeUp = () => end(); // session timer (framework) ends the game at 0:00
     const clock = api.clock; let ri = 0, total = 0; const log = [];
     const round = () => {
-      if (ri >= cfg.rounds) return end(); ri++; const types = R.sample(Object.keys(RULE_NAMES), 4); const gens = types.map((t) => ({ ...makeRule(t), k: 0, hist: [] })); const target = R.int(15, 25) * 10;
+      if (ri >= cfg.rounds || api.timeUp) return end(); ri++; const types = R.sample(Object.keys(RULE_NAMES), 4); const gens = types.map((t) => ({ ...makeRule(t), k: 0, hist: [] })); const target = R.int(15, 25) * 10;
       // fewest clicks (knowing rules), gamble only before its first reset
       const cum = (gn, c) => { let s = 0; for (let k = 0; k < c; k++) { const v = gn.f(k); if (v === 'reset') return -Infinity; s += v; } return s; };
       let best = 99; const MX = 14; for (let a = 0; a <= MX; a++) for (let b = 0; b <= MX; b++) for (let c = 0; c <= MX; c++) for (let d = 0; d <= MX; d++) { const n = a + b + c + d; if (n >= best) continue; if (cum(gens[0], a) + cum(gens[1], b) + cum(gens[2], c) + cum(gens[3], d) >= target) best = n; }
@@ -172,16 +174,17 @@ export const buildPattern = {
   name: ['Build the Pattern', 'Deseni Kur'],
   blurb: ['A non-verbal reasoning game: three frames follow a rule, and you build the fourth yourself by setting the count, shading and turn of its shapes.', 'Sözsüz akıl yürütme: üç kare bir kurala uyar, dördüncüyü şekillerin sayısını, dolgusunu ve dönüşünü ayarlayarak sen kurarsın.'],
   scoreLabel: ['Score (%)', 'Puan (%)'], scoreDp: 0,
-  settings: [{ k: 'n', l: ['Items', 'Soru'], t: 'num', min: 3, max: 30, def: 10 }],
+  settings: [{ k: 'n', l: ['Items (max)', 'Soru (en çok)'], t: 'num', min: 3, max: 60, def: 40 }],
   howto: () => h('div', h('p', L('Work out what changes from one frame to the next (how many shapes, outline or filled, how far they are turned clockwise), then set the fourth frame.', 'Bir kareden diğerine neyin değiştiğini bul (kaç şekil, boş ya da dolu, saat yönünde ne kadar dönük), sonra dördüncü kareyi ayarla.')),
     h('p', L('Each item scores the share of its changing properties you built right; changing a property that should stay the same counts against you. A turn on a shape that looks the same turned (a circle or a square) is never marked wrong.', 'Her soru, değişen özelliklerden doğru kurduklarının oranıyla puanlanır. Sabit kalması gereken bir özelliği değiştirmek aleyhine sayılır. Döndüğünde aynı görünen şekillerdeki (daire, kare) dönüş asla yanlış sayılmaz.')),
     h('div.tip', L('Check one property at a time across all three frames: count first (write the differences: +1, +2, alternating…), then shading (constant or alternating), then turn (+90°, +180°).', 'Her seferinde tek özelliği üç karede kontrol et: önce sayı (farkları yaz: +1, +2, dönüşümlü…), sonra dolgu (sabit ya da dönüşümlü), sonra dönüş (+90°, +180°).'))),
   run(stage, cfg, api) {
+    api.onTimeUp = () => end(); // session timer (framework) ends the game at 0:00
     const clock = api.clock; let k = 0, sum = 0; const log = [];
     const frame = (st, size = 96) => { const f = h('div.panel', { style: { margin: 0, width: size + 'px', height: size + 'px', display: 'flex', flexWrap: 'wrap', alignContent: 'center', justifyContent: 'center', gap: '2px', padding: '4px' } });
       for (let i = 0; i < st.c; i++) f.appendChild(shapeSvg(st.shape, 'var(--tx)', st.c > 4 ? 24 : 30, st.fill, st.rot)); return f; };
     const next = () => {
-      if (k >= cfg.n) return end(); k++;
+      if (k >= cfg.n || api.timeUp) return end(); k++;
       const shape = R.pick(['triangle', 'arrow', 'triangle', 'arrow', 'square', 'circle']); const sym = shape === 'square' || shape === 'circle';
       const props = R.sample(['c', 'fill', 'rot'], R.int(1, sym ? 2 : 3)).filter((p) => !(sym && p === 'rot')); if (!props.length) props.push('c');
       const c0 = R.int(1, 3), dc = R.pick([1, 1, 2, -1]); const altC = R.chance(0.25);
@@ -202,7 +205,7 @@ export const buildPattern = {
         clear(ctrls); ctrls.append(h('div', sc === 1 ? h('span.good', L('Correct', 'Doğru')) : h('span.bad', L(`${Math.round(sc * 100)}%: the answer is shown on the right`, `%${Math.round(sc * 100)}: doğru cevap sağda`))), h('div.row', frame(cur, 80), h('span', '→'), frame(ans, 80)), h('div.note', L('Changing: ', 'Değişen: ') + props.map((p) => ({ c: L('count', 'sayı'), fill: L('shading', 'dolgu'), rot: L('turn', 'dönüş') })[p]).join(', ')), btn(L('Next', 'Sonraki'), next, 'pri')); };
       stage.append(row, ctrls); draw();
     };
-    const end = () => api.finish({ score: Math.round(100 * sum / cfg.n) });
+    const end = () => api.finish({ score: Math.round(100 * sum / Math.max(1, log.length)) });
     next();
   },
 };
@@ -267,13 +270,14 @@ export const pump = {
   name: ['Pump', 'Pompa'],
   blurb: ['The balloon risk game: pump for money, cash in before the pop, and learn the distribution. Measures risk appetite and how you adjust after losses.', 'Balon risk oyunu: para için pompala, patlamadan nakde çevir ve dağılımı öğren. Risk iştahını ve kayıp sonrası uyumunu ölçer.'],
   scoreLabel: ['Banked ($)', 'Kasaya giren ($)'], scoreDp: 2,
-  settings: [{ k: 'n', l: ['Balloons', 'Balon'], t: 'num', min: 5, max: 90, def: 30 }, { k: 'mode', l: ['Mode', 'Mod'], t: 'seg', o: [{ v: 'manual', l: ['Manual (10¢ a pump)', 'Manuel (pompa başı 10¢)'] }, { v: 'stakes', l: ['Stakes (varies per balloon)', 'Bahisli (balona göre değişir)'] }], def: 'manual' }],
+  settings: [{ k: 'n', l: ['Balloons (max)', 'Balon (en çok)'], t: 'num', min: 5, max: 150, def: 100 }, { k: 'mode', l: ['Mode', 'Mod'], t: 'seg', o: [{ v: 'manual', l: ['Manual (10¢ a pump)', 'Manuel (pompa başı 10¢)'] }, { v: 'stakes', l: ['Stakes (varies per balloon)', 'Bahisli (balona göre değişir)'] }], def: 'manual' }],
   howto: () => h('div', h('p', L('Every pump adds money to the balloon\'s round balance. Cash in to bank it, or keep pumping and risk the pop that wipes the round. Each balloon\'s breakpoint is drawn fairly from 1 to 128 pumps, so the pop chance rises with every pump: 1 in 128 at the first pump, 1 in 2 by pump 127.', 'Her pompa balonun tur bakiyesine para ekler. Kasaya koymak için nakde çevir ya da pompalamaya devam et ve turu silen patlamayı riske at. Her balonun patlama noktası 1 ile 128 pompa arasından adil çekilir, her pompada patlama şansı artar: ilk pompada 128\'de 1, 127. pompada 2\'de 1.')),
     h('div.tip', L('With a uniform breakpoint on 1–128 and a fixed value per pump, the expected banked amount v·n·(1 − n/128) peaks at n = 64 pumps. Most people stop far earlier, and pump less right after a pop: watch both in your results.', '1–128 arası düzgün dağılmış patlama noktası ve pompa başı sabit değerle, beklenen kazanç v·n·(1 − n/128), n = 64 pompada zirve yapar. Çoğu kişi çok daha erken durur ve patlamadan hemen sonra daha az pompalar: ikisini de sonuçlarında izle.'))),
   run(stage, cfg, api) {
+    api.onTimeUp = () => end(); // session timer (framework) ends the game at 0:00
     const clock = api.clock; let b = 0, bank = 0; const log = [];
     const next = () => {
-      if (b >= cfg.n) return end(); b++; const bp = R.int(1, 128); const val = cfg.mode === 'stakes' ? R.pick([0.05, 0.1, 0.25]) : 0.1; let p = 0, popped = false;
+      if (b >= cfg.n || api.timeUp) return end(); b++; const bp = R.int(1, 128); const val = cfg.mode === 'stakes' ? R.pick([0.05, 0.1, 0.25]) : 0.1; let p = 0, popped = false;
       clear(stage); const hud = h('div.hud'); const ball = h('div', { style: { width: '60px', height: '72px', borderRadius: '50% 50% 48% 48%', background: 'var(--red)', margin: '0 auto', transition: 'all .08s' } }); const info = h('div.center');
       const draw = () => { clear(hud); hud.append(h('span', L('Balloon ', 'Balon '), h('b', `${b}/${cfg.n}`)), h('span', L('Per pump ', 'Pompa başı '), h('b', money(val, 2))), h('span.sp'), h('span', L('Banked ', 'Kasada '), h('b', money(bank, 2)))); const s = 60 + p * 2.2; ball.style.width = s + 'px'; ball.style.height = s * 1.18 + 'px';
         clear(info); info.append(h('div.res-score', { style: { fontSize: '28px' } }, money(p * val, 2)), h('div.note', L(`${p} pumps`, `${p} pompa`))); };
@@ -295,18 +299,19 @@ export const skyline = {
   name: ['Skyline', 'Silüet'],
   blurb: ['A tower-rearrangement planning puzzle scored against a verified minimum move count, with no clock: pausing to plan before the first move is the skill.', 'Doğrulanmış minimum hamle sayısına göre puanlanan, süresiz bir kule düzenleme bulmacası: ilk hamleden önce durup plan yapmak asıl beceridir.'],
   scoreLabel: ['Efficiency (%)', 'Verimlilik (%)'], scoreDp: 0,
-  settings: [{ k: 'n', l: ['Levels', 'Seviye'], t: 'num', min: 3, max: 30, def: 10 }, { k: 'mode', l: ['Mode', 'Mod'], t: 'seg', o: [{ v: 'capped', l: ['Capped (3 / 2 / 1)', 'Sınırlı (3 / 2 / 1)'] }, { v: 'open', l: ['Open', 'Açık'] }], def: 'capped' }, { k: 'blocks', l: ['Floors', 'Kat'], t: 'num', min: 3, max: 5, def: 3 }],
+  settings: [{ k: 'n', l: ['Levels (max)', 'Seviye (en çok)'], t: 'num', min: 3, max: 40, def: 30 }, { k: 'mode', l: ['Mode', 'Mod'], t: 'seg', o: [{ v: 'capped', l: ['Capped (3 / 2 / 1)', 'Sınırlı (3 / 2 / 1)'] }, { v: 'open', l: ['Open', 'Açık'] }], def: 'capped' }, { k: 'blocks', l: ['Floors', 'Kat'], t: 'num', min: 3, max: 5, def: 3 }],
   howto: () => h('div', h('p', L('Recreate the target skyline by moving one floor at a time: click (or press 1–3) a tower to lift its top floor, then click a tower to place it. In Capped mode the towers hold at most 3, 2 and 1 floors.', 'Hedef silüeti her seferinde bir kat taşıyarak oluştur: bir kulenin en üst katını kaldırmak için tıkla (ya da 1–3), sonra yerleştirmek için bir kuleye tıkla. Sınırlı modda kuleler en fazla 3, 2 ve 1 kat alır.')),
     h('p', L('Each level scores minimum moves ÷ your moves. There is no clock. The time before your first move is recorded as planning time: planning the whole sequence first is the behaviour the test rewards.', 'Her seviye minimum hamle ÷ senin hamlen ile puanlanır. Süre yok. İlk hamleden önceki süre planlama süresi olarak kaydedilir: önce tüm diziyi planlamak, testin ödüllendirdiği davranıştır.')),
     h('div.tip', L('Work from the bottom of the target up: the bottom floor of each target tower must be placed first, so clear whatever sits on top of it.', 'Hedefe alttan yukarı çalış: her hedef kulenin alt katı önce yerleşmeli, üstündekileri temizle.'))),
   run(stage, cfg, api) {
+    api.onTimeUp = () => end(); // session timer (framework) ends the game at 0:00
     const clock = api.clock; const caps = cfg.mode === 'capped' ? [3, 2, 1] : [cfg.blocks, cfg.blocks, cfg.blocks]; const colors = ['var(--red)', 'var(--grn)', 'var(--blu)', 'var(--acc)', 'var(--pur)'].slice(0, cfg.blocks); const letters = 'RGBYP'.slice(0, cfg.blocks).split('');
     const moves = (s) => { const out = []; for (let i = 0; i < 3; i++) if (s[i].length) for (let j = 0; j < 3; j++) if (j !== i && s[j].length < caps[j]) { const t = s.map((p) => p.slice()); t[j].push(t[i].pop()); out.push(t); } return out; };
     const bfs = (start) => { const dist = new Map([[sk(start), 0]]); const q = [start]; const all = [start]; while (q.length) { const s = q.shift(); for (const t of moves(s)) { const kk = sk(t); if (!dist.has(kk)) { dist.set(kk, dist.get(sk(s)) + 1); q.push(t); all.push(t); } } } return { dist, all }; };
     const randState = () => { const s = [[], [], []]; for (const b of R.shuffle(letters)) { const opts = [0, 1, 2].filter((i) => s[i].length < caps[i]); s[R.pick(opts)].push(b); } return s; };
     let lv = 0, eff = 0, plans = []; const log = [];
     const next = () => {
-      if (lv >= cfg.n) return end(); lv++; const want = Math.min(2 + Math.floor(lv * 5 / cfg.n) + (cfg.blocks - 3), 8);
+      if (lv >= cfg.n || api.timeUp) return end(); lv++; const want = Math.min(2 + Math.floor(Math.min(lv, 10) * 5 / 10) + (cfg.blocks - 3), 8);
       let start, target, d; for (let t = 0; t < 200; t++) { start = randState(); const { dist, all } = bfs(start); const cands = all.filter((x) => dist.get(sk(x)) === want); if (cands.length) { target = R.pick(cands); d = want; break; } const mx = Math.max(...dist.values()); target = all.find((x) => dist.get(sk(x)) === mx); d = mx; }
       let cur = start.map((p) => p.slice()), held = null, used = 0; const t0 = performance.now(); let tFirst = null;
       clear(stage); const hud = h('div.hud'); const tgt = h('div'); const area = h('div'); const msg = h('div.center'); stage.append(hud, h('div.panel', h('div.panel-h', L('Target', 'Hedef')), tgt), h('div.note.center', L('Your towers: click or press 1–3 to lift, then again to place', 'Kulelerin: kaldırmak için tıkla ya da 1–3, yerleştirmek için tekrar')), area, msg, h('div.center', btn(L('Skip level', 'Seviyeyi geç'), () => finish(true), 'sm')));
@@ -319,7 +324,7 @@ export const skyline = {
         clear(msg); msg.append(h('div', skip ? h('span.bad', L('Skipped', 'Geçildi')) : h('span.good', L(`Done in ${used} (minimum ${d})`, `${used} hamlede bitti (minimum ${d})`))), btn(L('Next', 'Sonraki'), next, 'pri')); };
       clock.key((e) => { if (/^[1-3]$/.test(e.key)) click(+e.key - 1); }); draw();
     };
-    const end = () => api.finish({ score: Math.round(100 * eff / cfg.n), summary: table([L('Level', 'Seviye'), L('Minimum', 'Minimum'), L('Your moves', 'Hamlen'), L('Efficiency', 'Verimlilik'), L('Planning time', 'Planlama süresi')], log.map((x) => [String(x.lv), String(x.d), String(x.used), Math.round(100 * x.e) + '%', x.plan != null ? fmt(x.plan / 1000, 1) + 's' : '—']), 'nums') });
+    const end = () => api.finish({ score: Math.round(100 * eff / Math.max(1, log.length)), summary: table([L('Level', 'Seviye'), L('Minimum', 'Minimum'), L('Your moves', 'Hamlen'), L('Efficiency', 'Verimlilik'), L('Planning time', 'Planlama süresi')], log.map((x) => [String(x.lv), String(x.d), String(x.used), Math.round(100 * x.e) + '%', x.plan != null ? fmt(x.plan / 1000, 1) + 's' : '—']), 'nums') });
     next();
   },
 };
@@ -337,14 +342,15 @@ export const mysteryFigure = {
   name: ['Mystery Figure', 'Gizemli Figür'],
   blurb: ['A hidden-figure deduction game with count-only feedback and no clock: only attempts score, and the results show your gap to information-efficient play.', 'Sadece sayı geri bildirimli, süresiz gizli figür çıkarım oyunu: sadece deneme sayısı puanlanır, sonuç bilgi açısından verimli oyuna olan farkını gösterir.'],
   scoreLabel: ['Guesses (lower is better)', 'Tahmin (düşük iyi)'], scoreDp: 0, lowerBetter: true,
-  settings: [{ k: 'mode', l: ['Mode', 'Mod'], t: 'seg', o: [{ v: 'std', l: ['Standard', 'Standart'] }, { v: 'deep', l: ['Deep (more values)', 'Derin (daha çok değer)'] }], def: 'std' }, { k: 'rounds', l: ['Rounds', 'Tur'], t: 'num', min: 1, max: 10, def: 5 }],
+  settings: [{ k: 'mode', l: ['Mode', 'Mod'], t: 'seg', o: [{ v: 'std', l: ['Standard', 'Standart'] }, { v: 'deep', l: ['Deep (more values)', 'Derin (daha çok değer)'] }], def: 'std' }, { k: 'rounds', l: ['Rounds (max)', 'Tur (en çok)'], t: 'num', min: 1, max: 10, def: 10 }],
   howto: () => h('div', h('p', L('A figure is hidden. Build a guess from its attributes and submit: the only feedback is HOW MANY attributes matched, never which. Every count eliminates part of the possibilities. Rounds grow from 2 to 5 attributes.', 'Bir figür gizli. Özelliklerinden bir tahmin kur ve gönder: tek geri bildirim KAÇ özelliğin tuttuğudur, hangileri olduğu asla söylenmez. Her sayı olasılıkların bir kısmını eler. Turlar 2\'den 5 özelliğe büyür.')),
     h('p', L('Time never scores: only attempts do. The result compares your guesses with a solver that always picks the guess minimising the worst-case number of remaining candidates.', 'Süre asla puanlanmaz, sadece deneme sayısı. Sonuç, tahminlerini her zaman en kötü durumda kalan aday sayısını en aza indiren bir çözücüyle karşılaştırır.')),
     h('div.tip', L('Change one attribute at a time from a known baseline: the count moving up or down by one tells you exactly about that attribute. Keep a written list of what is still possible.', 'Bilinen bir temelden her seferinde tek özellik değiştir: sayının bir artması ya da azalması tam o özellik hakkında bilgi verir. Hâlâ mümkün olanları bir listede tut.'))),
   run(stage, cfg, api) {
+    api.onTimeUp = () => end(); // session timer (framework) ends the game at 0:00
     const plan = [2, 3, 3, 4, 5, 4, 5, 5, 5, 5].slice(0, cfg.rounds); let ri = 0, total = 0, solverTotal = 0; const log = [];
     const round = () => {
-      if (ri >= plan.length) return end(); const na = plan[ri++]; const attrs = ATTRS.slice(0, na).map((a) => ({ ...a, v: cfg.mode === 'deep' ? a.v : a.v.slice(0, Math.min(a.v.length, a.k === 'size' || a.k === 'border' ? 3 : 4)) }));
+      if (ri >= plan.length || api.timeUp) return end(); const na = plan[ri++]; const attrs = ATTRS.slice(0, na).map((a) => ({ ...a, v: cfg.mode === 'deep' ? a.v : a.v.slice(0, Math.min(a.v.length, a.k === 'size' || a.k === 'border' ? 3 : 4)) }));
       const all = []; const rec = (i, acc) => { if (i === attrs.length) { all.push(acc); return; } for (let j = 0; j < attrs[i].v.length; j++) rec(i + 1, [...acc, j]); }; rec(0, []);
       const secret = R.pick(all); const match = (a, b) => a.reduce((s, x, i) => s + (x === b[i] ? 1 : 0), 0);
       // solver (minimax)
@@ -390,7 +396,7 @@ export const inductive = {
   run(stage, cfg, api) {
     const clock = api.clock; let k = 0, c = 0; const log = [];
     const next = () => {
-      if (k >= cfg.n) return end(); k++;
+      if (k >= cfg.n || api.timeUp) return end(); k++;
       const shape = R.pick(['triangle', 'arrow', 'diamond', 'square']); const rules = R.sample(['pos', 'dots', 'rot', 'fill'], R.int(2, 3)); if (shape !== 'arrow' && shape !== 'triangle' && rules.includes('rot')) rules[rules.indexOf('rot')] = 'pos';
       const p0 = { pos: R.int(0, 7), dots: R.int(1, 3), rot: R.pick([0, 90, 180, 270]), fill: R.chance(0.5), shape };
       const dp = R.pick([1, 2, 3, -1]); const dotSeq = R.pick(['+1', '+2', 'alt']); const dr = R.pick([90, 180, 270]);

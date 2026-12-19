@@ -14712,7 +14712,7 @@
     return root2;
   }
   function mathifyAI(html) {
-    return html.replace(/\$\$([\s\S]+?)\$\$/g, (_, m) => texHTML(unesc(m), true)).replace(/\$(?!\d)([^$\n<]+?)\$/g, (_, m) => texHTML(unesc(m), false)).replace(/\\\[([\s\S]+?)\\\]/g, (_, m) => texHTML(unesc(m), true)).replace(/\\\(([\s\S]+?)\\\)/g, (_, m) => texHTML(unesc(m), false));
+    return html.replace(/\$\$([\s\S]+?)\$\$/g, (_, m) => texHTML(unesc(m), true)).replace(/\$([^$\n<]+?)\$/g, (all, m) => /^\d/.test(m) && !/[\\^_={}]/.test(m) ? all : texHTML(unesc(m), false)).replace(/\\\[([\s\S]+?)\\\]/g, (_, m) => texHTML(unesc(m), true)).replace(/\\\(([\s\S]+?)\\\)/g, (_, m) => texHTML(unesc(m), false));
   }
   function mathRuns(s2) {
     const out = [];
@@ -15701,7 +15701,7 @@ h1{font-size:20px;margin:6px 0 2px}h2{font-size:16px;margin:18px 0 8px;font-weig
 [data-theme=tt-light]{--hdr:#dde2e8}
 .panel-h{margin:-12px -12px 10px;padding:6px 12px;background:var(--hdr,var(--pn2));border-bottom:1px solid var(--bd);border-radius:var(--r) var(--r) 0 0}
 .mathi{font-family:var(--mono);background:var(--bg2);padding:0 4px;border-radius:3px}
-.ai-fab{position:fixed;right:16px;bottom:16px;z-index:60;width:52px;height:52px;border-radius:50%;border:1px solid var(--acc);background:var(--acc);color:#111;font:700 15px var(--mono);cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.45)}
+.ai-fab{position:fixed;right:16px;bottom:30px;z-index:60;width:52px;height:52px;border-radius:50%;border:1px solid var(--acc);background:var(--acc);color:#111;font:700 15px var(--mono);cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.45)}
 .ai-panel{position:fixed;right:0;top:0;bottom:0;width:min(440px,100vw);z-index:59;background:var(--pn);border-left:1px solid var(--bd2);display:none;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.4)}
 .ai-panel.on{display:flex}.ai-head{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--hdr,var(--pn2));border-bottom:1px solid var(--bd)}.ai-head .sp{flex:1}
 .ai-msgs{flex:1;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:8px}
@@ -15998,6 +15998,17 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
 [data-theme=tradermath] .hud{background:transparent;border:0;border-bottom:1px solid var(--bd);border-radius:0;color:var(--dim)}
 [data-theme=tradermath] .hud b{color:var(--tx)}
 [data-theme=tradermath] .card{border-radius:6px;box-shadow:0 1px 3px rgba(70,45,35,.12)}
+.sessbox{display:flex;align-items:baseline;gap:6px;margin-left:auto;margin-right:8px;font-size:12px}
+.sessbox .sess-t{font:600 18px var(--mono);font-variant-numeric:tabular-nums;color:var(--tx);min-width:52px;text-align:right}
+.sessbox.low .sess-t{color:var(--red)}
+.sessbar{height:4px;margin:2px 0 8px;background:var(--pn2);border:0;border-radius:999px;overflow:hidden}
+.sessbar .tb-fill{height:100%;background:var(--acc);transition:width .2s linear}
+.q-big:has(.mfrac){padding-bottom:16px}
+.main,.wrap{padding-bottom:84px}
+[data-theme=tradermath] .ai-fab{color:#fff;box-shadow:0 4px 14px rgba(120,20,5,.25)}
+.stage.qa-locked .opt{opacity:.55;pointer-events:none}
+.stage.qa-locked .opt.good,.stage.qa-locked .opt.ok,.stage.qa-locked .opt.bad,.stage.qa-locked .opt.sel{opacity:1}
+button:disabled{opacity:.45;cursor:not-allowed}
 `;
 
   // src/games/taker.js
@@ -16542,8 +16553,13 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
               afterQuote();
               return;
             }
-            if (!isFinite(b) || !isFinite(a) || a - b < cfg.minS || a - b > cfg.maxS) {
-              msg.textContent = L("Spread must be between min and max.", "Spread min ile maks arasında olmalı.");
+            if (!isFinite(b) || !isFinite(a)) {
+              msg.textContent = L("Type a bid and an ask first (e.g. 28 and 32).", "Önce alış ve satış fiyatı yaz (ör. 28 ve 32).");
+              flash(isFinite(b) ? ai : bi, "bad");
+              return;
+            }
+            if (a - b < cfg.minS || a - b > cfg.maxS) {
+              msg.textContent = L(`Spread must be between ${cfg.minS} and ${cfg.maxS}.`, `Spread ${cfg.minS} ile ${cfg.maxS} arasında olmalı.`);
               flash(ai, "bad");
               return;
             }
@@ -16794,6 +16810,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
           if (done) return;
           done = true;
           tb.stop();
+          stage.querySelectorAll("button.buy, button.sell, button.big").forEach((x) => x.disabled = true);
           const p = etfPnl(side, units, nav, bid, ask2, cfg.cost);
           my += p;
           const best = etfBest(nav, bid0, ask0, cfg.cost, units);
@@ -18350,7 +18367,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
       { k: "mode", l: ["Mode", "Mod"], t: "seg", o: [{ v: "repeat", l: ["Repeat", "Tekrar"] }, { v: "reverse", l: ["Reverse", "Ters"] }, { v: "sort", l: ["Sort", "Sırala"] }, { v: "mix", l: ["Mixed", "Karışık"] }], def: "repeat" },
       { k: "plan", l: ["Length plan", "Uzunluk planı"], t: "seg", o: [{ v: "adaptive", l: ["Adaptive", "Uyarlanır"] }, { v: "fixed", l: ["Fixed", "Sabit"] }], def: "adaptive" },
       { k: "len", l: ["Max / fixed length", "Maks / sabit uzunluk"], t: "num", min: 3, max: 12, def: 8 },
-      { k: "n", l: ["Sequences", "Dizi sayısı"], t: "num", min: 5, max: 60, def: 20 },
+      { k: "n", l: ["Sequences (max)", "Dizi sayısı (en çok)"], t: "num", min: 5, max: 200, def: 60 },
       { k: "speed", l: ["Flash per digit", "Rakam başı gösterim"], t: "num", min: 250, max: 1500, step: 50, def: 700, unit: ["ms", "ms"] }
     ],
     howto: () => h(
@@ -18361,12 +18378,13 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
       h("div.tip", L('Chunk: hear 7 digits as 3-2-2 ("481 · 92 · 57"). For Reverse, read your chunks backwards; for Sort, keep a mental tally of how many of each digit you saw.', 'Gruplara böl: 7 rakamı 3-2-2 diye duy ("481 · 92 · 57"). Ters modda grupları sondan oku. Sırala modunda her rakamdan kaç tane gördüğünü aklında say.'))
     ),
     run(stage, cfg, api) {
+      api.onTimeUp = () => end();
       const clock = api.clock;
       let len = cfg.plan === "fixed" ? cfg.len : Math.min(5, cfg.len);
       let k = 0, pts = 0, maxOk = 0;
       const log = [];
       const round = async () => {
-        if (k >= cfg.n) return end();
+        if (k >= cfg.n || api.timeUp) return end();
         k++;
         const mode2 = cfg.mode === "mix" ? R.pick(["repeat", "reverse", "sort"]) : cfg.mode;
         const seq = Array.from({ length: len }, () => R.int(0, 9));
@@ -18491,7 +18509,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
       let k = 0, c = 0, wrong = 0, to = 0;
       const [w0, w1] = cfg.mode === "std" ? [6, 3.5] : [5, 2];
       const next = () => {
-        if (k >= cfg.n) return end();
+        if (k >= cfg.n || api.timeUp) return end();
         k++;
         const prog = (k - 1) / Math.max(1, cfg.n - 1);
         const win = w0 + (w1 - w0) * prog;
@@ -18540,7 +18558,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
     settings: [
       { k: "mode", l: ["Mode", "Mod"], t: "seg", o: [{ v: "std", l: ["Standard", "Standart"] }, { v: "seq", l: ["Sequential", "Sıralı gösterim"] }, { v: "order", l: ["In order", "Sırayla"] }], def: "std" },
       { k: "size", l: ["Grid size", "Izgara boyutu"], t: "seg", o: [{ v: 4, l: ["4×4", "4×4"] }, { v: 5, l: ["5×5", "5×5"] }, { v: 6, l: ["6×6", "6×6"] }], def: 5 },
-      { k: "n", l: ["Rounds", "Tur"], t: "num", min: 5, max: 60, def: 20 },
+      { k: "n", l: ["Rounds (max)", "Tur (en çok)"], t: "num", min: 5, max: 200, def: 60 },
       { k: "start", l: ["Starting pattern size", "Başlangıç desen boyu"], t: "num", min: 2, max: 10, def: 3 }
     ],
     howto: () => h(
@@ -18550,11 +18568,12 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
       h("div.tip", L('Group the cells into a shape (an L, a diagonal, a box). Ignore red cells while they flash: label them "not mine" instead of memorising them.', 'Hücreleri bir şekle grupla (L, çapraz, kutu). Kırmızılar yanarken onları ezberleme, "benim değil" diye etiketle.'))
     ),
     run(stage, cfg, api) {
+      api.onTimeUp = () => end();
       const clock = api.clock;
       const N = cfg.size;
-      let size = cfg.start, streak = 0, k = 0, best = 0, good = 0;
+      let size = cfg.start, streak = 0, k = 0, best = 0, good = 0, done = 0;
       const round = async () => {
-        if (k >= cfg.n) return end();
+        if (k >= cfg.n || api.timeUp) return end();
         k++;
         size = Math.min(size, N * N - 3);
         const cells = R.sample([...Array(N * N).keys()], size + 3);
@@ -18603,6 +18622,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
               if (!got.includes(p)) col(p, "rgba(78,163,255,.35)");
             });
             if (bad) col(i, "var(--red)");
+            done++;
             if (ok) {
               good++;
               best = Math.max(best, size);
@@ -18621,7 +18641,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
           }
         });
       };
-      const end = () => api.finish({ score: best, summary: h("div.row", { style: { justifyContent: "center", gap: "18px" } }, stat(L("Correct rounds", "Doğru tur"), `${good}/${cfg.n}`, "g"), stat(L("Final size", "Son boyut"), String(size))) });
+      const end = () => api.finish({ score: best, summary: h("div.row", { style: { justifyContent: "center", gap: "18px" } }, stat(L("Correct rounds", "Doğru tur"), `${good}/${done}`, "g"), stat(L("Final size", "Son boyut"), String(size))) });
       round();
     }
   };
@@ -18659,7 +18679,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
     scoreLabel: ["Balanced accuracy (%)", "Dengeli isabet (%)"],
     scoreDp: 0,
     settings: [
-      { k: "n", l: ["Stimuli", "Uyaran"], t: "num", min: 20, max: 200, def: 60 },
+      { k: "n", l: ["Stimuli (max)", "Uyaran (en çok)"], t: "num", min: 20, max: 600, def: 300 },
       { k: "switching", l: ["Switching mode (rule changes 8 in 10)", "Değişim modu (kural 10'da 8 değişir)"], t: "bool", def: false }
     ],
     howto: () => h(
@@ -18670,6 +18690,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
       h("div.tip", L("Read the cue every time. A red square is a target after COLOUR but not after SHAPE; that flip is where errors happen.", "İpucunu her seferinde oku. Kırmızı kare RENK sonrası hedeftir ama ŞEKİL sonrası değildir. Hatalar bu dönüşte olur."))
     ),
     run(stage, cfg, api) {
+      api.onTimeUp = () => end();
       const clock = api.clock;
       let k = 0, deadline = 900, streak = 0;
       let rule = "colour";
@@ -18682,7 +18703,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
       const fb = h("div", { style: { height: "24px" } });
       stage.append(hud, h("div.center", { style: { marginTop: "30px" } }, cue, box2, fb, btn(L("Fire (Space)", "Ateş (Boşluk)"), () => press(), "pri big")));
       const next = async () => {
-        if (k >= cfg.n) return end();
+        if (k >= cfg.n || api.timeUp) return end();
         k++;
         clear(hud);
         hud.append(h("span", L("Stimulus ", "Uyaran "), h("b", `${k}/${cfg.n}`)), h("span", L("Window ", "Pencere "), h("b", deadline + "ms")));
@@ -18769,7 +18790,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
     blurb: ["Forecast Sun or Rain from symbols that each point to one outcome with fixed odds; scored on the forecast, not the luck.", "Her biri sabit olasılıkla bir sonuca işaret eden sembollerden Güneş ya da Yağmur tahmin et. Puan şansa değil tahmine göre."],
     scoreLabel: ["Optimal forecasts (%)", "Doğru yöndeki tahmin (%)"],
     scoreDp: 0,
-    settings: [{ k: "n", l: ["Forecasts", "Tahmin"], t: "num", min: 20, max: 200, def: 40 }],
+    settings: [{ k: "n", l: ["Forecasts (max)", "Tahmin (en çok)"], t: "num", min: 20, max: 400, def: 200 }],
     howto: () => h(
       "div",
       h("p", L("Each trial shows one, two or three of four symbols; forecast Sun or Rain. Each symbol points to one outcome with a fixed probability (e.g. 80% or 60%), and you learn which from feedback alone. Symbol meanings are re-drawn every session.", "Her denemede dört sembolden bir, iki ya da üçü görünür. Güneş ya da Yağmur tahmin et. Her sembol sabit bir olasılıkla bir sonuca işaret eder (ör. %80 ya da %60). Hangisi olduğunu sadece geri bildirimden öğrenirsin. Anlamlar her oturumda yeniden çekilir.")),
@@ -18777,12 +18798,13 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
       h("div.tip", L("Avoid win-stay / lose-shift: one wrong forecast says almost nothing. Keep a tally per symbol and combine them: two symbols pointing the same way make the outcome more likely than either alone.", "Kazanınca-kal / kaybedince-değiştir yapma: tek yanlış tahmin neredeyse hiçbir şey söylemez. Her sembol için sayım tut ve birleştir: aynı yönü gösteren iki sembol, tek başına her birinden daha güçlüdür."))
     ),
     run(stage, cfg, api) {
+      api.onTimeUp = () => end();
       const clock = api.clock;
       const probs = R.shuffle([0.8, 0.6, 0.4, 0.2]);
       const lo = (p) => Math.log(p / (1 - p));
-      let k = 0, opt = 0, right = 0;
+      let k = 0, opt = 0, right = 0, answered = 0;
       const next = () => {
-        if (k >= cfg.n) return end();
+        if (k >= cfg.n || api.timeUp) return end();
         k++;
         const m = R.int(1, 3);
         const set = R.sample([0, 1, 2, 3], m).sort();
@@ -18795,6 +18817,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
         const pick = (s2) => {
           if (fb.dataset.d) return;
           fb.dataset.d = 1;
+          answered++;
           const best = pSun >= 0.5;
           if (s2 === "sun" === best) opt++;
           if (s2 === "sun" === sun) right++;
@@ -18809,9 +18832,9 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
           else if (x === "r" || x === "y" || e.key === "ArrowRight") pick("rain");
         });
       };
-      const end = () => api.finish({ score: Math.round(100 * opt / cfg.n), summary: h(
+      const end = () => api.finish({ score: Math.round(100 * opt / Math.max(1, answered)), summary: h(
         "div",
-        h("div.row", { style: { justifyContent: "center", gap: "18px" } }, stat(L("Outcomes called right", "Doğru bilinen sonuç"), Math.round(100 * right / cfg.n) + "%")),
+        h("div.row", { style: { justifyContent: "center", gap: "18px" } }, stat(L("Outcomes called right", "Doğru bilinen sonuç"), Math.round(100 * right / Math.max(1, answered)) + "%")),
         h("div.center", { style: { marginTop: "8px" } }, h("div.dimc", L("The hidden rules this session (P(Sun) when the symbol appears):", "Bu oturumun gizli kuralları (sembol varken P(Güneş)):")), h("div.row", [0, 1, 2, 3].map((i) => h("span.chip", `${SYMS[i]} ${Math.round(probs[i] * 100)}%`))))
       ) });
       next();
@@ -18838,11 +18861,12 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
       h("div.tip", L("Use a fixed search path (e.g. left to right, top to bottom) and remember the token boxes as a shape. Boxes do not move, so let the path do the memory work.", "Sabit bir arama yolu kullan (ör. soldan sağa, yukarıdan aşağı) ve jeton veren kutuları bir şekil olarak hatırla. Kutular yer değiştirmez, hafıza işini yol yapsın."))
     ),
     run(stage, cfg, api) {
+      api.onTimeUp = () => end();
       const clock = api.clock;
       const plan2 = { short: [3, 4], full: [3, 3, 4, 4, 6, 6, 8, 8], big: [6, 8, 10, 12] }[cfg.sizes];
       let ri = 0, between = 0, within = 0;
       const round = () => {
-        if (ri >= plan2.length) return end();
+        if (ri >= plan2.length || api.timeUp) return end();
         const n = plan2[ri++];
         const pos = [];
         while (pos.length < n) {
@@ -18939,7 +18963,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
     scoreLabel: ["Hits", "İsabet"],
     scoreDp: 0,
     settings: [
-      { k: "n", l: ["Balls", "Top"], t: "num", min: 10, max: 80, def: 30 },
+      { k: "n", l: ["Balls (max)", "Top (en çok)"], t: "num", min: 10, max: 300, def: 120 },
       { k: "occ", l: ["Occluded (barrier hides the end of the path)", "Kapalı (bariyer yolun sonunu gizler)"], t: "bool", def: false }
     ],
     howto: () => h(
@@ -18949,6 +18973,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
       h("div.tip", L("Pick the cannon whose crossing point is nearest first: short flights forgive timing errors. Late shots are the usual mistake: firing when the ball reaches the point is already too late.", "Önce kesişim noktası en yakın topu seç: kısa uçuş zamanlama hatasını affeder. Olağan hata geç atıştır: top noktaya ulaştığında ateş etmek zaten geçtir."))
     ),
     run(stage, cfg, api) {
+      api.onTimeUp = () => end();
       const clock = api.clock;
       const W2 = 760, H = 460;
       clear(stage);
@@ -18970,7 +18995,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
       let level = 1, streak = 0, k = 0, hits = 0, ball = null, shots = [], errs = [];
       const spd = () => 110 + level * 22, shotSpd = 520, win = () => Math.max(35, 130 - level * 12);
       const spawn = () => {
-        if (k >= cfg.n) return end();
+        if (k >= cfg.n || api.timeUp) return end();
         k++;
         ball = { lane: R.int(0, 3), t0: performance.now(), done: false };
         draw2();
@@ -19095,7 +19120,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
       const end = () => {
         const e = errs.filter((x) => isFinite(x));
         const bias = e.length ? e.reduce((a, b) => a + b, 0) / e.length : NaN;
-        api.finish({ score: hits, scoreText: `${hits}/${cfg.n}`, summary: h("div.row", { style: { justifyContent: "center", gap: "18px" } }, stat(L("Top level", "En yüksek seviye"), String(level), "a"), stat(L("Timing bias", "Zamanlama sapması"), isFinite(bias) ? Math.round(bias) + " ms" : "–"), stat(L("No-shots", "Atışsız"), String(errs.filter((x) => !isFinite(x)).length))) });
+        api.finish({ score: hits, scoreText: `${hits}/${Math.max(0, k - (ball && !ball.done ? 1 : 0))}`, summary: h("div.row", { style: { justifyContent: "center", gap: "18px" } }, stat(L("Top level", "En yüksek seviye"), String(level), "a"), stat(L("Timing bias", "Zamanlama sapması"), isFinite(bias) ? Math.round(bias) + " ms" : "–"), stat(L("No-shots", "Atışsız"), String(errs.filter((x) => !isFinite(x)).length))) });
       };
       clock.after(600, spawn);
     }
@@ -19937,6 +19962,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
         R.seed(res.seed);
         lastSeed = res.seed;
       }
+      stage.classList.remove("qa-locked");
       Q = gen(st.k);
       done = false;
       sel2 = -1;
@@ -20023,6 +20049,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
     const fin = (ok, given, tmo) => {
       done = true;
       clearTimeout(inactT);
+      stage.classList.add("qa-locked");
       const rt = performance.now() - tQ - qPause0;
       if (ok === null) {
         st.sk++;
@@ -20522,7 +20549,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
       } }
     ],
     demo: /* @__PURE__ */ (() => {
-      const frame2 = (t, { dim, mark, note, key: key2, delta, score }) => ({ show: () => h("div", score ? h("div.hud", h("span", L("Score ", "Puan ")), h("b", score)) : null, h("div.center", { style: { padding: "8px 0", minHeight: "110px", display: "flex", justifyContent: "center", alignItems: "center" } }, t ? rcStim(t, { dim, hl: dim }) : h("div.dimc", "·")), t ? rcButtons(t.m, PAIR, null, mark) : null), note, key: key2, delta });
+      const frame2 = (t, { dim, mark, note: note2, key: key2, delta, score }) => ({ show: () => h("div", score ? h("div.hud", h("span", L("Score ", "Puan ")), h("b", score)) : null, h("div.center", { style: { padding: "8px 0", minHeight: "110px", display: "flex", justifyContent: "center", alignItems: "center" } }, t ? rcStim(t, { dim, hl: dim }) : h("div.dimc", "·")), t ? rcButtons(t.m, PAIR, null, mark) : null), note: note2, key: key2, delta });
       const run = (list) => {
         const out = [];
         let sc = 0;
@@ -21911,16 +21938,16 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
     const steps = h("div.tut-steps");
     const box2 = h("div.tut-box");
     const ctrl = h("div.row.tut-ctrl");
-    const note = h("div.tut-note");
+    const note2 = h("div.tut-note");
     const persist = () => store.set("tut." + g.id, st);
     const ctl = { pass: (k = i) => {
       st.passed[k] = true;
       persist();
       drawSteps();
     }, note: (x) => {
-      clear(note);
-      if (x) note.append(x instanceof Node ? x : T2(x));
-      mathify(note);
+      clear(note2);
+      if (x) note2.append(x instanceof Node ? x : T2(x));
+      mathify(note2);
     }, ready: (pct2) => {
       st.ready = pct2;
       st.attempts = (st.attempts || 0) + 1;
@@ -21956,7 +21983,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
         D4.render();
       }, "sm"), btn(L("Start actual game ▶", "Gerçek oyunu başlat ▶"), () => D4.startOfficial(g), "sm acc"));
     };
-    root2.append(steps, box2, note, ctrl);
+    root2.append(steps, box2, note2, ctrl);
     goStep(i);
     root2.appendChild(h("div.note", L("Tutorial answers are stored separately and never count in your official statistics.", "Eğitim cevapları ayrı saklanır ve resmi istatistiklerine hiç girmez.")));
     return root2;
@@ -23189,8 +23216,8 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
       { k: "bMax", l: ["Second number max", "İkinci sayı maks"], t: "num", min: 1, max: 99999, def: 19, show: (c) => c.custom },
       { k: "noTriv", l: ["Exclude ×0, ×1, ×10 and ÷1", "×0, ×1, ×10 ve ÷1 hariç"], t: "bool", def: true },
       { k: "expl", l: ["Show shortcut after a wrong answer", "Yanlış cevaptan sonra kısayolu göster"], t: "bool", def: true },
-      { k: "n", l: ["Questions", "Soru"], t: "num", min: 10, max: 500, def: 60 },
-      { k: "min", l: ["Time limit in minutes (0 = until all questions are answered)", "Süre sınırı, dakika (0 = tüm sorular bitene kadar)"], t: "num", min: 0, max: 60, def: 0 },
+      { k: "min", l: ["Timer in minutes (0 = no timer, play until the questions run out)", "Süre, dakika (0 = süre yok, sorular bitene kadar)"], t: "num", min: 0, max: 60, def: 4 },
+      { k: "n", l: ["Questions (max)", "Soru (en çok)"], t: "num", min: 10, max: 500, def: 500 },
       { k: "perQ", l: ["Seconds per question (0 = none)", "Soru başı saniye (0 = yok)"], t: "num", min: 0, max: 60, def: 0 },
       { k: "adaptive", l: ["Adaptive difficulty (off = level locked)", "Uyarlanır zorluk (kapalı = seviye kilitli)"], t: "bool", def: false }
     ],
@@ -23821,8 +23848,8 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
       { k: "task", l: ["Task", "Görev"], t: "seg", o: [{ v: "yn", l: ["Divisible? (Y/N)", "Bölünür mü? (E/H)"] }, { v: "quot", l: ["Find the quotient", "Bölümü bul"] }], def: "yn" },
       { k: "divs", l: ["Divisors", "Bölenler"], t: "multi", o: Array.from({ length: 19 }, (_, i) => ({ v: i + 2, l: [String(i + 2), String(i + 2)] })), def: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
       { k: "digits", l: ["Digits in the number", "Sayının basamak sayısı"], t: "num", min: 2, max: 7, def: 4 },
-      { k: "n", l: ["Questions", "Soru"], t: "num", min: 5, max: 300, def: 40 },
-      { k: "min", l: ["Time limit (min, 0 = none)", "Süre sınırı (dk, 0 = yok)"], t: "num", min: 0, max: 60, def: 0 },
+      { k: "min", l: ["Timer in minutes (0 = none)", "Süre, dakika (0 = yok)"], t: "num", min: 0, max: 60, def: 3 },
+      { k: "n", l: ["Questions (max)", "Soru (en çok)"], t: "num", min: 5, max: 500, def: 500 },
       { k: "adaptive", l: ["Adaptive difficulty (off = level locked)", "Uyarlanır zorluk (kapalı = seviye kilitli)"], t: "bool", def: false }
     ],
     howto: () => h(
@@ -23893,7 +23920,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
       scoreLabel: ["Drill / case score (%)", "Drill / vaka puanı (%)"],
       scoreDp: 0,
       settings: [
-        { k: "mode", l: ["Section", "Bölüm"], t: "seg", o: [{ v: "learn", l: ["Learn (lessons)", "Öğren (dersler)"] }, { v: "drill", l: ["Drills", "Drill'ler"] }, { v: "case", l: ["Timed case (8 screens)", "Süreli vaka (8 ekran)"] }], def: "learn" },
+        { k: "mode", l: ["Section", "Bölüm"], t: "seg", o: [{ v: "learn", l: ["Learn (lessons)", "Öğren (dersler)"] }, { v: "drill", l: ["Drills", "Drill'ler"] }, { v: "case", l: ["Timed case (8 screens)", "Süreli vaka (8 ekran)"] }], def: "drill" },
         { k: "n", l: ["Drill questions", "Drill sorusu"], t: "num", min: 5, max: 60, def: 12, show: (c) => c.mode === "drill" },
         { k: "sec", l: ["Seconds per case screen", "Vaka ekranı başı saniye"], t: "num", min: 20, max: 300, def: 75, show: (c) => c.mode === "case" }
       ],
@@ -24876,7 +24903,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
     blurb: ["A game of cooperation: you and a rival seller price High or Low each round. Trust pays, betrayal pays more once, and the rival remembers.", "İş birliği oyunu: sen ve rakip satıcı her tur Yüksek ya da Düşük fiyat verirsiniz. Güven kazandırır, ihanet bir kez daha çok kazandırır ve rakip unutmaz."],
     scoreLabel: ["Points (vs always-High pair)", "Puan (hep-Yüksek çifte göre)"],
     scoreDp: 0,
-    settings: [{ k: "matches", l: ["Matches (different rivals)", "Maç (farklı rakipler)"], t: "num", min: 1, max: 8, def: 4 }],
+    settings: [{ k: "matches", l: ["Matches (different rivals, max)", "Maç (farklı rakipler, en çok)"], t: "num", min: 1, max: 8, def: 8 }],
     howto: () => h(
       "div",
       h("p", L("You and a rival seller each set a price every round without seeing the other's choice. Both High: 5 each. You Low while they stay High: you 10, they 0 (and the other way round). Both Low: 2 each. A match lasts about a dozen rounds; the exact length is hidden so the last round is not special.", "Sen ve rakip satıcı her tur birbirinizin seçimini görmeden fiyat verirsiniz. İkiniz de Yüksek: 5'er. Onlar Yüksek kalırken sen Düşük: sen 10, onlar 0 (tersi de geçerli). İkiniz de Düşük: 2'şer. Bir maç yaklaşık bir düzine tur sürer. Kesin uzunluk gizlidir, son tur özel değildir.")),
@@ -24884,13 +24911,14 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
       h("div.tip", L("Robust play against unknown rivals: open High, answer a Low with a Low once, then return to High when they do. Probe early only if you can afford a grudge for the rest of the match.", "Bilinmeyen rakiplere karşı sağlam oyun: Yüksek aç, bir Düşük'e bir kez Düşük ile karşılık ver, onlar dönünce Yüksek'e dön. Erken yoklama sadece maçın geri kalanında kin tutulmasını kaldırabiliyorsan."))
     ),
     run(stage, cfg, api) {
+      api.onTimeUp = () => end();
       const clock = api.clock;
       const rivals = R.sample(RIVALS, cfg.matches);
       let mi = 0, total = 0, base = 0;
       const log = [];
       const style = { open: 0, defectAfterHH: [0, 0], forgive: [0, 0], lastLow: 0 };
       const match = () => {
-        if (mi >= rivals.length) return end();
+        if (mi >= rivals.length || api.timeUp) return end();
         const rv = rivals[mi++];
         const len = R.int(10, 14);
         const my = [], op2 = [];
@@ -24988,7 +25016,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
     blurb: ["A rule-discovery game: four generators change an energy meter by rules you cannot see. Reach the target in as few clicks as you can, then name each rule.", "Kural keşfi oyunu: dört jeneratör enerji göstergesini göremediğin kurallarla değiştirir. Hedefe en az tıkla ulaş, sonra her kuralı adlandır."],
     scoreLabel: ["Points (max 100 per round)", "Puan (tur başı maks 100)"],
     scoreDp: 0,
-    settings: [{ k: "rounds", l: ["Rounds", "Tur"], t: "num", min: 1, max: 10, def: 4 }],
+    settings: [{ k: "rounds", l: ["Rounds (max)", "Tur (en çok)"], t: "num", min: 1, max: 20, def: 12 }],
     howto: () => h(
       "div",
       h("p", L("Each generator follows its own rule. Press them to find out how, and use the best ones to reach the target energy. Each generator's history of changes is shown under it. When the target is reached, name every rule from the list.", "Her jeneratörün kendi kuralı var. Nasıl çalıştığını görmek için bas ve hedef enerjiye ulaşmak için en iyilerini kullan. Her jeneratörün değişim geçmişi altında görünür. Hedefe ulaşınca her kuralı listeden adlandır.")),
@@ -24997,11 +25025,12 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
       h("div.tip", L("Spend two or three clicks per generator to identify it, then exploit: Growing gets better the more you use it; Fading and Gamble are best early; Alternating is worth it only in pairs.", "Her jeneratöre iki üç tık harcayıp tanı, sonra kullan: Artan kullandıkça iyileşir. Azalan ve Kumar başta iyidir. Dönüşümlü sadece çift tıkta değer."))
     ),
     run(stage, cfg, api) {
+      api.onTimeUp = () => end();
       const clock = api.clock;
       let ri = 0, total = 0;
       const log = [];
       const round = () => {
-        if (ri >= cfg.rounds) return end();
+        if (ri >= cfg.rounds || api.timeUp) return end();
         ri++;
         const types = R.sample(Object.keys(RULE_NAMES), 4);
         const gens = types.map((t) => ({ ...makeRule(t), k: 0, hist: [] }));
@@ -25087,7 +25116,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
     blurb: ["A non-verbal reasoning game: three frames follow a rule, and you build the fourth yourself by setting the count, shading and turn of its shapes.", "Sözsüz akıl yürütme: üç kare bir kurala uyar, dördüncüyü şekillerin sayısını, dolgusunu ve dönüşünü ayarlayarak sen kurarsın."],
     scoreLabel: ["Score (%)", "Puan (%)"],
     scoreDp: 0,
-    settings: [{ k: "n", l: ["Items", "Soru"], t: "num", min: 3, max: 30, def: 10 }],
+    settings: [{ k: "n", l: ["Items (max)", "Soru (en çok)"], t: "num", min: 3, max: 60, def: 40 }],
     howto: () => h(
       "div",
       h("p", L("Work out what changes from one frame to the next (how many shapes, outline or filled, how far they are turned clockwise), then set the fourth frame.", "Bir kareden diğerine neyin değiştiğini bul (kaç şekil, boş ya da dolu, saat yönünde ne kadar dönük), sonra dördüncü kareyi ayarla.")),
@@ -25095,6 +25124,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
       h("div.tip", L("Check one property at a time across all three frames: count first (write the differences: +1, +2, alternating…), then shading (constant or alternating), then turn (+90°, +180°).", "Her seferinde tek özelliği üç karede kontrol et: önce sayı (farkları yaz: +1, +2, dönüşümlü…), sonra dolgu (sabit ya da dönüşümlü), sonra dönüş (+90°, +180°)."))
     ),
     run(stage, cfg, api) {
+      api.onTimeUp = () => end();
       const clock = api.clock;
       let k = 0, sum = 0;
       const log = [];
@@ -25104,7 +25134,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
         return f;
       };
       const next = () => {
-        if (k >= cfg.n) return end();
+        if (k >= cfg.n || api.timeUp) return end();
         k++;
         const shape = R.pick(["triangle", "arrow", "triangle", "arrow", "square", "circle"]);
         const sym = shape === "square" || shape === "circle";
@@ -25163,7 +25193,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
         stage.append(row, ctrls);
         draw2();
       };
-      const end = () => api.finish({ score: Math.round(100 * sum / cfg.n) });
+      const end = () => api.finish({ score: Math.round(100 * sum / Math.max(1, log.length)) });
       next();
     }
   };
@@ -25339,18 +25369,19 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
     blurb: ["The balloon risk game: pump for money, cash in before the pop, and learn the distribution. Measures risk appetite and how you adjust after losses.", "Balon risk oyunu: para için pompala, patlamadan nakde çevir ve dağılımı öğren. Risk iştahını ve kayıp sonrası uyumunu ölçer."],
     scoreLabel: ["Banked ($)", "Kasaya giren ($)"],
     scoreDp: 2,
-    settings: [{ k: "n", l: ["Balloons", "Balon"], t: "num", min: 5, max: 90, def: 30 }, { k: "mode", l: ["Mode", "Mod"], t: "seg", o: [{ v: "manual", l: ["Manual (10¢ a pump)", "Manuel (pompa başı 10¢)"] }, { v: "stakes", l: ["Stakes (varies per balloon)", "Bahisli (balona göre değişir)"] }], def: "manual" }],
+    settings: [{ k: "n", l: ["Balloons (max)", "Balon (en çok)"], t: "num", min: 5, max: 150, def: 100 }, { k: "mode", l: ["Mode", "Mod"], t: "seg", o: [{ v: "manual", l: ["Manual (10¢ a pump)", "Manuel (pompa başı 10¢)"] }, { v: "stakes", l: ["Stakes (varies per balloon)", "Bahisli (balona göre değişir)"] }], def: "manual" }],
     howto: () => h(
       "div",
       h("p", L("Every pump adds money to the balloon's round balance. Cash in to bank it, or keep pumping and risk the pop that wipes the round. Each balloon's breakpoint is drawn fairly from 1 to 128 pumps, so the pop chance rises with every pump: 1 in 128 at the first pump, 1 in 2 by pump 127.", "Her pompa balonun tur bakiyesine para ekler. Kasaya koymak için nakde çevir ya da pompalamaya devam et ve turu silen patlamayı riske at. Her balonun patlama noktası 1 ile 128 pompa arasından adil çekilir, her pompada patlama şansı artar: ilk pompada 128'de 1, 127. pompada 2'de 1.")),
       h("div.tip", L("With a uniform breakpoint on 1–128 and a fixed value per pump, the expected banked amount v·n·(1 − n/128) peaks at n = 64 pumps. Most people stop far earlier, and pump less right after a pop: watch both in your results.", "1–128 arası düzgün dağılmış patlama noktası ve pompa başı sabit değerle, beklenen kazanç v·n·(1 − n/128), n = 64 pompada zirve yapar. Çoğu kişi çok daha erken durur ve patlamadan hemen sonra daha az pompalar: ikisini de sonuçlarında izle."))
     ),
     run(stage, cfg, api) {
+      api.onTimeUp = () => end();
       const clock = api.clock;
       let b = 0, bank = 0;
       const log = [];
       const next = () => {
-        if (b >= cfg.n) return end();
+        if (b >= cfg.n || api.timeUp) return end();
         b++;
         const bp = R.int(1, 128);
         const val = cfg.mode === "stakes" ? R.pick([0.05, 0.1, 0.25]) : 0.1;
@@ -25423,7 +25454,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
     blurb: ["A tower-rearrangement planning puzzle scored against a verified minimum move count, with no clock: pausing to plan before the first move is the skill.", "Doğrulanmış minimum hamle sayısına göre puanlanan, süresiz bir kule düzenleme bulmacası: ilk hamleden önce durup plan yapmak asıl beceridir."],
     scoreLabel: ["Efficiency (%)", "Verimlilik (%)"],
     scoreDp: 0,
-    settings: [{ k: "n", l: ["Levels", "Seviye"], t: "num", min: 3, max: 30, def: 10 }, { k: "mode", l: ["Mode", "Mod"], t: "seg", o: [{ v: "capped", l: ["Capped (3 / 2 / 1)", "Sınırlı (3 / 2 / 1)"] }, { v: "open", l: ["Open", "Açık"] }], def: "capped" }, { k: "blocks", l: ["Floors", "Kat"], t: "num", min: 3, max: 5, def: 3 }],
+    settings: [{ k: "n", l: ["Levels (max)", "Seviye (en çok)"], t: "num", min: 3, max: 40, def: 30 }, { k: "mode", l: ["Mode", "Mod"], t: "seg", o: [{ v: "capped", l: ["Capped (3 / 2 / 1)", "Sınırlı (3 / 2 / 1)"] }, { v: "open", l: ["Open", "Açık"] }], def: "capped" }, { k: "blocks", l: ["Floors", "Kat"], t: "num", min: 3, max: 5, def: 3 }],
     howto: () => h(
       "div",
       h("p", L("Recreate the target skyline by moving one floor at a time: click (or press 1–3) a tower to lift its top floor, then click a tower to place it. In Capped mode the towers hold at most 3, 2 and 1 floors.", "Hedef silüeti her seferinde bir kat taşıyarak oluştur: bir kulenin en üst katını kaldırmak için tıkla (ya da 1–3), sonra yerleştirmek için bir kuleye tıkla. Sınırlı modda kuleler en fazla 3, 2 ve 1 kat alır.")),
@@ -25431,6 +25462,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
       h("div.tip", L("Work from the bottom of the target up: the bottom floor of each target tower must be placed first, so clear whatever sits on top of it.", "Hedefe alttan yukarı çalış: her hedef kulenin alt katı önce yerleşmeli, üstündekileri temizle."))
     ),
     run(stage, cfg, api) {
+      api.onTimeUp = () => end();
       const clock = api.clock;
       const caps = cfg.mode === "capped" ? [3, 2, 1] : [cfg.blocks, cfg.blocks, cfg.blocks];
       const colors = ["var(--red)", "var(--grn)", "var(--blu)", "var(--acc)", "var(--pur)"].slice(0, cfg.blocks);
@@ -25474,9 +25506,9 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
       let lv = 0, eff = 0, plans = [];
       const log = [];
       const next = () => {
-        if (lv >= cfg.n) return end();
+        if (lv >= cfg.n || api.timeUp) return end();
         lv++;
-        const want = Math.min(2 + Math.floor(lv * 5 / cfg.n) + (cfg.blocks - 3), 8);
+        const want = Math.min(2 + Math.floor(Math.min(lv, 10) * 5 / 10) + (cfg.blocks - 3), 8);
         let start, target, d;
         for (let t = 0; t < 200; t++) {
           start = randState();
@@ -25543,7 +25575,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
         });
         draw2();
       };
-      const end = () => api.finish({ score: Math.round(100 * eff / cfg.n), summary: table([L("Level", "Seviye"), L("Minimum", "Minimum"), L("Your moves", "Hamlen"), L("Efficiency", "Verimlilik"), L("Planning time", "Planlama süresi")], log.map((x) => [String(x.lv), String(x.d), String(x.used), Math.round(100 * x.e) + "%", x.plan != null ? fmt(x.plan / 1e3, 1) + "s" : "—"]), "nums") });
+      const end = () => api.finish({ score: Math.round(100 * eff / Math.max(1, log.length)), summary: table([L("Level", "Seviye"), L("Minimum", "Minimum"), L("Your moves", "Hamlen"), L("Efficiency", "Verimlilik"), L("Planning time", "Planlama süresi")], log.map((x) => [String(x.lv), String(x.d), String(x.used), Math.round(100 * x.e) + "%", x.plan != null ? fmt(x.plan / 1e3, 1) + "s" : "—"]), "nums") });
       next();
     }
   };
@@ -25563,7 +25595,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
     scoreLabel: ["Guesses (lower is better)", "Tahmin (düşük iyi)"],
     scoreDp: 0,
     lowerBetter: true,
-    settings: [{ k: "mode", l: ["Mode", "Mod"], t: "seg", o: [{ v: "std", l: ["Standard", "Standart"] }, { v: "deep", l: ["Deep (more values)", "Derin (daha çok değer)"] }], def: "std" }, { k: "rounds", l: ["Rounds", "Tur"], t: "num", min: 1, max: 10, def: 5 }],
+    settings: [{ k: "mode", l: ["Mode", "Mod"], t: "seg", o: [{ v: "std", l: ["Standard", "Standart"] }, { v: "deep", l: ["Deep (more values)", "Derin (daha çok değer)"] }], def: "std" }, { k: "rounds", l: ["Rounds (max)", "Tur (en çok)"], t: "num", min: 1, max: 10, def: 10 }],
     howto: () => h(
       "div",
       h("p", L("A figure is hidden. Build a guess from its attributes and submit: the only feedback is HOW MANY attributes matched, never which. Every count eliminates part of the possibilities. Rounds grow from 2 to 5 attributes.", "Bir figür gizli. Özelliklerinden bir tahmin kur ve gönder: tek geri bildirim KAÇ özelliğin tuttuğudur, hangileri olduğu asla söylenmez. Her sayı olasılıkların bir kısmını eler. Turlar 2'den 5 özelliğe büyür.")),
@@ -25571,11 +25603,12 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
       h("div.tip", L("Change one attribute at a time from a known baseline: the count moving up or down by one tells you exactly about that attribute. Keep a written list of what is still possible.", "Bilinen bir temelden her seferinde tek özellik değiştir: sayının bir artması ya da azalması tam o özellik hakkında bilgi verir. Hâlâ mümkün olanları bir listede tut."))
     ),
     run(stage, cfg, api) {
+      api.onTimeUp = () => end();
       const plan2 = [2, 3, 3, 4, 5, 4, 5, 5, 5, 5].slice(0, cfg.rounds);
       let ri = 0, total = 0, solverTotal = 0;
       const log = [];
       const round = () => {
-        if (ri >= plan2.length) return end();
+        if (ri >= plan2.length || api.timeUp) return end();
         const na = plan2[ri++];
         const attrs = ATTRS.slice(0, na).map((a) => ({ ...a, v: cfg.mode === "deep" ? a.v : a.v.slice(0, Math.min(a.v.length, a.k === "size" || a.k === "border" ? 3 : 4)) }));
         const all = [];
@@ -25704,7 +25737,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
       let k = 0, c = 0;
       const log = [];
       const next = () => {
-        if (k >= cfg.n) return end();
+        if (k >= cfg.n || api.timeUp) return end();
         k++;
         const shape = R.pick(["triangle", "arrow", "diamond", "square"]);
         const rules2 = R.sample(["pos", "dots", "rot", "fill"], R.int(2, 3));
@@ -25819,6 +25852,16 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
     futuresBasis,
     predictionMM
   ];
+  var SESSION_DEFAULTS = { pincode: 4, "grid-recall": 4, intercept: 3, "hold-fire": 3, "signal-odds": 4, "box-search": 5, "trust-game": 6, "hidden-rules": 6, "build-pattern": 5, pump: 4, skyline: 6, "mystery-figure": 6 };
+  for (const g of GAMES) {
+    const d = SESSION_DEFAULTS[g.id];
+    if (d == null || g.settings.some((x) => x.k === "sess")) continue;
+    g.sess = true;
+    g.settings.unshift({ k: "sess", l: ["Session timer (minutes, 0 = off)", "Oturum süresi (dakika, 0 = kapalı)"], t: "num", min: 0, max: 30, def: d });
+    if (g.presets) {
+      for (const p of Object.values(g.presets)) if (p.sess == null) p.sess = d;
+    }
+  }
 
   // src/ai.js
   init_tex();
@@ -25924,8 +25967,19 @@ ${ctx2}`;
     if (!r.ok) throw new Error(errMsg(r.status, j));
     const list = (j.data || []).map((m) => [m.id, m.display_name || m.id]);
     store.set("ai.models", list);
-    if (!store.get("ai.model", "") && list[0]) store.set("ai.model", list[0][0]);
+    if (list[0] && !list.some((x) => x[0] === store.get("ai.model", ""))) store.set("ai.model", list[0][0]);
     return list;
+  }
+  function apiMessages(th) {
+    const out = [];
+    for (const m of th.filter((x) => !x.err && !x.pending).slice(-30)) {
+      const blocks = typeof m.content === "string" ? [{ type: "text", text: m.content || "…" }] : m.content;
+      const last = out[out.length - 1];
+      if (last && last.role === m.role) last.content = last.content.concat(blocks);
+      else out.push({ role: m.role, content: blocks.slice() });
+    }
+    while (out.length && out[0].role !== "user") out.shift();
+    return out;
   }
   async function send(text2) {
     const th = thread();
@@ -25933,16 +25987,29 @@ ${ctx2}`;
       th.push(m);
       draw();
     };
-    if (!enabled()) return push({ role: "assistant", content: L("AI is off. Turn it on in Settings (or ⚙ here).", "AI kapalı. Ayarlar'dan (ya da buradaki ⚙'den) aç."), err: true });
+    if (busy) return;
+    if (!enabled()) {
+      showSet = true;
+      return push({ role: "assistant", content: store.get("offline", false) ? L("Offline mode is on (Settings → AI coach): AI requests are blocked.", "Çevrimdışı mod açık (Ayarlar → AI koç): AI istekleri engelli.") : L('AI is off. Switch "AI features" to On below, add your API key and save.', 'AI kapalı. Aşağıda "AI özellikleri"ni Açık yap, API anahtarını ekle ve kaydet.'), err: true });
+    }
     const key2 = await getKey();
     if (!key2) {
       showSet = true;
-      return push({ role: "assistant", content: L("Add your Anthropic API key in ⚙ first.", "Önce ⚙ bölümünden Anthropic API anahtarını ekle."), err: true });
+      return push({ role: "assistant", content: L("Add your Anthropic API key below and press Save.", "Aşağıya Anthropic API anahtarını ekle ve Kaydet'e bas."), err: true });
     }
-    const model = store.get("ai.model", "");
+    let model = store.get("ai.model", "");
+    if (!model) {
+      try {
+        await loadModels();
+        model = store.get("ai.model", "");
+      } catch (e) {
+        showSet = true;
+        return push({ role: "assistant", content: "⚠ " + e.message, err: true });
+      }
+    }
     if (!model) {
       showSet = true;
-      return push({ role: "assistant", content: L("Load the model list in ⚙ and choose a model.", "⚙ bölümünde model listesini yükle ve bir model seç."), err: true });
+      return push({ role: "assistant", content: L("No model available for this key.", "Bu anahtar için kullanılabilir model yok."), err: true });
     }
     const content = [];
     if (pendingImg) content.push({ type: "image", source: { type: "base64", media_type: pendingImg.type, data: pendingImg.data } });
@@ -25950,15 +26017,61 @@ ${ctx2}`;
     th.push({ role: "user", content, img: pendingImg && pendingImg.url });
     pendingImg = null;
     busy = true;
+    const ans2 = { role: "assistant", content: "", pending: true };
+    th.push(ans2);
     draw();
+    let lastDraw = 0;
+    const upd = () => {
+      const now3 = Date.now();
+      if (now3 - lastDraw > 80) {
+        lastDraw = now3;
+        draw();
+      }
+    };
     try {
-      const msgs = th.filter((m) => !m.err).slice(-24).map((m) => ({ role: m.role, content: m.content }));
-      const r = await call("/messages", { method: "POST", headers: headers(key2), body: JSON.stringify({ model, max_tokens: DEPTH[store.get("ai.depth", "medium")][0], system: systemPrompt(), messages: msgs }) });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(errMsg(r.status, j));
-      th.push({ role: "assistant", content: (j.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n") || "…" });
+      const body = { model, max_tokens: DEPTH[store.get("ai.depth", "medium")][0], system: systemPrompt(), messages: apiMessages(th), stream: true };
+      const r = await call("/messages", { method: "POST", headers: headers(key2), body: JSON.stringify(body) }, 18e4);
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        throw new Error(errMsg(r.status, j));
+      }
+      const ct = r.headers && r.headers.get && r.headers.get("content-type") || "";
+      if (ct.includes("event-stream") && r.body && r.body.getReader) {
+        const rd = r.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        for (; ; ) {
+          const { value, done } = await rd.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let i;
+          while ((i = buf.indexOf("\n")) >= 0) {
+            const line = buf.slice(0, i).trim();
+            buf = buf.slice(i + 1);
+            if (!line.startsWith("data:")) continue;
+            let ev;
+            try {
+              ev = JSON.parse(line.slice(5));
+            } catch {
+              continue;
+            }
+            if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta") {
+              ans2.content += ev.delta.text;
+              upd();
+            } else if (ev.type === "error") throw new Error(ev.error?.message || L("The AI service returned an error.", "AI servisi hata döndürdü."));
+          }
+        }
+      } else {
+        const j = await r.json().catch(() => ({}));
+        ans2.content = (j.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n");
+      }
+      if (!ans2.content) ans2.content = "…";
+      delete ans2.pending;
     } catch (e) {
-      th.push({ role: "assistant", content: "⚠ " + (e.name === "AbortError" ? L("Timed out: no answer within 60 s.", "Zaman aşımı: 60 sn içinde cevap gelmedi.") : e.message.includes("Failed to fetch") ? L("Connection failed: check your internet connection.", "Bağlantı başarısız: internet bağlantını kontrol et.") : e.message), err: true });
+      const i = th.indexOf(ans2);
+      if (i >= 0 && !ans2.content) th.splice(i, 1);
+      else delete ans2.pending;
+      th.push({ role: "assistant", content: "⚠ " + (e.name === "AbortError" ? L("Timed out: no answer within 3 minutes.", "Zaman aşımı: 3 dakika içinde cevap gelmedi.") : /Failed to fetch|NetworkError|Load failed/i.test(e.message) ? L("Connection failed: check your internet connection.", "Bağlantı başarısız: internet bağlantını kontrol et.") : e.message), err: true });
     }
     busy = false;
     draw();
@@ -25984,6 +26097,11 @@ ${ctx2}`;
         e.preventDefault();
       }
     });
+    draw();
+  }
+  var aiOpen = () => !!open2;
+  function closeAi() {
+    open2 = false;
     draw();
   }
   function openAi(m) {
@@ -26087,13 +26205,14 @@ ${ctx2}`;
     const msgsEl = h("div.ai-msgs");
     if (!th.length) msgsEl.appendChild(h("div.note", { style: { padding: "8px" } }, mode === "coach" ? L("Ask about the open game, paste (Ctrl+V) or attach a screenshot, or use a quick action. Context is sent only when you send a message.", "Açık oyunu sor, ekran görüntüsü yapıştır (Ctrl+V) ya da ekle, veya hızlı bir eylem seç. Bağlam sadece mesaj gönderdiğinde iletilir.") : L('Pick a type and level, then Start interview. Answer in the box; "end" for the report.', 'Tür ve seviye seç, sonra Mülakatı başlat. Kutuya cevap yaz; rapor için "bitir".')));
     for (const m of th) {
+      if (m.pending && !m.content) continue;
       const b = h("div.ai-msg." + m.role + (m.err ? ".err" : ""));
       if (m.img) b.appendChild(h("img", { src: m.img, style: { maxWidth: "100%", marginBottom: "4px" } }));
       const t = typeof m.content === "string" ? m.content : m.content.filter((x) => x.type === "text").map((x) => x.text).join("\n");
       b.appendChild(h("div", { html: md(t) }));
       msgsEl.appendChild(b);
     }
-    if (busy) msgsEl.appendChild(h("div.ai-msg.assistant.dimc", "…"));
+    if (busy && !th.some((m) => m.pending && m.content)) msgsEl.appendChild(h("div.ai-msg.assistant.dimc", "…"));
     root.appendChild(msgsEl);
     setTimeout(() => msgsEl.scrollTop = msgsEl.scrollHeight, 0);
     const file = h("input", { type: "file", accept: "image/*", style: { display: "none" }, onchange: (e) => e.target.files[0] && readImg(e.target.files[0]) });
@@ -26118,47 +26237,90 @@ ${ctx2}`;
       h("div.row", { style: { flexWrap: "nowrap" } }, file, h("button.tbtn", { title: L("Attach screenshot", "Ekran görüntüsü ekle"), onclick: () => file.click() }, "📎"), inp, btn("➤", go2, "pri"))
     ));
   }
+  var note = "";
   function settingsBox() {
-    const msg = h("div.note");
-    const keyIn = h("input.inp", { type: "password", placeholder: "sk-ant-…", style: { width: "100%", margin: "4px 0" } });
-    getKey().then((k) => {
-      keyIn.placeholder = k ? L("key saved (hidden)", "anahtar kayıtlı (gizli)") : "sk-ant-…";
-    });
-    const models = store.get("ai.models", []);
-    return h(
-      "div.panel",
-      { style: { margin: "8px" } },
-      h("div.f-row", h("span.fl", L("AI features", "AI özellikleri")), seg([{ v: true, l: ["On", "Açık"] }, { v: false, l: ["Off", "Kapalı"] }], store.get("ai.enabled", false), (v) => {
-        store.set("ai.enabled", v);
-        draw();
-      })),
-      store.get("offline", false) ? h("div.bad", L("Offline mode is on (Settings): AI requests are blocked.", "Çevrimdışı mod açık (Ayarlar): AI istekleri engelli.")) : null,
-      h("div.note", sec() ? L("Key stored with the operating system's secure storage.", "Anahtar işletim sisteminin güvenli deposunda saklanır.") : L("Key stored only on this device; never included in prompts, logs or backups.", "Anahtar sadece bu cihazda saklanır; istemlere, kayıtlara ve yedeklere hiç eklenmez.")),
-      h("div.row", { style: { flexWrap: "nowrap" } }, keyIn, btn(L("Save", "Kaydet"), async () => {
-        await setKey(keyIn.value.trim());
+    const box2 = h("div.panel", { style: { margin: "8px" } });
+    const redraw = async () => {
+      const hasKey = !!await getKey();
+      const models = store.get("ai.models", []);
+      clear(box2);
+      const msg = h("div.note", note);
+      const keyIn = h("input.inp", { type: "password", autocomplete: "off", placeholder: hasKey ? L("key saved (hidden) · paste a new one to replace it", "anahtar kayıtlı (gizli) · değiştirmek için yenisini yapıştır") : "sk-ant-…", style: { width: "100%", margin: "4px 0" } });
+      const save2 = async () => {
+        const v = keyIn.value.trim();
+        if (!v) {
+          note = L("Paste your key first.", "Önce anahtarını yapıştır.");
+          return redraw();
+        }
+        await setKey(v);
         keyIn.value = "";
-        msg.textContent = L("Key saved.", "Anahtar kaydedildi.");
-      }, "sm")),
-      h(
-        "div.row",
-        btn(L("Load model list", "Model listesini yükle"), async () => {
-          msg.textContent = "…";
-          try {
-            const l = await loadModels();
-            msg.textContent = L(`${l.length} models available.`, `${l.length} model mevcut.`);
-            draw();
-          } catch (e) {
-            msg.textContent = "⚠ " + e.message;
-          }
-        }, "sm"),
-        models.length ? h("select.inp", { onchange: (e) => store.set("ai.model", e.target.value) }, models.map(([v, n]) => h("option", { value: v, selected: store.get("ai.model", "") === v }, n))) : h("span.dimc", L("no model chosen", "model seçilmedi"))
-      ),
-      h("div.f-row", h("span.fl", L("Strict assessment mode (no live answers during scored play)", "Sıkı değerlendirme modu (puanlı oyunda canlı cevap yok)")), seg([{ v: true, l: ["On", "Açık"] }, { v: false, l: ["Off", "Kapalı"] }], store.get("ai.strict", true), (v) => {
-        store.set("ai.strict", v);
+        store.set("ai.enabled", true);
+        note = L("Key saved. Loading models…", "Anahtar kaydedildi. Modeller yükleniyor…");
+        await redraw();
+        try {
+          const l = await loadModels();
+          note = L(`Ready: ${l.length} models, using ${store.get("ai.model", "")}.`, `Hazır: ${l.length} model, kullanılan ${store.get("ai.model", "")}.`);
+          showSet = true;
+        } catch (e) {
+          note = "⚠ " + e.message;
+        }
+        await redraw();
         draw();
-      })),
-      msg
-    );
+      };
+      keyIn.onkeydown = (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          save2();
+        }
+      };
+      box2.append(
+        h("div.f-row", h("span.fl", L("AI features", "AI özellikleri")), seg([{ v: true, l: ["On", "Açık"] }, { v: false, l: ["Off", "Kapalı"] }], store.get("ai.enabled", false), (v) => {
+          store.set("ai.enabled", v);
+          redraw();
+          draw();
+        })),
+        store.get("offline", false) ? h("div.bad", L("Offline mode is on (Settings): AI requests are blocked.", "Çevrimdışı mod açık (Ayarlar): AI istekleri engelli."), " ", btn(L("Turn offline mode off", "Çevrimdışı modu kapat"), () => {
+          store.set("offline", false);
+          redraw();
+          draw();
+        }, "sm")) : null,
+        h("div.note", sec() ? L("Key stored with the operating system's secure storage.", "Anahtar işletim sisteminin güvenli deposunda saklanır.") : L("Key stored only on this device; never included in prompts, logs or backups.", "Anahtar sadece bu cihazda saklanır; istemlere, kayıtlara ve yedeklere hiç eklenmez.")),
+        h("div.row", { style: { flexWrap: "nowrap" } }, keyIn, btn(L("Save", "Kaydet"), save2, "sm pri")),
+        h(
+          "div.row",
+          btn(L("Reload model list", "Model listesini yenile"), async () => {
+            note = "…";
+            await redraw();
+            try {
+              const l = await loadModels();
+              note = L(`${l.length} models available.`, `${l.length} model mevcut.`);
+            } catch (e) {
+              note = "⚠ " + e.message;
+            }
+            await redraw();
+            draw();
+          }, "sm"),
+          models.length ? h("select.inp", { onchange: (e) => {
+            store.set("ai.model", e.target.value);
+          } }, models.map(([v, n]) => h("option", { value: v, selected: store.get("ai.model", "") === v }, n))) : h("span.dimc", hasKey ? L("no model loaded yet", "henüz model yüklenmedi") : L("save a key first", "önce anahtar kaydet"))
+        ),
+        hasKey ? h("div.row", btn(L("Remove key", "Anahtarı sil"), async () => {
+          await setKey("");
+          store.set("ai.models", []);
+          store.set("ai.model", "");
+          note = L("Key removed.", "Anahtar silindi.");
+          await redraw();
+          draw();
+        }, "sm")) : null,
+        h("div.f-row", h("span.fl", L("Strict assessment mode (no live answers during scored play)", "Sıkı değerlendirme modu (puanlı oyunda canlı cevap yok)")), seg([{ v: true, l: ["On", "Açık"] }, { v: false, l: ["Off", "Kapalı"] }], store.get("ai.strict", true), (v) => {
+          store.set("ai.strict", v);
+          draw();
+        })),
+        msg
+      );
+    };
+    redraw();
+    return box2;
   }
 
   // src/main.js
@@ -27828,7 +27990,15 @@ ${ctx2}`;
     favs: [["Favorites", "Favoriler"], 4],
     activity: [["Activity, 60 days", "Aktivite, 60 gün"], 12]
   };
-  var dashCfg = () => store.get("dash", { order: Object.keys(WIDGETS), hidden: [], size: {} });
+  var dashCfg = () => {
+    const d = store.get("dash", null);
+    const def = { order: Object.keys(WIDGETS), hidden: [], size: {} };
+    if (!d || !Array.isArray(d.order)) return def;
+    for (const k of Object.keys(WIDGETS)) if (!d.order.includes(k)) d.order.push(k);
+    d.hidden = d.hidden || [];
+    d.size = d.size || {};
+    return d;
+  };
   function dashboard() {
     const cfg = dashCfg();
     for (const k of Object.keys(WIDGETS)) if (!cfg.order.includes(k)) cfg.order.push(k);
@@ -28824,6 +28994,63 @@ ${ctx2}`;
   document.documentElement.dataset.theme = S.theme;
   document.documentElement.dataset.density = S.density;
   if (!THEMES.some((t) => t[0] === S.theme)) useTheme("tradermath");
+  window.__tmBack = () => {
+    const dlgs = document.querySelectorAll(".dlg");
+    if (dlgs.length) {
+      const d = dlgs[dlgs.length - 1];
+      const c = d.querySelector("[data-close]");
+      if (c) c.click();
+      else d.remove();
+      return true;
+    }
+    for (const sel2 of [".pal", ".ctx"]) {
+      const e = document.querySelector(sel2);
+      if (e) {
+        e.remove();
+        return true;
+      }
+    }
+    if (aiOpen()) {
+      closeAi();
+      return true;
+    }
+    const sh = document.querySelector(".shell.mob-open");
+    if (sh) {
+      sh.classList.remove("mob-open");
+      return true;
+    }
+    if (running && curApi && !curApi.finished) {
+      const q = document.querySelector(".gtop .back-link");
+      if (q) {
+        q.click();
+        return true;
+      }
+    }
+    const m = location.hash.match(/^#\/g\/([^/?]+)\/play/);
+    if (m) {
+      go("#/g/" + m[1]);
+      return true;
+    }
+    if (canBack()) {
+      navBack();
+      return true;
+    }
+    if (location.hash && location.hash !== "#/" && location.hash !== "#") {
+      go("#/");
+      return true;
+    }
+    return false;
+  };
+  if (!store.get("mig.v17", false)) {
+    store.set("mig.v17", true);
+    const MIG = { "math-trainer": { min: [0, 4], n: [60, 500] }, divisibility: { min: [0, 3], n: [40, 500] }, pincode: { n: [20, 60] }, "grid-recall": { n: [20, 60] }, intercept: { n: [30, 120] }, "hold-fire": { n: [60, 300] }, "signal-odds": { n: [40, 200] }, "build-pattern": { n: [10, 40] }, pump: { n: [30, 100] }, skyline: { n: [10, 30] }, "hidden-rules": { rounds: [4, 12] }, "mystery-figure": { rounds: [5, 10] }, "trust-game": { matches: [4, 8] } };
+    for (const [id, m] of Object.entries(MIG)) {
+      const sv = store.get("cfg." + id, null);
+      if (!sv?.cfg) continue;
+      for (const [k, [o, nw]] of Object.entries(m)) if (sv.cfg[k] === o || sv.cfg[k] == null) sv.cfg[k] = nw;
+      store.set("cfg." + id, sv);
+    }
+  }
   if (!store.get("theme.tm16", false)) {
     store.set("theme.tm16", true);
     store.set("theme.before16", S.theme);
@@ -29098,6 +29325,7 @@ ${ctx2}`;
         logMistake({ g: g.id, q, a, y, ...extra || {}, practice });
       },
       finish(res) {
+        if (api.finished) return;
         clock.kill();
         api.finished = true;
         running = false;
@@ -29121,6 +29349,40 @@ ${ctx2}`;
       }
     };
     curApi = api;
+    const sessMin = g.sess ? +cfg.sess || 0 : 0;
+    if (sessMin > 0 && !practice) {
+      const total = sessMin * 6e4;
+      let left = cfg.__resume?.sessLeft ?? total;
+      let last = Date.now();
+      const fill = h("div.tb-fill");
+      const txt = h("b.mono.sess-t");
+      const lab2 = h("div.sessbox", h("span.dimc", L("Time left", "Kalan süre")), txt);
+      const bar = h("div.timebar.sessbar", fill);
+      w.querySelector(".gtop").insertBefore(lab2, w.querySelector(".gtop .tbtn"));
+      w.insertBefore(bar, stage);
+      const mmss2 = (ms3) => {
+        const t = Math.ceil(ms3 / 1e3);
+        return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
+      };
+      const tick = () => {
+        if (api.finished || live !== clock) return clearInterval(iv);
+        const now3 = Date.now();
+        if (!document.hidden && !api.paused) left -= now3 - last;
+        last = now3;
+        left = Math.max(0, left);
+        fill.style.width = 100 * left / total + "%";
+        txt.textContent = mmss2(left);
+        lab2.classList.toggle("low", left < 15e3);
+        if (left <= 0) {
+          clearInterval(iv);
+          api.timeUp = true;
+          toast(L("Time is up", "Süre doldu"));
+          if (api.onTimeUp) api.onTimeUp();
+        }
+      };
+      const iv = setInterval(tick, 200);
+      tick();
+    }
     setContext({ game: { restart: () => restart(false), quick: () => store.get("quickRestart", false) ? restart(true) : false, quit, pause: () => api.handlers?.pause ? api.handlers.pause() : (toast(L("This game cannot be paused.", "Bu oyun duraklatılamaz.")), true), hint: () => {
       if (cfg.__exam) {
         toast(L("Hints are off in exam mode.", "Sınav modunda ipucu kapalı."));
@@ -29197,7 +29459,7 @@ ${ctx2}`;
   }
   function statusbar() {
     const n = GAMES.reduce((a, g) => a + history(g.id).filter((r) => Date.now() - r.t < 864e5).length, 0);
-    return h("div.statusbar", h("span", h("span.dot"), L("LOCAL", "YEREL")), h("span", store.get("offline", false) ? L("OFFLINE MODE", "ÇEVRİMDIŞI MOD") : L("no telemetry", "telemetri yok")), h("span", "AI: " + (store.get("ai.enabled", false) && !store.get("offline", false) ? L("on", "açık") : L("off", "kapalı"))), h("span", L(`today ${n} sessions`, `bugün ${n} oturum`)), h("span", { style: { marginLeft: "auto" } }, "Ctrl+K " + L("command palette", "komut paleti") + " · ? " + L("shortcuts", "kısayollar") + " · v1.6"));
+    return h("div.statusbar", h("span", h("span.dot"), L("LOCAL", "YEREL")), h("span", store.get("offline", false) ? L("OFFLINE MODE", "ÇEVRİMDIŞI MOD") : L("no telemetry", "telemetri yok")), h("span", "AI: " + (store.get("ai.enabled", false) && !store.get("offline", false) ? L("on", "açık") : L("off", "kapalı"))), h("span", L(`today ${n} sessions`, `bugün ${n} oturum`)), h("span", { style: { marginLeft: "auto" } }, "Ctrl+K " + L("command palette", "komut paleti") + " · ? " + L("shortcuts", "kısayollar") + " · v1.7"));
   }
   var parse = (hs) => {
     const [path2, qs] = hs.split("?");

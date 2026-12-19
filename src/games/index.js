@@ -19,3 +19,12 @@ export const GAMES = [tradingGame, etfArb, cardGame, diceGame, fermiEst, eventCo
   taskSwitch, responseConflict, pincode, cubeFolding, codeMatch, gridRecall, intercept, holdFire, signalOdds, boxSearch, dialLock, shapeMatch,
   multitasking, trustGame, hiddenRules, buildPattern, targetNumber, pump, skyline, mysteryFigure, sweetSpot, inductive,
   mathTrainer, sequenceTrainer, fractions, scaleWeights, probTrainer, fermiQ, divisibility, etfMM, optionsMM, futuresBasis, predictionMM];
+// v1.7: session timer for games that had no clock. The framework shows a countdown in the game header and,
+// at 0:00, ends the game through api.onTimeUp; round counts become upper limits ("max").
+export const SESSION_DEFAULTS = { pincode: 4, 'grid-recall': 4, intercept: 3, 'hold-fire': 3, 'signal-odds': 4, 'box-search': 5, 'trust-game': 6, 'hidden-rules': 6, 'build-pattern': 5, pump: 4, skyline: 6, 'mystery-figure': 6 };
+for (const g of GAMES) {
+  const d = SESSION_DEFAULTS[g.id]; if (d == null || g.settings.some((x) => x.k === 'sess')) continue;
+  g.sess = true;
+  g.settings.unshift({ k: 'sess', l: ['Session timer (minutes, 0 = off)', 'Oturum süresi (dakika, 0 = kapalı)'], t: 'num', min: 0, max: 30, def: d });
+  if (g.presets) for (const p of Object.values(g.presets)) if (p.sess == null) p.sess = d;
+}

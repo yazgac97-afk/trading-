@@ -85,3 +85,12 @@ Backup before work: /home/claude/backup-v1.4-202612171002.tgz
 - TraderMath theme (new default, applied once on upgrade; previous theme saved in tdk.theme.before16). Colours were sampled from Eray's own screen recordings (website never opened): bg #F4EFEC, panel #FAF9F7, segment #EDE4DD, selection #E9E2DD/#B9AFAB, border #E4DCD8, text #2A2623, red #B11405, green box #ECF2EC/#C3D1C3. Newsreader serif headings, IBM Plex Mono labels and numbers, red pill primary buttons, thin red timer bar.
 - Fix: sidebar CSS `.sb` collided with `.row.sb` (space-between rows) in games and made player cards 100vh tall; now scoped to `nav.sb`.
 - Tests: unit 53, e2e 74, academy 25, ux 48 (adds maths and theme checks), 41-game sweep, and a 41-game play probe (no KaTeX errors, no page errors).
+
+## v1.7.0 (2026-12-19)
+- Session countdown ("Time left m:ss" + bar) for the 12 games that had no clock; time-up ends the run with a result. Setting "Session timer (minutes, 0 = off)" per game.
+- Longer sessions: Math Trainer 4 min / 500 q, Divisibility 3 min / 500, higher round/question caps; one-time migration `mig.v17` raises old saved settings.
+- Trainers start in Drill mode. Scores use answered-question denominators.
+- Android back gesture: MainActivity → `window.__tmBack()` (dialog → palette → AI panel → sidebar → game quit → previous page → home → background).
+- AI: streaming replies, consecutive-turn merge after failures, auto model list, settings panel redraw, Remove key, 180 s timeout.
+- Buttons: empty quote feedback, ETF Buy/Sell/Skip lock after a decision, answered options dimmed, dashboard Reset layout fixed, AI fab no longer covers bottom buttons.
+- Tests: unit 53, e2e 75, academy 25, ux 55, ai 14, sweep clean.

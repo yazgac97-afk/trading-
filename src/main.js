@@ -2,13 +2,13 @@ import { S, L, LL, R, h, clear, setLang, store, history, saveResult, Clock, seg,
 import { CSS } from './style.js';
 import { CSS2 } from './style2.js';
 import { GAMES, MODULES } from './games/index.js';
-import { mountAi, setAiContext, openAi, askAi } from './ai.js';
+import { mountAi, setAiContext, openAi, askAi , aiOpen, closeAi } from './ai.js';
 import { initAcademy, academyLobby, guideOf } from './academy.js';
 import { mathify, autoMath, watchMath } from './tex.js';
 import { initWorkspace, workspace, dailyPage, migrate } from './workspace.js';
 import { THEMES, applyPrefs, useTheme } from './prefs.js';
 import { initKeys, onKey, setContext, getContext, shortcutPanel, confirmDlg, dialog } from './keys.js';
-import { sidebar, crumbs, noteVisit, navBack, navFwd, itemFor, sbMode, setSbMode, pins, findItem } from './nav.js';
+import { sidebar, crumbs, noteVisit, navBack, navFwd, canBack, itemFor, sbMode, setSbMode, pins, findItem } from './nav.js';
 import { initPages, dashboard, libraryPage, sessionsPage, recordsPage, masteryPage, skillMapPage, analytics2, paletteItems, openPalette } from './pages.js';
 import { initLearn, learnPage } from './learn.js';
 import { initTrain, mistakeNotebook, flashcardsPage, customPage, interviewPage, logMistake, playlistNext } from './train.js';
@@ -18,7 +18,23 @@ document.head.appendChild(h('style', CSS + CSS2));
 document.documentElement.dataset.theme = S.theme;
 document.documentElement.dataset.density = S.density;
 if (!THEMES.some((t) => t[0] === S.theme)) useTheme('tradermath');
-// v1.6: switch to the new TraderMath theme once (the previous theme stays one click away in the theme menu)
+// v1.7: Android back gesture / button (MainActivity calls window.__tmBack(); false = leave the app)
+window.__tmBack = () => {
+  const dlgs = document.querySelectorAll('.dlg'); if (dlgs.length) { const d = dlgs[dlgs.length - 1]; const c = d.querySelector('[data-close]'); if (c) c.click(); else d.remove(); return true; }
+  for (const sel of ['.pal', '.ctx']) { const e = document.querySelector(sel); if (e) { e.remove(); return true; } }
+  if (aiOpen()) { closeAi(); return true; }
+  const sh = document.querySelector('.shell.mob-open'); if (sh) { sh.classList.remove('mob-open'); return true; }
+  if (running && curApi && !curApi.finished) { const q = document.querySelector('.gtop .back-link'); if (q) { q.click(); return true; } }
+  const m = location.hash.match(/^#\/g\/([^/?]+)\/play/); if (m) { go('#/g/' + m[1]); return true; }
+  if (canBack()) { navBack(); return true; }
+  if (location.hash && location.hash !== '#/' && location.hash !== '#') { go('#/'); return true; }
+  return false;
+};
+// v1.7: saved settings from older versions that ended sessions early: timers on, counts raised to "max"
+if (!store.get('mig.v17', false)) { store.set('mig.v17', true);
+  const MIG = { 'math-trainer': { min: [0, 4], n: [60, 500] }, divisibility: { min: [0, 3], n: [40, 500] }, pincode: { n: [20, 60] }, 'grid-recall': { n: [20, 60] }, intercept: { n: [30, 120] }, 'hold-fire': { n: [60, 300] }, 'signal-odds': { n: [40, 200] }, 'build-pattern': { n: [10, 40] }, pump: { n: [30, 100] }, skyline: { n: [10, 30] }, 'hidden-rules': { rounds: [4, 12] }, 'mystery-figure': { rounds: [5, 10] }, 'trust-game': { matches: [4, 8] } };
+  for (const [id, m] of Object.entries(MIG)) { const sv = store.get('cfg.' + id, null); if (!sv?.cfg) continue; for (const [k, [o, nw]] of Object.entries(m)) if (sv.cfg[k] === o || sv.cfg[k] == null) sv.cfg[k] = nw; store.set('cfg.' + id, sv); } }
+// v1.7: switch to the new TraderMath theme once (the previous theme stays one click away in the theme menu)
 if (!store.get('theme.tm16', false)) { store.set('theme.tm16', true); store.set('theme.before16', S.theme); useTheme('tradermath'); }
 applyPrefs();
 const app = h('div#app'); document.body.appendChild(app);
@@ -131,6 +147,7 @@ function play(g, cfg, opts = {}) {
     practise: (extra) => play(g, Object.assign({}, cfg, extra, { preset: 'practice' }), { mode: 'practice' }),
     mistake(q, a, y, extra) { logMistake({ g: g.id, q, a, y, ...(extra || {}), practice }); },
     finish(res) {
+      if (api.finished) return;
       clock.kill(); api.finished = true; running = false; window.__lastResult = { id: g.id, score: res.score }; store.set('resume.' + g.id, null);
       const tag = res.tag || (cfg.preset && cfg.preset !== 'custom' ? LL(PRESET_L[cfg.preset] || [cfg.preset]) : L('Custom', 'Özel'));
       if (res.score != null && !res.noSave) {
@@ -142,6 +159,19 @@ function play(g, cfg, opts = {}) {
     },
   };
   curApi = api;
+  // session countdown (v1.7): shown in the header for games with a session timer; ends the game at 0:00
+  const sessMin = g.sess ? +cfg.sess || 0 : 0;
+  if (sessMin > 0 && !practice) {
+    const total = sessMin * 60000; let left = cfg.__resume?.sessLeft ?? total; let last = Date.now();
+    const fill = h('div.tb-fill'); const txt = h('b.mono.sess-t'); const lab = h('div.sessbox', h('span.dimc', L('Time left', 'Kalan süre')), txt);
+    const bar = h('div.timebar.sessbar', fill);
+    w.querySelector('.gtop').insertBefore(lab, w.querySelector('.gtop .tbtn')); w.insertBefore(bar, stage);
+    const mmss = (ms) => { const t = Math.ceil(ms / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+    const tick = () => { if (api.finished || live !== clock) return clearInterval(iv); const now = Date.now(); if (!document.hidden && !api.paused) left -= now - last; last = now; left = Math.max(0, left);
+      fill.style.width = (100 * left / total) + '%'; txt.textContent = mmss(left); lab.classList.toggle('low', left < 15000);
+      if (left <= 0) { clearInterval(iv); api.timeUp = true; toast(L('Time is up', 'Süre doldu')); if (api.onTimeUp) api.onTimeUp(); } };
+    const iv = setInterval(tick, 200); tick();
+  }
   setContext({ game: { restart: () => restart(false), quick: () => (store.get('quickRestart', false) ? restart(true) : false), quit, pause: () => api.handlers?.pause ? api.handlers.pause() : (toast(L('This game cannot be paused.', 'Bu oyun duraklatılamaz.')), true), hint: () => { if (cfg.__exam) { toast(L('Hints are off in exam mode.', 'Sınav modunda ipucu kapalı.')); return true; } if (api.handlers?.hint) return api.handlers.hint(); const hb = stage.querySelector('.sandbox-hint'); if (hb) { hb.hidden = !hb.hidden; return true; } toast(L('No hints in this game. Practice mode shows hints where available.', 'Bu oyunda ipucu yok. Pratik modu varsa ipuçlarını gösterir.')); return true; } } });
   try { g.run(stage, cfg, api); } catch (e) { console.error(e); stage.appendChild(h('pre', String(e.stack || e))); }
 }
@@ -166,7 +196,7 @@ function results(g, cfg, res, stage, practice) {
 }
 
 function statusbar() { const n = GAMES.reduce((a, g) => a + history(g.id).filter((r) => Date.now() - r.t < 86400000).length, 0);
-  return h('div.statusbar', h('span', h('span.dot'), L('LOCAL', 'YEREL')), h('span', store.get('offline', false) ? L('OFFLINE MODE', 'ÇEVRİMDIŞI MOD') : L('no telemetry', 'telemetri yok')), h('span', 'AI: ' + (store.get('ai.enabled', false) && !store.get('offline', false) ? L('on', 'açık') : L('off', 'kapalı'))), h('span', L(`today ${n} sessions`, `bugün ${n} oturum`)), h('span', { style: { marginLeft: 'auto' } }, 'Ctrl+K ' + L('command palette', 'komut paleti') + ' · ? ' + L('shortcuts', 'kısayollar') + ' · v1.6')); }
+  return h('div.statusbar', h('span', h('span.dot'), L('LOCAL', 'YEREL')), h('span', store.get('offline', false) ? L('OFFLINE MODE', 'ÇEVRİMDIŞI MOD') : L('no telemetry', 'telemetri yok')), h('span', 'AI: ' + (store.get('ai.enabled', false) && !store.get('offline', false) ? L('on', 'açık') : L('off', 'kapalı'))), h('span', L(`today ${n} sessions`, `bugün ${n} oturum`)), h('span', { style: { marginLeft: 'auto' } }, 'Ctrl+K ' + L('command palette', 'komut paleti') + ' · ? ' + L('shortcuts', 'kısayollar') + ' · v1.7')); }
 
 // ---------- routing ----------
 const parse = (hs) => { const [path, qs] = hs.split('?'); const q = Object.fromEntries(new URLSearchParams(qs || '')); return { path, q }; };

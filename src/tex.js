@@ -31,7 +31,7 @@ export function mathify(root) {
 }
 // AI answers: $$...$$ and $...$ (a $ followed by a digit is treated as currency, not maths)
 export function mathifyAI(html) {
-  return html.replace(/\$\$([\s\S]+?)\$\$/g, (_, m) => texHTML(unesc(m), true)).replace(/\$(?!\d)([^$\n<]+?)\$/g, (_, m) => texHTML(unesc(m), false))
+  return html.replace(/\$\$([\s\S]+?)\$\$/g, (_, m) => texHTML(unesc(m), true)).replace(/\$([^$\n<]+?)\$/g, (all, m) => (/^\d/.test(m) && !/[\\^_={}]/.test(m) ? all : texHTML(unesc(m), false)))
     .replace(/\\\[([\s\S]+?)\\\]/g, (_, m) => texHTML(unesc(m), true)).replace(/\\\(([\s\S]+?)\\\)/g, (_, m) => texHTML(unesc(m), false));
 }
 const unesc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/<br>/g, ' ');

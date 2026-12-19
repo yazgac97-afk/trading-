@@ -206,4 +206,15 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
 [data-theme=tradermath] .hud{background:transparent;border:0;border-bottom:1px solid var(--bd);border-radius:0;color:var(--dim)}
 [data-theme=tradermath] .hud b{color:var(--tx)}
 [data-theme=tradermath] .card{border-radius:6px;box-shadow:0 1px 3px rgba(70,45,35,.12)}
+.sessbox{display:flex;align-items:baseline;gap:6px;margin-left:auto;margin-right:8px;font-size:12px}
+.sessbox .sess-t{font:600 18px var(--mono);font-variant-numeric:tabular-nums;color:var(--tx);min-width:52px;text-align:right}
+.sessbox.low .sess-t{color:var(--red)}
+.sessbar{height:4px;margin:2px 0 8px;background:var(--pn2);border:0;border-radius:999px;overflow:hidden}
+.sessbar .tb-fill{height:100%;background:var(--acc);transition:width .2s linear}
+.q-big:has(.mfrac){padding-bottom:16px}
+.main,.wrap{padding-bottom:84px}
+[data-theme=tradermath] .ai-fab{color:#fff;box-shadow:0 4px 14px rgba(120,20,5,.25)}
+.stage.qa-locked .opt{opacity:.55;pointer-events:none}
+.stage.qa-locked .opt.good,.stage.qa-locked .opt.ok,.stage.qa-locked .opt.bad,.stage.qa-locked .opt.sel{opacity:1}
+button:disabled{opacity:.45;cursor:not-allowed}
 `;

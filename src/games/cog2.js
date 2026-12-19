@@ -15,7 +15,7 @@ export const intercept = {
   blurb: ['An anticipation drill: balls fall along four lines and your cannons fire with real travel time, so you must lead the target and meet it at a crossing point.', 'Öngörü drill\'i: toplar dört hat boyunca düşer, toplarının gerçek uçuş süresi var. Hedefin önüne ateş edip kesişim noktasında buluşturmalısın.'],
   scoreLabel: ['Hits', 'İsabet'], scoreDp: 0,
   settings: [
-    { k: 'n', l: ['Balls', 'Top'], t: 'num', min: 10, max: 80, def: 30 },
+    { k: 'n', l: ['Balls (max)', 'Top (en çok)'], t: 'num', min: 10, max: 300, def: 120 },
     { k: 'occ', l: ['Occluded (barrier hides the end of the path)', 'Kapalı (bariyer yolun sonunu gizler)'], t: 'bool', def: false },
   ],
   howto: () => h('div',
@@ -23,6 +23,7 @@ export const intercept = {
     h('p', L('A shot takes real travel time along its line, so press before the ball arrives so that the shot and the ball reach the crossing point together. A distant crossing point needs a much earlier press. Two hits in a row raise the level (faster balls, smaller timing window); a miss lowers it.', 'Atış hattı boyunca gerçek zaman alır, top gelmeden bas ki atış ve top kesişim noktasına birlikte ulaşsın. Uzak kesişim noktası çok daha erken basmayı gerektirir. Art arda iki isabet seviyeyi yükseltir (daha hızlı top, dar pencere), ıska düşürür.')),
     h('div.tip', L('Pick the cannon whose crossing point is nearest first: short flights forgive timing errors. Late shots are the usual mistake: firing when the ball reaches the point is already too late.', 'Önce kesişim noktası en yakın topu seç: kısa uçuş zamanlama hatasını affeder. Olağan hata geç atıştır: top noktaya ulaştığında ateş etmek zaten geçtir.'))),
   run(stage, cfg, api) {
+    api.onTimeUp = () => end(); // session timer (framework) ends the game at 0:00
     const clock = api.clock; const W = 760, H = 460; clear(stage); const hud = h('div.hud'); stage.appendChild(hud); const cv = canvas(stage, W, H); const msg = h('div.center', { style: { minHeight: '40px', marginTop: '8px' } }); stage.appendChild(msg);
     stage.appendChild(h('div.row', { style: { justifyContent: 'center' } }, ['Q', 'A', 'P', 'L'].map((k) => btn(k, () => fire(k), 'big'))));
     const lanes = [0.33, 0.45, 0.57, 0.69].map((x) => x * W); const yTop = 20, yBot = 400;
@@ -30,7 +31,7 @@ export const intercept = {
     const cross = (k, lx) => { const c = cans[k]; const dx = lx - c.x; const t = dx / Math.cos(c.a); return { x: lx, y: c.y + t * Math.sin(c.a), d: Math.abs(t) }; };
     let level = 1, streak = 0, k = 0, hits = 0, ball = null, shots = [], errs = [];
     const spd = () => 110 + level * 22, shotSpd = 520, win = () => Math.max(35, 130 - level * 12);
-    const spawn = () => { if (k >= cfg.n) return end(); k++; ball = { lane: R.int(0, 3), t0: performance.now(), done: false }; draw(); upd(); };
+    const spawn = () => { if (k >= cfg.n || api.timeUp) return end(); k++; ball = { lane: R.int(0, 3), t0: performance.now(), done: false }; draw(); upd(); };
     const upd = () => { clear(hud); hud.append(h('span', L('Ball ', 'Top '), h('b', `${k}/${cfg.n}`)), h('span', L('Level ', 'Seviye '), h('b', String(level))), h('span', L('Window ', 'Pencere '), h('b', '±' + win() + 'ms')), h('span.sp'), h('span', L('Hits ', 'İsabet '), h('b', String(hits)))); };
     const fire = (key) => {
       if (!ball || ball.done) return; const now = performance.now(); const lx = lanes[ball.lane]; const cp = cross(key, lx);
@@ -55,7 +56,7 @@ export const intercept = {
     };
     clock.frame(() => { draw(); });
     const end = () => { const e = errs.filter((x) => isFinite(x)); const bias = e.length ? e.reduce((a, b) => a + b, 0) / e.length : NaN;
-      api.finish({ score: hits, scoreText: `${hits}/${cfg.n}`, summary: h('div.row', { style: { justifyContent: 'center', gap: '18px' } }, stat(L('Top level', 'En yüksek seviye'), String(level), 'a'), stat(L('Timing bias', 'Zamanlama sapması'), isFinite(bias) ? Math.round(bias) + ' ms' : '–'), stat(L('No-shots', 'Atışsız'), String(errs.filter((x) => !isFinite(x)).length))) }); };
+      api.finish({ score: hits, scoreText: `${hits}/${Math.max(0, k - (ball && !ball.done ? 1 : 0))}`, summary: h('div.row', { style: { justifyContent: 'center', gap: '18px' } }, stat(L('Top level', 'En yüksek seviye'), String(level), 'a'), stat(L('Timing bias', 'Zamanlama sapması'), isFinite(bias) ? Math.round(bias) + ' ms' : '–'), stat(L('No-shots', 'Atışsız'), String(errs.filter((x) => !isFinite(x)).length))) }); };
     clock.after(600, spawn);
   },
 };

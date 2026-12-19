@@ -98,7 +98,7 @@ h1{font-size:20px;margin:6px 0 2px}h2{font-size:16px;margin:18px 0 8px;font-weig
 [data-theme=tt-light]{--hdr:#dde2e8}
 .panel-h{margin:-12px -12px 10px;padding:6px 12px;background:var(--hdr,var(--pn2));border-bottom:1px solid var(--bd);border-radius:var(--r) var(--r) 0 0}
 .mathi{font-family:var(--mono);background:var(--bg2);padding:0 4px;border-radius:3px}
-.ai-fab{position:fixed;right:16px;bottom:16px;z-index:60;width:52px;height:52px;border-radius:50%;border:1px solid var(--acc);background:var(--acc);color:#111;font:700 15px var(--mono);cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.45)}
+.ai-fab{position:fixed;right:16px;bottom:30px;z-index:60;width:52px;height:52px;border-radius:50%;border:1px solid var(--acc);background:var(--acc);color:#111;font:700 15px var(--mono);cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.45)}
 .ai-panel{position:fixed;right:0;top:0;bottom:0;width:min(440px,100vw);z-index:59;background:var(--pn);border-left:1px solid var(--bd2);display:none;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.4)}
 .ai-panel.on{display:flex}.ai-head{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--hdr,var(--pn2));border-bottom:1px solid var(--bd)}.ai-head .sp{flex:1}
 .ai-msgs{flex:1;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:8px}

@@ -42,21 +42,48 @@ const headers = (key) => ({ 'content-type': 'application/json', 'x-api-key': key
 export async function loadModels() {
   const key = await getKey(); if (!key) throw new Error(L('No API key.', 'API anahtarı yok.'));
   const r = await call('/models?limit=50', { method: 'GET', headers: headers(key) }, 20000); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(errMsg(r.status, j));
-  const list = (j.data || []).map((m) => [m.id, m.display_name || m.id]); store.set('ai.models', list); if (!store.get('ai.model', '') && list[0]) store.set('ai.model', list[0][0]); return list;
+  const list = (j.data || []).map((m) => [m.id, m.display_name || m.id]); store.set('ai.models', list); if (list[0] && !list.some((x) => x[0] === store.get('ai.model', ''))) store.set('ai.model', list[0][0]); return list;
+}
+// messages for the API: only user/assistant turns that belong together; consecutive turns of the same role are merged
+// (a failed request leaves a user turn without an answer, which used to make every later request fail)
+function apiMessages(th) {
+  const out = [];
+  for (const m of th.filter((x) => !x.err && !x.pending).slice(-30)) {
+    const blocks = typeof m.content === 'string' ? [{ type: 'text', text: m.content || '…' }] : m.content;
+    const last = out[out.length - 1];
+    if (last && last.role === m.role) last.content = last.content.concat(blocks); else out.push({ role: m.role, content: blocks.slice() });
+  }
+  while (out.length && out[0].role !== 'user') out.shift();
+  return out;
 }
 async function send(text) {
   const th = thread(); const push = (m) => { th.push(m); draw(); };
-  if (!enabled()) return push({ role: 'assistant', content: L('AI is off. Turn it on in Settings (or ⚙ here).', 'AI kapalı. Ayarlar\'dan (ya da buradaki ⚙\'den) aç.'), err: true });
-  const key = await getKey(); if (!key) { showSet = true; return push({ role: 'assistant', content: L('Add your Anthropic API key in ⚙ first.', 'Önce ⚙ bölümünden Anthropic API anahtarını ekle.'), err: true }); }
-  const model = store.get('ai.model', ''); if (!model) { showSet = true; return push({ role: 'assistant', content: L('Load the model list in ⚙ and choose a model.', '⚙ bölümünde model listesini yükle ve bir model seç.'), err: true }); }
+  if (busy) return;
+  if (!enabled()) { showSet = true; return push({ role: 'assistant', content: store.get('offline', false) ? L('Offline mode is on (Settings → AI coach): AI requests are blocked.', 'Çevrimdışı mod açık (Ayarlar → AI koç): AI istekleri engelli.') : L('AI is off. Switch "AI features" to On below, add your API key and save.', 'AI kapalı. Aşağıda "AI özellikleri"ni Açık yap, API anahtarını ekle ve kaydet.'), err: true }); }
+  const key = await getKey(); if (!key) { showSet = true; return push({ role: 'assistant', content: L('Add your Anthropic API key below and press Save.', 'Aşağıya Anthropic API anahtarını ekle ve Kaydet\'e bas.'), err: true }); }
+  let model = store.get('ai.model', '');
+  if (!model) { try { await loadModels(); model = store.get('ai.model', ''); } catch (e) { showSet = true; return push({ role: 'assistant', content: '⚠ ' + e.message, err: true }); } }
+  if (!model) { showSet = true; return push({ role: 'assistant', content: L('No model available for this key.', 'Bu anahtar için kullanılabilir model yok.'), err: true }); }
   const content = []; if (pendingImg) content.push({ type: 'image', source: { type: 'base64', media_type: pendingImg.type, data: pendingImg.data } }); content.push({ type: 'text', text: text || L('Explain this screen.', 'Bu ekranı açıkla.') });
-  th.push({ role: 'user', content, img: pendingImg && pendingImg.url }); pendingImg = null; busy = true; draw();
+  th.push({ role: 'user', content, img: pendingImg && pendingImg.url }); pendingImg = null; busy = true;
+  const ans = { role: 'assistant', content: '', pending: true }; th.push(ans); draw();
+  let lastDraw = 0; const upd = () => { const now = Date.now(); if (now - lastDraw > 80) { lastDraw = now; draw(); } };
   try {
-    const msgs = th.filter((m) => !m.err).slice(-24).map((m) => ({ role: m.role, content: m.content }));
-    const r = await call('/messages', { method: 'POST', headers: headers(key), body: JSON.stringify({ model, max_tokens: DEPTH[store.get('ai.depth', 'medium')][0], system: systemPrompt(), messages: msgs }) });
-    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(errMsg(r.status, j));
-    th.push({ role: 'assistant', content: (j.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n') || '…' });
-  } catch (e) { th.push({ role: 'assistant', content: '⚠ ' + (e.name === 'AbortError' ? L('Timed out: no answer within 60 s.', 'Zaman aşımı: 60 sn içinde cevap gelmedi.') : e.message.includes('Failed to fetch') ? L('Connection failed: check your internet connection.', 'Bağlantı başarısız: internet bağlantını kontrol et.') : e.message), err: true }); }
+    const body = { model, max_tokens: DEPTH[store.get('ai.depth', 'medium')][0], system: systemPrompt(), messages: apiMessages(th), stream: true };
+    const r = await call('/messages', { method: 'POST', headers: headers(key), body: JSON.stringify(body) }, 180000);
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(errMsg(r.status, j)); }
+    const ct = (r.headers && r.headers.get && r.headers.get('content-type')) || '';
+    if (ct.includes('event-stream') && r.body && r.body.getReader) {
+      const rd = r.body.getReader(); const dec = new TextDecoder(); let buf = '';
+      for (;;) { const { value, done } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true });
+        let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!line.startsWith('data:')) continue;
+          let ev; try { ev = JSON.parse(line.slice(5)); } catch { continue; }
+          if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta') { ans.content += ev.delta.text; upd(); }
+          else if (ev.type === 'error') throw new Error(ev.error?.message || L('The AI service returned an error.', 'AI servisi hata döndürdü.')); } }
+    } else { const j = await r.json().catch(() => ({})); ans.content = (j.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n'); }
+    if (!ans.content) ans.content = '…'; delete ans.pending;
+  } catch (e) { const i = th.indexOf(ans); if (i >= 0 && !ans.content) th.splice(i, 1); else delete ans.pending;
+    th.push({ role: 'assistant', content: '⚠ ' + (e.name === 'AbortError' ? L('Timed out: no answer within 3 minutes.', 'Zaman aşımı: 3 dakika içinde cevap gelmedi.') : /Failed to fetch|NetworkError|Load failed/i.test(e.message) ? L('Connection failed: check your internet connection.', 'Bağlantı başarısız: internet bağlantını kontrol et.') : e.message), err: true }); }
   busy = false; draw();
 }
 function md(t) { const esc = t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); return mathifyAI(esc).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/^#+ (.*)$/gm, '<b>$1</b>').replace(/\n/g, '<br>'); }
@@ -67,6 +94,8 @@ export function mountAi() {
   document.addEventListener('paste', (e) => { if (!open) return; const it = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith('image/')); if (it) { readImg(it.getAsFile()); e.preventDefault(); } });
   draw();
 }
+export const aiOpen = () => !!open;
+export function closeAi() { open = false; draw(); }
 export function openAi(m) { mode = m === 'interview' ? 'interview' : 'coach'; open = true; draw(); }
 export function askAi(text) { mode = 'coach'; open = true; draw(); send(text); }
 function readImg(file) { const fr = new FileReader(); fr.onload = () => { const url = fr.result; pendingImg = { url, type: file.type || 'image/png', data: url.split(',')[1] }; draw(); }; fr.readAsDataURL(file); }
@@ -91,8 +120,8 @@ function draw() {
     ...QUICK.map(([en, tr]) => h('button.chip', { style: { cursor: 'pointer' }, onclick: () => send(L(en, tr)) }, L(en, tr)))));
   const msgsEl = h('div.ai-msgs');
   if (!th.length) msgsEl.appendChild(h('div.note', { style: { padding: '8px' } }, mode === 'coach' ? L('Ask about the open game, paste (Ctrl+V) or attach a screenshot, or use a quick action. Context is sent only when you send a message.', 'Açık oyunu sor, ekran görüntüsü yapıştır (Ctrl+V) ya da ekle, veya hızlı bir eylem seç. Bağlam sadece mesaj gönderdiğinde iletilir.') : L('Pick a type and level, then Start interview. Answer in the box; "end" for the report.', 'Tür ve seviye seç, sonra Mülakatı başlat. Kutuya cevap yaz; rapor için "bitir".')));
-  for (const m of th) { const b = h('div.ai-msg.' + m.role + (m.err ? '.err' : '')); if (m.img) b.appendChild(h('img', { src: m.img, style: { maxWidth: '100%', marginBottom: '4px' } })); const t = typeof m.content === 'string' ? m.content : m.content.filter((x) => x.type === 'text').map((x) => x.text).join('\n'); b.appendChild(h('div', { html: md(t) })); msgsEl.appendChild(b); }
-  if (busy) msgsEl.appendChild(h('div.ai-msg.assistant.dimc', '…'));
+  for (const m of th) { if (m.pending && !m.content) continue; const b = h('div.ai-msg.' + m.role + (m.err ? '.err' : '')); if (m.img) b.appendChild(h('img', { src: m.img, style: { maxWidth: '100%', marginBottom: '4px' } })); const t = typeof m.content === 'string' ? m.content : m.content.filter((x) => x.type === 'text').map((x) => x.text).join('\n'); b.appendChild(h('div', { html: md(t) })); msgsEl.appendChild(b); }
+  if (busy && !th.some((m) => m.pending && m.content)) msgsEl.appendChild(h('div.ai-msg.assistant.dimc', '…'));
   root.appendChild(msgsEl); setTimeout(() => (msgsEl.scrollTop = msgsEl.scrollHeight), 0);
   const file = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' }, onchange: (e) => e.target.files[0] && readImg(e.target.files[0]) });
   const inp = h('textarea.inp', { rows: 2, placeholder: mode === 'coach' ? L('Ask the coach…', 'Koça sor…') : L('Your answer…', 'Cevabın…'), style: { flex: 1, resize: 'none', fontFamily: 'var(--sans)' }, onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } } });
@@ -100,16 +129,26 @@ function draw() {
   root.appendChild(h('div.ai-in', pendingImg ? h('div.row', h('img', { src: pendingImg.url, style: { height: '40px' } }), btn('✕', () => { pendingImg = null; draw(); }, 'sm')) : null,
     h('div.row', { style: { flexWrap: 'nowrap' } }, file, h('button.tbtn', { title: L('Attach screenshot', 'Ekran görüntüsü ekle'), onclick: () => file.click() }, '📎'), inp, btn('➤', go, 'pri'))));
 }
+let note = ''; // shared so a status message survives the panel being redrawn
 export function settingsBox() {
-  const msg = h('div.note'); const keyIn = h('input.inp', { type: 'password', placeholder: 'sk-ant-…', style: { width: '100%', margin: '4px 0' } });
-  getKey().then((k) => { keyIn.placeholder = k ? L('key saved (hidden)', 'anahtar kayıtlı (gizli)') : 'sk-ant-…'; });
-  const models = store.get('ai.models', []);
-  return h('div.panel', { style: { margin: '8px' } },
-    h('div.f-row', h('span.fl', L('AI features', 'AI özellikleri')), seg([{ v: true, l: ['On', 'Açık'] }, { v: false, l: ['Off', 'Kapalı'] }], store.get('ai.enabled', false), (v) => { store.set('ai.enabled', v); draw(); })),
-    store.get('offline', false) ? h('div.bad', L('Offline mode is on (Settings): AI requests are blocked.', 'Çevrimdışı mod açık (Ayarlar): AI istekleri engelli.')) : null,
-    h('div.note', sec() ? L('Key stored with the operating system\'s secure storage.', 'Anahtar işletim sisteminin güvenli deposunda saklanır.') : L('Key stored only on this device; never included in prompts, logs or backups.', 'Anahtar sadece bu cihazda saklanır; istemlere, kayıtlara ve yedeklere hiç eklenmez.')),
-    h('div.row', { style: { flexWrap: 'nowrap' } }, keyIn, btn(L('Save', 'Kaydet'), async () => { await setKey(keyIn.value.trim()); keyIn.value = ''; msg.textContent = L('Key saved.', 'Anahtar kaydedildi.'); }, 'sm')),
-    h('div.row', btn(L('Load model list', 'Model listesini yükle'), async () => { msg.textContent = '…'; try { const l = await loadModels(); msg.textContent = L(`${l.length} models available.`, `${l.length} model mevcut.`); draw(); } catch (e) { msg.textContent = '⚠ ' + e.message; } }, 'sm'),
-      models.length ? h('select.inp', { onchange: (e) => store.set('ai.model', e.target.value) }, models.map(([v, n]) => h('option', { value: v, selected: store.get('ai.model', '') === v }, n))) : h('span.dimc', L('no model chosen', 'model seçilmedi'))),
-    h('div.f-row', h('span.fl', L('Strict assessment mode (no live answers during scored play)', 'Sıkı değerlendirme modu (puanlı oyunda canlı cevap yok)')), seg([{ v: true, l: ['On', 'Açık'] }, { v: false, l: ['Off', 'Kapalı'] }], store.get('ai.strict', true), (v) => { store.set('ai.strict', v); draw(); })), msg);
+  const box = h('div.panel', { style: { margin: '8px' } });
+  const redraw = async () => {
+    const hasKey = !!(await getKey()); const models = store.get('ai.models', []); clear(box);
+    const msg = h('div.note', note); const keyIn = h('input.inp', { type: 'password', autocomplete: 'off', placeholder: hasKey ? L('key saved (hidden) · paste a new one to replace it', 'anahtar kayıtlı (gizli) · değiştirmek için yenisini yapıştır') : 'sk-ant-…', style: { width: '100%', margin: '4px 0' } });
+    const save = async () => { const v = keyIn.value.trim(); if (!v) { note = L('Paste your key first.', 'Önce anahtarını yapıştır.'); return redraw(); }
+      await setKey(v); keyIn.value = ''; store.set('ai.enabled', true); note = L('Key saved. Loading models…', 'Anahtar kaydedildi. Modeller yükleniyor…'); await redraw();
+      try { const l = await loadModels(); note = L(`Ready: ${l.length} models, using ${store.get('ai.model', '')}.`, `Hazır: ${l.length} model, kullanılan ${store.get('ai.model', '')}.`); showSet = true; } catch (e) { note = '⚠ ' + e.message; }
+      await redraw(); draw(); };
+    keyIn.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } };
+    box.append(
+      h('div.f-row', h('span.fl', L('AI features', 'AI özellikleri')), seg([{ v: true, l: ['On', 'Açık'] }, { v: false, l: ['Off', 'Kapalı'] }], store.get('ai.enabled', false), (v) => { store.set('ai.enabled', v); redraw(); draw(); })),
+      store.get('offline', false) ? h('div.bad', L('Offline mode is on (Settings): AI requests are blocked.', 'Çevrimdışı mod açık (Ayarlar): AI istekleri engelli.'), ' ', btn(L('Turn offline mode off', 'Çevrimdışı modu kapat'), () => { store.set('offline', false); redraw(); draw(); }, 'sm')) : null,
+      h('div.note', sec() ? L('Key stored with the operating system\'s secure storage.', 'Anahtar işletim sisteminin güvenli deposunda saklanır.') : L('Key stored only on this device; never included in prompts, logs or backups.', 'Anahtar sadece bu cihazda saklanır; istemlere, kayıtlara ve yedeklere hiç eklenmez.')),
+      h('div.row', { style: { flexWrap: 'nowrap' } }, keyIn, btn(L('Save', 'Kaydet'), save, 'sm pri')),
+      h('div.row', btn(L('Reload model list', 'Model listesini yenile'), async () => { note = '…'; await redraw(); try { const l = await loadModels(); note = L(`${l.length} models available.`, `${l.length} model mevcut.`); } catch (e) { note = '⚠ ' + e.message; } await redraw(); draw(); }, 'sm'),
+        models.length ? h('select.inp', { onchange: (e) => { store.set('ai.model', e.target.value); } }, models.map(([v, n]) => h('option', { value: v, selected: store.get('ai.model', '') === v }, n))) : h('span.dimc', hasKey ? L('no model loaded yet', 'henüz model yüklenmedi') : L('save a key first', 'önce anahtar kaydet'))),
+      hasKey ? h('div.row', btn(L('Remove key', 'Anahtarı sil'), async () => { await setKey(''); store.set('ai.models', []); store.set('ai.model', ''); note = L('Key removed.', 'Anahtar silindi.'); await redraw(); draw(); }, 'sm')) : null,
+      h('div.f-row', h('span.fl', L('Strict assessment mode (no live answers during scored play)', 'Sıkı değerlendirme modu (puanlı oyunda canlı cevap yok)')), seg([{ v: true, l: ['On', 'Açık'] }, { v: false, l: ['Off', 'Kapalı'] }], store.get('ai.strict', true), (v) => { store.set('ai.strict', v); draw(); })), msg);
+  };
+  redraw(); return box;
 }
