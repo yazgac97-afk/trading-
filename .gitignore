@@ -1,6 +1,7 @@
 node_modules/
 *.apk
 *.apk.sha256
+!downloads/*.apk
 *.jks
 *.keystore
 keystore.properties
