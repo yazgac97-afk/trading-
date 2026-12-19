@@ -50,7 +50,7 @@ function rulesModal(g) { const d = dialog(LL(g.name) + ' · ' + L('Rules', 'Kura
 
 function topbar() {
   return h('div.top',
-    h('button.tbtn', { title: L('Toggle sidebar (Ctrl+B)', 'Kenar çubuğu (Ctrl+B)'), onclick: () => toggleSidebar() }, '☰'),
+    h('button.tbtn.menubtn', { title: L('Menu (Ctrl+B)', 'Menü (Ctrl+B)'), 'aria-label': L('Menu', 'Menü'), onclick: () => menuBtn() }, h('span.mb-ic', h('i'), h('i'), h('i'))),
     h('div.logo', { onclick: () => go('#/') }, h('img.logo-ic', { src: document.querySelector('link[rel=icon]')?.href || '', alt: '' }), 'TRADER MATH', h('b', ' GAMES')),
     h('button.tbtn.palbtn', { title: 'Ctrl+K', onclick: () => palette() }, '⌕', h('span.pl', '  ' + L('Search games, lessons, formulas, commands…', 'Oyun, ders, formül, komut ara…') + '   Ctrl+K')),
     h('div.sp'),
@@ -196,7 +196,7 @@ function results(g, cfg, res, stage, practice) {
 }
 
 function statusbar() { const n = GAMES.reduce((a, g) => a + history(g.id).filter((r) => Date.now() - r.t < 86400000).length, 0);
-  return h('div.statusbar', h('span', h('span.dot'), L('LOCAL', 'YEREL')), h('span', store.get('offline', false) ? L('OFFLINE MODE', 'ÇEVRİMDIŞI MOD') : L('no telemetry', 'telemetri yok')), h('span', 'AI: ' + (store.get('ai.enabled', false) && !store.get('offline', false) ? L('on', 'açık') : L('off', 'kapalı'))), h('span', L(`today ${n} sessions`, `bugün ${n} oturum`)), h('span', { style: { marginLeft: 'auto' } }, 'Ctrl+K ' + L('command palette', 'komut paleti') + ' · ? ' + L('shortcuts', 'kısayollar') + ' · v1.7')); }
+  return h('div.statusbar', h('span', h('span.dot'), L('LOCAL', 'YEREL')), h('span', store.get('offline', false) ? L('OFFLINE MODE', 'ÇEVRİMDIŞI MOD') : L('no telemetry', 'telemetri yok')), h('span', 'AI: ' + (store.get('ai.enabled', false) && !store.get('offline', false) ? L('on', 'açık') : L('off', 'kapalı'))), h('span', L(`today ${n} sessions`, `bugün ${n} oturum`)), h('span', { style: { marginLeft: 'auto' } }, 'Ctrl+K ' + L('command palette', 'komut paleti') + ' · ? ' + L('shortcuts', 'kısayollar') + ' · v1.7.1')); }
 
 // ---------- routing ----------
 const parse = (hs) => { const [path, qs] = hs.split('?'); const q = Object.fromEntries(new URLSearchParams(qs || '')); return { path, q }; };
@@ -208,6 +208,9 @@ function trail(hs) { const { path } = parse(hs); const m = path.match(/^#\/g\/([
   if (g) { const mod = MODULES.find((x) => x.id === g.mod); return [[L('Training', 'Antrenman'), '#/library'], [LL(mod.name), '#/library?m=' + g.mod], [LL(g.name), null]]; }
   const it = itemFor(hs); if (it) return [[LL(it.g.t), null], [LL(it.it[3]), null]];
   return [[labelFor(hs), null]]; }
+// v1.7.1: on phones the sidebar is a drawer; the ☰ button opens/closes it (on wide screens it cycles full / icons / hidden)
+const narrow = () => window.matchMedia('(max-width: 760px)').matches;
+function menuBtn() { const sh = document.querySelector('.shell'); if (!sh) return; if (narrow()) { const t = document.querySelector('.top'); sh.style.setProperty('--toph', Math.round(t ? t.getBoundingClientRect().bottom : 0) + 'px'); sh.classList.toggle('mob-open'); return; } toggleSidebar(); }
 function toggleSidebar() { const m = sbMode(); setSbMode(m === 'full' ? 'icons' : m === 'icons' ? 'hidden' : 'full'); const sh = document.querySelector('.shell'); if (sh) { sh.classList.toggle('sbc', sbMode() === 'icons'); sh.classList.toggle('sbh', sbMode() === 'hidden'); } return true; }
 function toggleFocus() { const v = !store.get('focus', false); store.set('focus', v); document.body.classList.toggle('focus', v && !!document.querySelector('.stage')); toast(v ? L('Focus mode on', 'Odak modu açık') : L('Focus mode off', 'Odak modu kapalı')); return true; }
 function toggleFull() { const d = document.documentElement; if (!document.fullscreenElement) d.requestFullscreen?.(); else document.exitFullscreen?.(); return true; }
@@ -253,7 +256,9 @@ function render() {
   const counts = { mis: store.get('mistakes', []).filter((x) => !x.mastered).length || null };
   const sb = sidebar({ go, act: actRun, labelFor, counts });
   const main = h('div.main', crumbs(trail(hs), { onMenu: () => shell.classList.toggle('mob-open') }), page);
-  shell.append(sb, main); app.append(shell, statusbar());
+  const back = h('div.sb-back', { onclick: () => shell.classList.remove('mob-open') });
+  sb.addEventListener('click', (e) => { if (narrow() && e.target.closest('.it')) setTimeout(() => shell.classList.remove('mob-open'), 0); });
+  shell.append(sb, back, main); app.append(shell, statusbar());
   window.__sb = sb;
   if (!page.classList.contains('ws')) window.scrollTo(0, 0);
   mathify(page);

@@ -15904,7 +15904,7 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
 .smap .sk{border:1px solid var(--bd);background:var(--pn)}.smap .sk .skh{padding:6px 10px;border-bottom:1px solid var(--bd);display:flex;gap:8px;align-items:center;background:var(--hdr)}
 .smap .sub2{display:flex;align-items:center;gap:8px;padding:4px 10px;border-bottom:1px solid var(--bd);cursor:pointer;font-size:12.5px}.smap .sub2:hover{color:var(--acc)}
 .bar{height:6px;background:var(--bg2);border:1px solid var(--bd);flex:0 0 90px;position:relative}.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--acc)}.bar.na i{background:repeating-linear-gradient(45deg,var(--mut) 0 3px,transparent 3px 6px)}
-@media(max-width:760px){.shell{grid-template-columns:1fr}nav.sb{position:fixed;left:0;top:41px;z-index:40;width:260px;box-shadow:4px 0 16px rgba(0,0,0,.5);display:none}.shell.mob-open nav.sb{display:block}.crumbs .mob{display:inline-block}}
+@media(max-width:760px){.shell{grid-template-columns:1fr}nav.sb{position:fixed;left:0;top:41px;z-index:40;width:260px;box-shadow:4px 0 16px rgba(0,0,0,.5);display:none}.shell.mob-open nav.sb{display:block}nav.sb{top:var(--toph,52px)!important;bottom:0;height:auto!important;max-height:none;overflow-y:auto;z-index:60!important;width:min(300px,84vw)!important}.shell.mob-open .sb-back{display:block}.crumbs .mob{display:inline-block}}
 .crumbs .mob{display:none}
 
 .lob-tabs{display:block!important;padding:0}
@@ -16009,6 +16009,12 @@ table.keys td{padding:3px 8px;border-bottom:1px solid var(--bd)}table.keys td:fi
 .stage.qa-locked .opt{opacity:.55;pointer-events:none}
 .stage.qa-locked .opt.good,.stage.qa-locked .opt.ok,.stage.qa-locked .opt.bad,.stage.qa-locked .opt.sel{opacity:1}
 button:disabled{opacity:.45;cursor:not-allowed}
+.sb-back{display:none;position:fixed;left:0;right:0;bottom:0;top:var(--toph,52px);background:rgba(0,0,0,.35);z-index:55}
+.top .menubtn{display:inline-flex;align-items:center;justify-content:center;width:46px;height:42px;padding:0;border:2px solid var(--acc);border-radius:10px;background:var(--pn);flex:none;touch-action:manipulation}
+.top .menubtn:active{transform:scale(.96)}
+.mb-ic{display:flex;flex-direction:column;gap:5px;width:22px}.mb-ic i{display:block;height:3px;border-radius:2px;background:var(--acc)}
+[data-theme=tradermath] .top .menubtn{border-color:#B11405;background:#FAF9F7}[data-theme=tradermath] .mb-ic i{background:#B11405}
+.shell.mob-open .menubtn,.top .menubtn[aria-expanded=true]{background:var(--acc)}
 `;
 
   // src/games/taker.js
@@ -29100,7 +29106,7 @@ ${ctx2}`;
   function topbar() {
     return h(
       "div.top",
-      h("button.tbtn", { title: L("Toggle sidebar (Ctrl+B)", "Kenar çubuğu (Ctrl+B)"), onclick: () => toggleSidebar() }, "☰"),
+      h("button.tbtn.menubtn", { title: L("Menu (Ctrl+B)", "Menü (Ctrl+B)"), "aria-label": L("Menu", "Menü"), onclick: () => menuBtn() }, h("span.mb-ic", h("i"), h("i"), h("i"))),
       h("div.logo", { onclick: () => go("#/") }, h("img.logo-ic", { src: document.querySelector("link[rel=icon]")?.href || "", alt: "" }), "TRADER MATH", h("b", " GAMES")),
       h("button.tbtn.palbtn", { title: "Ctrl+K", onclick: () => palette() }, "⌕", h("span.pl", "  " + L("Search games, lessons, formulas, commands…", "Oyun, ders, formül, komut ara…") + "   Ctrl+K")),
       h("div.sp"),
@@ -29459,7 +29465,7 @@ ${ctx2}`;
   }
   function statusbar() {
     const n = GAMES.reduce((a, g) => a + history(g.id).filter((r) => Date.now() - r.t < 864e5).length, 0);
-    return h("div.statusbar", h("span", h("span.dot"), L("LOCAL", "YEREL")), h("span", store.get("offline", false) ? L("OFFLINE MODE", "ÇEVRİMDIŞI MOD") : L("no telemetry", "telemetri yok")), h("span", "AI: " + (store.get("ai.enabled", false) && !store.get("offline", false) ? L("on", "açık") : L("off", "kapalı"))), h("span", L(`today ${n} sessions`, `bugün ${n} oturum`)), h("span", { style: { marginLeft: "auto" } }, "Ctrl+K " + L("command palette", "komut paleti") + " · ? " + L("shortcuts", "kısayollar") + " · v1.7"));
+    return h("div.statusbar", h("span", h("span.dot"), L("LOCAL", "YEREL")), h("span", store.get("offline", false) ? L("OFFLINE MODE", "ÇEVRİMDIŞI MOD") : L("no telemetry", "telemetri yok")), h("span", "AI: " + (store.get("ai.enabled", false) && !store.get("offline", false) ? L("on", "açık") : L("off", "kapalı"))), h("span", L(`today ${n} sessions`, `bugün ${n} oturum`)), h("span", { style: { marginLeft: "auto" } }, "Ctrl+K " + L("command palette", "komut paleti") + " · ? " + L("shortcuts", "kısayollar") + " · v1.7.1"));
   }
   var parse = (hs) => {
     const [path2, qs] = hs.split("?");
@@ -29491,6 +29497,18 @@ ${ctx2}`;
     const it = itemFor(hs);
     if (it) return [[LL(it.g.t), null], [LL(it.it[3]), null]];
     return [[labelFor(hs), null]];
+  }
+  var narrow = () => window.matchMedia("(max-width: 760px)").matches;
+  function menuBtn() {
+    const sh = document.querySelector(".shell");
+    if (!sh) return;
+    if (narrow()) {
+      const t = document.querySelector(".top");
+      sh.style.setProperty("--toph", Math.round(t ? t.getBoundingClientRect().bottom : 0) + "px");
+      sh.classList.toggle("mob-open");
+      return;
+    }
+    toggleSidebar();
   }
   function toggleSidebar() {
     const m = sbMode();
@@ -29586,7 +29604,11 @@ ${ctx2}`;
     const counts = { mis: store.get("mistakes", []).filter((x) => !x.mastered).length || null };
     const sb = sidebar({ go, act: actRun, labelFor, counts });
     const main2 = h("div.main", crumbs(trail(hs), { onMenu: () => shell.classList.toggle("mob-open") }), page);
-    shell.append(sb, main2);
+    const back = h("div.sb-back", { onclick: () => shell.classList.remove("mob-open") });
+    sb.addEventListener("click", (e) => {
+      if (narrow() && e.target.closest(".it")) setTimeout(() => shell.classList.remove("mob-open"), 0);
+    });
+    shell.append(sb, back, main2);
     app.append(shell, statusbar());
     window.__sb = sb;
     if (!page.classList.contains("ws")) window.scrollTo(0, 0);

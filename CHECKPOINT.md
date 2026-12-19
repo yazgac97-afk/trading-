@@ -94,3 +94,6 @@ Backup before work: /home/claude/backup-v1.4-202612171002.tgz
 - AI: streaming replies, consecutive-turn merge after failures, auto model list, settings panel redraw, Remove key, 180 s timeout.
 - Buttons: empty quote feedback, ETF Buy/Sell/Skip lock after a decision, answered options dimmed, dashboard Reset layout fixed, AI fab no longer covers bottom buttons.
 - Tests: unit 53, e2e 75, academy 25, ux 55, ai 14, sweep clean.
+
+## v1.7.1 (2026-12-19)
+- ☰ menu button bigger (46×42, red border, thick bars). On phones (≤760px) it opens the sidebar as a drawer under the top bar with a dimmed backdrop; tapping an item, the backdrop, the button again or the back gesture closes it. Wide screens keep full / icons / hidden.
