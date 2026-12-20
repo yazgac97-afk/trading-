@@ -155,8 +155,8 @@ async def main():
         # L: mistakes notebook with inferred category
         ctx, pg, errs = await new_page(b, {'tdk.cfg.math-trainer': MT}); await start(pg, 'math-trainer')
         a = await answer_mt(pg); await pg.keyboard.type(str(-int(a))); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
-        await pg.goto(URL + '#/mistakes'); await pg.wait_for_timeout(300); t = await pg.evaluate('document.body.innerText')
-        rec('mistake notebook stores the question and labels inferred categories', 'Sign error · inferred' in t and 'Correct:' in t, t[:300])
+        await pg.goto(URL + '#/mistakes'); await pg.wait_for_timeout(300); await pg.evaluate("document.querySelectorAll('.mk-det').forEach(d => d.open = true)"); t = await pg.evaluate('document.body.innerText')
+        rec('mistake notebook stores the question and labels inferred categories', 'Sign error · guess' in t and 'Answer' in t and 'Solve again' in t, t[:300])
         await ctx.close()
 
         # M: Turkish + mobile width (Z Fold cover screen) without horizontal overflow

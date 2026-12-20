@@ -251,4 +251,30 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .ai-panel.typing .ai-ctx,.ai-panel.typing .ai-bar{display:none!important}
 .ai-in{padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
 }
+.qa-review .row>button{visibility:hidden}.qa-review .numpad button:not(.ent){opacity:.3;pointer-events:none}.qa-review .qa-in{opacity:.85}
+.qa-cmp{max-width:720px;margin:10px auto 6px;text-align:left}.qa-cmp-row{display:flex;gap:28px;flex-wrap:wrap}.qa-cmp-row span{display:flex;flex-direction:column;gap:2px}.qa-cmp-row i{font-style:normal;font-size:11px;color:var(--dim)}.qa-cmp-row b{font-family:var(--mono);font-size:22px;font-variant-numeric:tabular-nums}
+.quote2{display:flex;gap:18px;justify-content:center;margin:6px 0}.quote2 .qside{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:150px}.quote2 .qside i{font-style:normal;font-size:11px;color:var(--dim);letter-spacing:.02em}.quote2 .qside b{font:700 38px var(--mono);font-variant-numeric:tabular-nums}
+.q-act{min-width:140px;min-height:48px;display:inline-flex;gap:8px;align-items:center;justify-content:center}.q-act .kbd,.btn .kbd{font-size:11px;opacity:.85}
+.lead-box{max-width:760px;margin:6px auto 12px;padding:10px 14px;border:1px solid var(--bd2);border-left:3px solid var(--acc);border-radius:8px;background:var(--pn);text-align:left}
+.resume-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--bd)}.resume-row:last-child{border-bottom:0}
+.lob:not(.noL) .tab-start{display:none}.start-box{display:flex;flex-direction:column;gap:8px}.start-sum{font-size:12.5px;color:var(--dim);line-height:1.4}
+.lob-l .start-box{padding:2px 0 10px;border-bottom:1px solid var(--bd)}
+body.in-game .ai-fab{display:none!important}
+@media(max-width:760px){body.in-game .top .srch,body.in-game .top input[type=search]{display:none}}
+body.drawer-open .ai-fab{visibility:hidden}
+.mk-list{display:flex;flex-direction:column;gap:0;border:1px solid var(--bd);border-radius:8px;background:var(--pn)}
+.mk-row{display:grid;grid-template-columns:minmax(0,1fr) 110px 110px 170px auto;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--bd)}.mk-row:last-child{border-bottom:0}
+.mk-q{font-family:var(--edu);font-size:var(--edu-fs)}.mk-v{display:flex;flex-direction:column}.mk-v i{font-style:normal;font-size:11px;color:var(--dim)}.mk-v b{font-family:var(--mono);font-variant-numeric:tabular-nums}.mk-st{font-size:12px;color:var(--dim)}
+.mk-det{grid-column:1/-1;margin:0}
+@media(max-width:760px){.mk-row{grid-template-columns:1fr 1fr;}.mk-main{grid-column:1/-1}.mk-st{grid-column:1/-1}}
+.rc-rule{font:600 18px var(--sans);margin-top:10px;color:var(--tx)}
+@media(max-width:760px){.ibar .ib:not(.keep):not(.g):not(.r){display:none}.ibar{gap:10px;padding:4px 0}.qa-review .numpad{display:grid}.stage .qa-cmp{margin:6px auto}.stage .qa-cmp-row b{font-size:19px}.qa-review .numpad .ent{font-size:14px;font-weight:700}}
+/* v1.8 phone rounds: no app navigation, one compact control row, decision area first */
+@media(max-width:760px){body.in-game .top{display:none}body.in-game .gtop{padding:4px 0;gap:6px;flex-wrap:nowrap}body.in-game .gtop .gt{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.in-game .gtop .btn,body.in-game .gtop .tbtn{min-height:40px;min-width:40px;padding:0 8px;font-size:0}body.in-game .gtop .btn::first-letter,body.in-game .gtop .tbtn::first-letter{font-size:16px}
+body.in-game .gtop .back-link{min-height:40px;display:inline-flex;align-items:center;font-size:14px}
+.ibar .ib.btns{display:none}.in-prev:empty{min-height:0;margin:0}.stage .qa-keys{display:none}}
+@media(max-width:760px){body.in-game .gtop .tbtn{width:40px;overflow:hidden;white-space:nowrap}.ibar .ib i{font-size:10px}.ibar .ib b{font-size:15px}.ibar{gap:8px 14px}}
+/* v1.8: narrow lobby (phone, Fold split, 800 px windows): settings + the one launch button come first */
+@media(max-width:900px){.lob,.lob.swap{grid-template-areas:"h" "l" "c" "r" "b"!important}.lob-c{min-height:0!important}}
 `;

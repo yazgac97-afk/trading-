@@ -1,6 +1,6 @@
 {
   "name": "trader-math-games",
-  "version": "1.7.2",
+  "version": "1.8.0",
   "private": true,
   "description": "Trader Math Games - private trading-interview practice app (Eray). Not for distribution.",
   "scripts": {

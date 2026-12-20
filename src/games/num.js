@@ -23,8 +23,13 @@ export function shortcutText(op, a, b, ans) {
     out.alt = L(`Check the last digit: ${a % 10} × ${b % 10} ends in ${(a % 10) * (b % 10) % 10}; check the size: about ${f(+a.toPrecision(1) * +b.toPrecision(1))}.`, `Son rakam kontrolü: ${a % 10} × ${b % 10} sonu ${(a % 10) * (b % 10) % 10}; büyüklük kontrolü: yaklaşık ${f(+a.toPrecision(1) * +b.toPrecision(1))}.`);
     out.mist = L('Dropping a carry or a zero when splitting; always re-check the order of magnitude.', 'Bölerken eldeyi ya da sıfırı kaçırmak; büyüklük mertebesini her zaman tekrar kontrol et.'); }
   else if (op === '/') { out.conv = L(`Long division: ${a} ÷ ${b}.`, `Uzun bölme: ${a} ÷ ${b}.`); out.fast = L(`Think "${b} × ? = ${a}": ${b} × ${ans} = ${a}.`, `"${b} × ? = ${a}" diye düşün: ${b} × ${ans} = ${a}.`); out.alt = L(`Simplify first: divide both by a common factor (${gcd(a, b)}).`, `Önce sadeleştir: ikisini ortak bölenle böl (${gcd(a, b)}).`); out.mist = L('Off-by-one in the quotient digit; verify by multiplying back.', 'Bölüm rakamında bir kaydırma; geri çarparak doğrula.'); }
-  else if (op === '+') { const r = Math.round(b / 10) * 10, d = r - b; out.conv = L('Column addition right to left with carries.', 'Sağdan sola eldeli sütun toplaması.'); out.fast = L(`Round and adjust: ${a} + ${r} ${d >= 0 ? '−' : '+'} ${Math.abs(d)} = ${a + r} ${d >= 0 ? '−' : '+'} ${Math.abs(d)} = ${ans}.`, `Yuvarla ve düzelt: ${a} + ${r} ${d >= 0 ? '−' : '+'} ${Math.abs(d)} = ${a + r} ${d >= 0 ? '−' : '+'} ${Math.abs(d)} = ${ans}.`); out.alt = L('Add left to right: hundreds, then tens, then units.', 'Soldan sağa topla: önce yüzler, sonra onlar, sonra birler.'); out.mist = L('Forgetting a carry.', 'Eldeyi unutmak.'); }
-  else if (op === '-') { const r = Math.round(b / 10) * 10, d = r - b; out.conv = L('Column subtraction with borrowing.', 'Ödünç almalı sütun çıkarması.'); out.fast = L(`Round and adjust: ${a} − ${r} ${d >= 0 ? '+' : '−'} ${Math.abs(d)} = ${a - r} ${d >= 0 ? '+' : '−'} ${Math.abs(d)} = ${ans}.`, `Yuvarla ve düzelt: ${a} − ${r} ${d >= 0 ? '+' : '−'} ${Math.abs(d)} = ${a - r} ${d >= 0 ? '+' : '−'} ${Math.abs(d)} = ${ans}.`); out.alt = L(`Count up from ${b} to ${a}.`, `${b}'den ${a}'ya yukarı say.`); out.mist = L('Adjusting in the wrong direction after rounding.', 'Yuvarladıktan sonra ters yönde düzeltmek.'); }
+  else if (op === '+') { const r = Math.round(b / 10) * 10, d = r - b; out.conv = L('Column addition right to left with carries.', 'Sağdan sola eldeli sütun toplaması.');
+    // v1.8: operand-specific one-liner, e.g. 44 + 81: "44 + 80 = 124, then add 1 → 125"
+    out.fast = d === 0 ? L(`${a} + ${b}: add the tens directly → ${ans}.`, `${a} + ${b}: onlukları doğrudan topla → ${ans}.`) : L(`${a} + ${r} = ${a + r}, then ${d > 0 ? 'subtract' : 'add'} ${Math.abs(d)} → ${ans}.`, `${a} + ${r} = ${a + r}, sonra ${Math.abs(d)} ${d > 0 ? 'çıkar' : 'ekle'} → ${ans}.`);
+    const pv = (x) => { const u = x % 10, t = x - u; return [t, u]; }; const [ta, ua] = pv(a), [tb, ub] = pv(b);
+    out.alt = a < 1000 && b < 1000 && Number.isInteger(a) && Number.isInteger(b) ? L(`Tens then units: ${ta} + ${tb} = ${ta + tb}; ${ua} + ${ub} = ${ua + ub}; ${ta + tb} + ${ua + ub} = ${ans}.`, `Önce onluklar, sonra birlikler: ${ta} + ${tb} = ${ta + tb}; ${ua} + ${ub} = ${ua + ub}; ${ta + tb} + ${ua + ub} = ${ans}.`) : L('Add left to right by place value.', 'Basamak değerine göre soldan sağa topla.');
+    out.mist = ua + ub >= 10 ? L(`Forgetting the carry: ${ua} + ${ub} = ${ua + ub} carries 1 ten.`, `Eldeyi unutmak: ${ua} + ${ub} = ${ua + ub}, 1 onluk elde var.`) : L('Mixing up place values.', 'Basamak değerlerini karıştırmak.'); }
+  else if (op === '-') { const r = Math.round(b / 10) * 10, d = r - b; out.conv = L('Column subtraction with borrowing.', 'Ödünç almalı sütun çıkarması.'); out.fast = d === 0 ? L(`${a} − ${b} = ${ans}.`, `${a} − ${b} = ${ans}.`) : L(`${a} − ${r} = ${a - r}, then ${d > 0 ? 'add' : 'subtract'} ${Math.abs(d)} → ${ans}.`, `${a} − ${r} = ${a - r}, sonra ${Math.abs(d)} ${d > 0 ? 'ekle' : 'çıkar'} → ${ans}.`); out.alt = L(`Count up from ${b} to ${a}: the gap is ${ans}.`, `${b}'den ${a}'ya yukarı say: aradaki fark ${ans}.`); out.mist = L('Adjusting in the wrong direction after rounding.', 'Yuvarladıktan sonra ters yönde düzeltmek.'); }
   return out;
 }
 function shortcut(op, a, b, ans) { const t = shortcutText(op, a, b, ans); if (!t.fast) return null;
@@ -158,15 +163,23 @@ export const fractions = {
     qaRun(stage, cfg, api, () => { const d = R.int(2, MD); const n = cfg.improper ? R.int(1, d * 2) : R.int(1, d - 1); const v = n / d;
       const trunc = Math.floor(v * 1e4) / 1e4, rnd = Math.round(v * 1e4) / 1e4;
       const ip = Math.floor(v); const hint = cfg.mode === 'practice' ? h('div.note', L(`1/${d} = ${(1 / d).toFixed(6)}…`, `1/${d} = ${(1 / d).toFixed(6)}…`)) : null;
-      return { q: h('div.col', { style: { alignItems: 'center' }, 'data-n': n, 'data-d': d }, h('div.q-big.qfrac', tex(`\\dfrac{${n}}{${d}}`)), hint),
+      const rule = h('div.note.frac-rule', L('Decimal, at least 4 places: cut or rounded both count (0.1666 or 0.1667). Comma or point.', 'Ondalık, en az 4 hane: kesilmiş ya da yuvarlanmış ikisi de doğru (0,1666 veya 0,1667). Virgül ya da nokta.'));
+      return { q: h('div.col', { style: { alignItems: 'center' }, 'data-n': n, 'data-d': d }, h('div.q-big.qfrac', tex(`\\dfrac{${n}}{${d}}`)), rule, hint),
         txt: `${n}/${d}`, a: trunc, fmt: () => v.toFixed(6) + '…', len: v < 1 ? 4 : undefined, topic: 'fractions', hint: h('div', L(`1/${d} = ${(1 / d).toFixed(6)}…, so ${n}/${d} = ${n} × that.`, `1/${d} = ${(1 / d).toFixed(6)}…, yani ${n}/${d} = ${n} × bu.`)),
-        check: (s) => { s = String(s).trim().replace(',', '.'); let x = s.includes('.') ? Number(s) : Number(`${ip}.${s}`); const ok = Math.abs(x - trunc) < 5e-6 || Math.abs(x - rnd) < 5e-6; const e = st[d] || [0, 0]; e[1]++; if (ok) e[0]++; st[d] = e; store.set('frac.stats', st); return ok; } }; }, { summary: () => {
+        validate: fracValidate,
+        check: (s) => { const ok = fracJudge(n, d, s); const e = st[d] || [0, 0]; e[1]++; if (ok) e[0]++; st[d] = e; store.set('frac.stats', st); return ok; } }; }, { summary: () => {
       const rows = Object.entries(st).sort((a, b) => a[1][0] / a[1][1] - b[1][0] / b[1][1]).slice(0, 12).map(([d, [ok, n]]) => [`/${d}`, `${ok}/${n}`, Math.round(100 * ok / n) + '%']);
       return rows.length ? h('details.fold', { open: true }, h('summary', L('Weakest denominators (all sessions)', 'En zayıf paydalar (tüm oturumlar)')), h('div', table([L('Denominator', 'Payda'), L('Right', 'Doğru'), '%'], rows, 'nums'))) : null; },
       adaptive: { levels: [['Beginner', 'Başlangıç'], ['Intermediate', 'Orta'], ['Advanced', 'İleri'], ['Expert', 'Uzman'], ['Elite', 'Elit']], start: Math.max(0, FL.indexOf(cfg.maxD)), rt: (i) => [4000, 5000, 6000, 7000, 7000][i], set(i) { MD = FL[i]; cfg.improper = i === 4 ? true : cfg.improper; } } });
   },
 };
 
+// v1.8: fraction → decimal grading rule (pure, unit-tested): exact value, or at least 4 decimals cut or rounded
+export const fracValidate = (s) => { s = String(s).trim(); if (/\//.test(s)) return L('Enter a decimal (e.g. 0.1667): this drill asks for the decimal, not a fraction.', 'Ondalık sayı gir (ör. 0,1667): bu alıştırma kesir değil ondalık ister.'); const t = s.replace(',', '.').replace('−', '-'); if (!/^-?\d*(\.\d+)?$/.test(t) || !/\d/.test(t)) return L('Not a number.', 'Sayı değil.'); return null; };
+export function fracJudge(n, d, s) { const v = n / d; const ip = Math.floor(v); const trunc = Math.floor(v * 1e4) / 1e4, rnd = Math.round(v * 1e4) / 1e4;
+  s = String(s).trim().replace(',', '.').replace('−', '-'); const x = s.includes('.') ? Number(s) : Number(`${ip}.${s}`); if (!Number.isFinite(x)) return false;
+  const dp = s.includes('.') ? s.split('.')[1].length : s.length; const x4c = Math.trunc(x * 1e4 + 1e-9) / 1e4, x4r = Math.round(x * 1e4) / 1e4;
+  return Math.abs(x - v) < 1e-12 || (dp >= 4 && (Math.abs(x4c - trunc) < 5e-6 || Math.abs(x4r - rnd) < 5e-6)) || Math.abs(x - trunc) < 5e-6 || Math.abs(x - rnd) < 5e-6; }
 // ======================= SCALE WEIGHTS =======================
 const SHP = ['circle', 'square', 'triangle', 'diamond'];
 const SHN = { circle: ['circle', 'daire'], square: ['square', 'kare'], triangle: ['triangle', 'üçgen'], diamond: ['diamond', 'karo'] };

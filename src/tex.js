@@ -175,6 +175,6 @@ export function watchMath(root) {
 // live preview of what is typed into an answer box (3/8 → stacked fraction)
 export function inputPreview(inp) {
   const box = document.createElement('div'); box.className = 'in-prev'; box.setAttribute('aria-hidden', 'true');
-  const upd = () => { const v = inp.value.trim(); box.textContent = ''; if (!v || !/\d/.test(v)) return; const runs = mathRuns(v); if (!runs.length) return; const el = texStrict('\\displaystyle ' + toTeX(v)); if (el) box.appendChild(el); };
+  const upd = () => { const v = inp.value.trim(); box.textContent = ''; if (!v || !/\d/.test(v) || /^-?\d+([.,]\d*)?$/.test(v)) return; /* v1.8: a plain number needs no second rendering */ const runs = mathRuns(v); if (!runs.length) return; const el = texStrict('\\displaystyle ' + toTeX(v)); if (el) box.appendChild(el); };
   inp.addEventListener('input', upd); box.update = upd; return box;
 }

@@ -1,10 +1,10 @@
 // Dashboard, game library, sessions & replay, personal records, mastery tracking, skill map, analytics, command palette.
-import { S, L, LL, h, clear, store, history, fmt, btn, seg, favs, table, rtStats, toast } from './core.js';
+import { S, L, LL, h, clear, store, history, fmt, btn, seg, favs, table, rtStats, toast, durTxt } from './core.js';
 import { mastery, LEVELS, guideOf, tutState } from './academy.js';
 import { gameStats, plan, analyticsPage } from './workspace.js';
 import { lineChart, barChart, histogram, scatter, rolling } from './charts.js';
 import { togglePin, pins, NAV } from './nav.js';
-import { dueCards, mistakesDue, SHORTCUT_INDEX } from './train.js';
+import { dueCards, mistakesDue, SHORTCUT_INDEX, drillDue } from './train.js';
 import { LIB_INDEX } from './learn.js';
 import { THEMES, useTheme } from './prefs.js';
 import { ACTIONS, binding } from './keys.js';
@@ -21,7 +21,9 @@ const dayStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.
 const lvlTag = (g) => { const M = mastery(g); return h('span.lvl.l' + M.lvl, M.name); };
 // fuzzy match: all characters in order, words in TR or EN, plus a few synonyms
 const SYN = { mm: 'market making piyasa yapıcı', mental: 'math matematik arithmetic aritmetik', prob: 'probability olasılık', est: 'estimation tahmin fermi', rt: 'reaction tepki', wm: 'working memory bellek hafıza', ev: 'expected value beklenen değer' };
-export function fuzzy(q, text) { q = q.toLowerCase().trim(); if (!q) return 1; text = text.toLowerCase(); const ex = Object.entries(SYN).filter(([k]) => q === k).map(([, v]) => v).join(' '); if (ex && ex.split(' ').some((w) => text.includes(w))) return 3;
+// v1.8: search folds Turkish and English letters (İ/I/ı/i, ş, ğ, ü, ö, ç) and accents, so "bolunebilme" finds "BÖLÜNEBİLME"
+export const fold = (t) => String(t).replace(/[İIı]/g, 'i').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ç/g, 'c').replace(/ö/g, 'o').replace(/ü/g, 'u');
+export function fuzzy(q, text) { q = fold(q).trim(); if (!q) return 1; text = fold(text); const ex = Object.entries(SYN).filter(([k]) => q === k).map(([, v]) => fold(v)).join(' '); if (ex && ex.split(' ').some((w) => text.includes(w))) return 3;
   if (text.includes(q)) return 4 - Math.min(2, text.indexOf(q) / 20); const ws = q.split(/\s+/); if (ws.every((w) => text.includes(w))) return 2; let i = 0; for (const ch of text) if (ch === q[i]) i++; return i === q.length ? 1 + q.length / text.length : 0; }
 
 // ======================= DASHBOARD =======================
@@ -31,40 +33,51 @@ const WIDGETS = {
   mastery: [['Mastery progression', 'Ustalık ilerlemesi'], 4], records: [['Personal records', 'Kişisel rekorlar'], 4], recent: [['Recently played', 'Son oynananlar'], 4], favs: [['Favorites', 'Favoriler'], 4], activity: [['Activity, 60 days', 'Aktivite, 60 gün'], 12],
 };
 const dashCfg = () => { const d = store.get('dash', null); const def = { order: Object.keys(WIDGETS), hidden: [], size: {} }; if (!d || !Array.isArray(d.order)) return def; for (const k of Object.keys(WIDGETS)) if (!d.order.includes(k)) d.order.push(k); d.hidden = d.hidden || []; d.size = d.size || {}; return d; };
+// v1.8: layout editing is an explicit mode (with undo and keyboard move buttons); first use shows a starter plus two alternatives
+let DEDIT = false; let DUNDO = [];
+const dashSave = (c) => { DUNDO.push(JSON.stringify(dashCfg())); if (DUNDO.length > 20) DUNDO.shift(); store.set('dash', c); D.render(); };
 export function dashboard() {
-  const cfg = dashCfg(); for (const k of Object.keys(WIDGETS)) if (!cfg.order.includes(k)) cfg.order.push(k);
+  const cfg = dashCfg(); const fresh = !allSessions().length && !store.get('dash', null); for (const k of Object.keys(WIDGETS)) if (!cfg.order.includes(k)) cfg.order.push(k);
   const wrap = h('div'); const grid = h('div.dash');
   const head = h('div.row', { style: { padding: '10px 14px 0', gap: '10px' } }, h('h1', { style: { margin: 0 } }, L('Training dashboard', 'Antrenman kontrol paneli')), h('span.dimc', new Date().toLocaleDateString(S.lang === 'tr' ? 'tr-TR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' })), h('span.sp', { style: { flex: 1 } }),
     cfg.hidden.length ? h('select.inp', { style: { height: '26px', fontSize: '12px' }, onchange: (e) => { const c = dashCfg(); c.hidden = c.hidden.filter((x) => x !== e.target.value); store.set('dash', c); D.render(); } }, h('option', { value: '' }, L('+ Show widget…', '+ Bileşen göster…')), cfg.hidden.map((k) => h('option', { value: k }, LL(WIDGETS[k][0])))) : null,
-    btn(L('Reset layout', 'Düzeni sıfırla'), () => { store.set('dash', null); D.render(); }, 'sm'));
-  for (const k of cfg.order) { if (cfg.hidden.includes(k) || !WIDGETS[k]) continue; const size = cfg.size[k] || WIDGETS[k][1];
+    DEDIT ? h('span.row', { style: { gap: '6px' } }, btn(L('Undo', 'Geri al'), () => { const u = DUNDO.pop(); if (u) { store.set('dash', JSON.parse(u)); D.render(); } }, 'sm' + (DUNDO.length ? '' : ' dis')), btn(L('Reset layout', 'Düzeni sıfırla'), () => dashSave(null), 'sm'), btn(L('Done', 'Bitti'), () => { DEDIT = false; DUNDO = []; D.render(); }, 'pri sm'))
+      : btn(L('Edit layout', 'Düzeni düzenle'), () => { DEDIT = true; D.render(); }, 'sm'));
+  const FIRST = ['continue', 'quick', 'next'];
+  for (const k of cfg.order) { if (cfg.hidden.includes(k) || !WIDGETS[k]) continue; if (fresh && !DEDIT && !FIRST.includes(k)) continue; const size = cfg.size[k] || WIDGETS[k][1];
     let body; try { body = W[k](); } catch (e) { body = h('pre', String(e)); }
-    const box = h('section.wdg.w' + size, { draggable: 'true', 'data-k': k },
-      h('div.wh2', h('span', LL(WIDGETS[k][0])), h('span.sp'), h('button', { title: L('Resize', 'Boyutlandır'), onclick: () => { const c = dashCfg(); const seq = [3, 4, 6, 8, 12]; c.size[k] = seq[(seq.indexOf(size) + 1) % seq.length]; store.set('dash', c); D.render(); } }, '⇔'), h('button', { title: L('Hide', 'Gizle'), onclick: () => { const c = dashCfg(); c.hidden.push(k); store.set('dash', c); D.render(); } }, '✕')), h('div.wb', body));
+    const mv = (d) => { const c = dashCfg(); const i = c.order.indexOf(k); const j = i + d; if (j < 0 || j >= c.order.length) return; [c.order[i], c.order[j]] = [c.order[j], c.order[i]]; dashSave(c); };
+    const box = h('section.wdg.w' + size + (DEDIT ? '.editing' : ''), { draggable: DEDIT ? 'true' : 'false', 'data-k': k },
+      h('div.wh2', h('span', LL(WIDGETS[k][0])), h('span.sp'), DEDIT ? [h('button', { title: L('Move earlier', 'Öne al'), 'aria-label': L('Move earlier', 'Öne al'), onclick: () => mv(-1) }, '←'), h('button', { title: L('Move later', 'Sona al'), 'aria-label': L('Move later', 'Sona al'), onclick: () => mv(1) }, '→'), h('button', { title: L('Resize', 'Boyutlandır'), 'aria-label': L('Resize', 'Boyutlandır'), onclick: () => { const c = dashCfg(); const seq = [3, 4, 6, 8, 12]; c.size[k] = seq[(seq.indexOf(size) + 1) % seq.length]; dashSave(c); } }, '⇔'), h('button', { title: L('Hide', 'Gizle'), 'aria-label': L('Hide', 'Gizle'), onclick: () => { const c = dashCfg(); c.hidden.push(k); dashSave(c); } }, '✕')] : null), h('div.wb', body));
     box.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', k); box.classList.add('drag'); }); box.addEventListener('dragend', () => box.classList.remove('drag'));
     box.addEventListener('dragover', (e) => { e.preventDefault(); box.classList.add('over'); }); box.addEventListener('dragleave', () => box.classList.remove('over'));
-    box.addEventListener('drop', (e) => { e.preventDefault(); const src = e.dataTransfer.getData('text/plain'); if (!src || src === k) return; const c = dashCfg(); const o = c.order.filter((x) => x !== src); o.splice(o.indexOf(k), 0, src); c.order = o; store.set('dash', c); D.render(); });
+    box.addEventListener('drop', (e) => { e.preventDefault(); const src = e.dataTransfer.getData('text/plain'); if (!src || src === k) return; const c = dashCfg(); const o = c.order.filter((x) => x !== src); o.splice(o.indexOf(k), 0, src); c.order = o; dashSave(c); });
     grid.appendChild(box); }
-  wrap.append(head, h('div.note', { style: { padding: '2px 14px' } }, L('Drag widgets to reorder, ⇔ to resize, ✕ to hide. The layout is saved.', 'Sıralamak için sürükle, boyut için ⇔, gizlemek için ✕. Düzen kaydedilir.')), grid);
+  wrap.append(...[head, DEDIT ? h('div.note', { style: { padding: '2px 14px' } }, L('Editing: drag a widget or use ← → to move, ⇔ to resize, ✕ to hide. Undo reverts the last change.', 'Düzenleme: bileşeni sürükle ya da ← → ile taşı, boyut için ⇔, gizlemek için ✕. Geri al son değişikliği geri alır.')) : fresh ? h('div.note', { style: { padding: '2px 14px' } }, L('More widgets (plan, reviews, skills, records) appear after your first sessions.', 'Diğer bileşenler (plan, tekrarlar, beceriler, rekorlar) ilk oturumlarından sonra görünür.')) : null, grid].filter(Boolean));
   return wrap;
 }
 const li = (name, val, on) => h('div.li', { onclick: on, tabIndex: 0, onkeydown: (e) => { if (e.key === 'Enter') on(); } }, h('span.nm', name), val != null ? h('span.v', val) : null);
 const W = {
   continue() { const rs = D.GAMES.map((g) => ({ g, r: store.get('resume.' + g.id, null) })).filter((x) => x.r).sort((a, b) => b.r.t - a.r.t);
     const last = allSessions().sort((a, b) => b.t - a.t)[0];
-    return h('div', rs.length ? rs.slice(0, 4).map((x) => li(LL(x.g.name) + ' · ' + L('Q', 'S') + x.r.k + (x.r.cfg.n ? '/' + x.r.cfg.n : ''), ago(x.r.t), () => D.resume(x.g))) : h('div.note', L('No unfinished session.', 'Yarım kalan oturum yok.')),
-      last ? h('div', { style: { marginTop: '6px' } }, btn(L('Play again: ', 'Tekrar oyna: ') + LL(last.g.name) + ' ▶', () => D.play(last.g, D.cfgOf(last.g)), 'pri sm')) : null); },
-  quick() { return h('div', h('div.note', L('A session built from declining skills, mistakes, due reviews and unplayed games, played back to back.', 'Düşen becerilerden, hatalardan, zamanı gelen tekrarlardan ve oynanmamış oyunlardan oluşan, arka arkaya oynanan bir seans.')),
-    h('div.qs', { style: { marginTop: '6px' } }, [5, 10, 15, 20, 30, 60].map((m) => h('button.btn.sm' + (m === 15 ? '.pri' : ''), { onclick: () => runPlan(m) }, m + L(' min', ' dk'))))); },
+    // v1.8: resume, fresh start and "last preset" are three separate, labelled actions
+    const left = (r) => { const m = +r.cfg.min; if (!m) return ''; const ms = Math.max(0, m * 60000 - (r.el || 0)); const sec = Math.ceil(ms / 1000); return ' · ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') + L(' left', ' kaldı'); };
+    if (rs.length) return h('div', rs.slice(0, 3).map((x) => h('div.resume-row', h('div', h('b', LL(x.g.name)), h('div.dimc', L('Question ', 'Soru ') + x.r.k + (x.r.cfg.n ? '/' + x.r.cfg.n : '') + left(x.r) + ' · ' + ago(x.r.t))),
+      h('div.row', { style: { gap: '6px' } }, h('button.btn.pri.sm', { onclick: () => D.resume(x.g) }, L('Continue ▶', 'Devam et ▶')), h('button.btn.sm', { onclick: () => { store.set('resume.' + x.g.id, null); D.play(x.g, D.cfgOf(x.g)); } }, L('New round', 'Yeni tur'))))));
+    if (last) return h('div', h('div.note', L('No unfinished session.', 'Yarım kalan oturum yok.')), h('div.row', { style: { marginTop: '6px', gap: '6px' } }, h('button.btn.pri.sm', { onclick: () => D.play(last.g, D.cfgOf(last.g)) }, L('Start with last settings: ', 'Son ayarla başla: ') + LL(last.g.name) + ' ▶'), h('button.btn.sm', { onclick: () => D.go('#/g/' + last.g.id) }, L('Lobby', 'Lobi'))));
+    const p = plan(10)[0]; return h('div', h('div.note', L('Nothing played yet. A good first exercise:', 'Henüz oynanmadı. İyi bir ilk alıştırma:')), p ? h('div.row', { style: { marginTop: '6px', gap: '6px' } }, h('button.btn.pri.sm', { onclick: () => D.play(p.g, D.cfgOf(p.g)) }, LL(p.g.name) + ' ▶')) : null); },
+  quick() { const m0 = store.get('quick.min', 15); return h('div', h('div.note', L('A session built from declining skills, mistakes, due reviews and unplayed games, played back to back.', 'Düşen becerilerden, hatalardan, zamanı gelen tekrarlardan ve oynanmamış oyunlardan oluşan, arka arkaya oynanan bir seans.')),
+    h('div.qs', { style: { marginTop: '6px' }, role: 'radiogroup', 'aria-label': L('Duration', 'Süre') }, [5, 10, 15, 20, 30, 60].map((m) => h('button.btn.sm' + (m === m0 ? '.sel' : ''), { role: 'radio', 'aria-checked': String(m === m0), onclick: () => { store.set('quick.min', m); D.render(); } }, m + L(' min', ' dk')))),
+    h('div', { style: { marginTop: '8px' } }, h('button.btn.pri.sm', { onclick: () => runPlan(m0) }, L(`Start ${m0}-minute session ▶`, `${m0} dakikalık seansı başlat ▶`)))); },
   today() { const t0 = dayStart(); const ss = allSessions().filter((r) => r.t >= t0); const tr = ss.flatMap((r) => r.trials || []); const qn = tr.length; const ok = tr.filter((x) => x.ok).length; const rt = rtStats(tr.filter((x) => x.ok && x.rt).map((x) => x.rt));
     const w7 = allSessions().filter((r) => Date.now() - r.t < 7 * DAY).length, p7 = allSessions().filter((r) => Date.now() - r.t >= 7 * DAY && Date.now() - r.t < 14 * DAY).length;
     return h('div.kpi', ...[[L('Training time', 'Antrenman süresi'), fmt(ss.reduce((a, r) => a + (r.dur || 0), 0) / 60000, 0) + L(' min', ' dk')], [L('Sessions', 'Oturum'), String(ss.length)], [L('Questions answered', 'Cevaplanan soru'), String(qn)], [L('Accuracy', 'İsabet'), qn ? Math.round((100 * ok) / qn) + '%' : '–'], [L('Median response', 'Medyan cevap süresi'), rt ? fmt(rt.median / 1000, 2) + 's' : '–'], [L('Sessions 7d vs prior 7d', '7 gün / önceki 7 gün'), `${w7} / ${p7}`]].map(([k, v]) => h('div', h('b', v), h('i', k)))); },
   next() { const p = plan(10); if (!p.length) return h('div.note', '–'); const x = p[0]; return h('div', h('div', h('b', LL(x.g.name))), h('div.note', x.why), h('div.row', { style: { marginTop: '6px' } }, btn(L('Start ▶', 'Başla ▶'), () => D.play(x.g, D.cfgOf(x.g)), 'pri sm'), btn(L('Lobby', 'Lobi'), () => D.go('#/g/' + x.g.id), 'sm'))); },
   plan() { const p = plan(store.get('plan.min', 15)); return h('div', p.slice(0, 6).map((x) => li(LL(x.g.name), x.min + L('m', 'dk'), () => D.play(x.g, D.cfgOf(x.g)))), h('div', { style: { marginTop: '4px' } }, btn(L('Open the full plan', 'Tam planı aç'), () => D.go('#/daily'), 'sm'))); },
   reviews() { const c = dueCards().length, m = mistakesDue().length; const gd = D.GAMES.map((g) => ({ g, s: gameStats(g) })).filter((x) => x.s.n && x.s.next <= Date.now());
-    return h('div', li(L('Flashcards due', 'Zamanı gelen kartlar'), String(c), () => D.go('#/flashcards')), li(L('Mistakes to repeat', 'Tekrarlanacak hatalar'), String(m), () => D.go('#/mistakes?due=1')), li(L('Games due for spaced review', 'Aralıklı tekrar zamanı gelen oyunlar'), String(gd.length), () => D.go('#/library?f=due'))); },
-  weak() { const sk = skillRows().filter((x) => x.n).sort((a, b) => a.v - b.v).slice(0, 5); return sk.length ? h('div', sk.map((x) => li(x.name, Math.round(x.v * 100) + '%', () => D.go('#/skills?s=' + x.id)))) : h('div.note', L('Play a few sessions: skills need data first.', 'Birkaç oturum oyna: beceriler önce veri ister.')); },
-  strong() { const sk = skillRows().filter((x) => x.n).sort((a, b) => b.v - a.v).slice(0, 5); return sk.length ? h('div', sk.map((x) => li(x.name, Math.round(x.v * 100) + '%', () => D.go('#/skills?s=' + x.id)))) : h('div.note', '–'); },
+    return h('div', li(L('Flashcards due now (incl. today\'s new cards)', 'Şimdi zamanı gelen kartlar (bugünkü yeniler dahil)'), String(c), () => D.go('#/flashcards')), li(L('Mistakes due to repeat now (of all open mistakes)', 'Şimdi tekrar zamanı gelen hatalar (tüm açık hatalardan)'), `${m} / ${store.get('mistakes', []).filter((x) => !x.mastered).length}`, () => D.go('#/mistakes?due=1')), m ? h('div', { style: { margin: '4px 0 6px' } }, btn(L('Practise my due mistakes (unscored) ▶', 'Hatalarımı çalış (puansız) ▶'), () => drillDue(), 'sm')) : null, li(L('Games due for spaced review', 'Aralıklı tekrar zamanı gelen oyunlar'), String(gd.length), () => D.go('#/library?f=due'))); },
+  weak() { return skillRank('weak'); },
+  strong() { return skillRank('strong'); },
   mastery() { const cnt = LEVELS.map(() => 0); D.GAMES.forEach((g) => cnt[mastery(g).lvl]++); return barChart(LEVELS.map((n, i) => ({ label: String(i), value: cnt[i], tip: `${LL(n)}: ${cnt[i]}`, color: 'var(--acc)' })), { h: 110, w: 360, cap: L('Games per mastery level (0 = untrained … 6 = mastered)', 'Ustalık seviyesine göre oyun (0 = eğitimsiz … 6 = usta)') }); },
   records() { const rec = records().sort((a, b) => b.t - a.t).slice(0, 6); return rec.length ? h('div', rec.map((r) => li(LL(r.g.name) + ' · ' + r.tag, D.fmtScore(r.g, r.score), () => D.go('#/records')))) : h('div.note', L('Records appear after your first sessions.', 'Rekorlar ilk oturumlardan sonra görünür.')); },
   recent() { const seen = new Set(); const r = allSessions().sort((a, b) => b.t - a.t).filter((x) => !seen.has(x.g.id) && seen.add(x.g.id)).slice(0, 6); return r.length ? h('div', r.map((x) => li(LL(x.g.name), ago(x.t), () => D.go('#/g/' + x.g.id)))) : h('div.note', L('Nothing played yet.', 'Henüz oyun yok.')); },
@@ -82,19 +95,30 @@ export const SKILLS = [
 ];
 // value of a sub-skill in [0,1] with its sample size; trials-based where possible, else mastery level / 6
 export function subValue(spec) {
-  if (spec.g && (spec.re || spec.topic)) { const tr = history(spec.g).slice(-25).flatMap((r) => r.trials || []).filter((x) => (spec.re ? spec.re.test(x.q || '') : x.t === spec.topic)); const n = tr.length; return { n, v: n ? tr.filter((x) => x.ok).length / n : 0, kind: 'acc' }; }
+  if (spec.g && (spec.re || spec.topic)) { const tr = history(spec.g).slice(-25).flatMap((r) => r.trials || []).filter((x) => (spec.re ? spec.re.test(x.q || '') : x.t === spec.topic)); const n = tr.length; const c = tr.filter((x) => x.ok).length; return { n, c, v: n ? c / n : 0, kind: 'acc' }; }
   const ids = spec.games || [spec.g]; const gs = ids.map((id) => D.GAMES.find((x) => x.id === id)).filter(Boolean); const played = gs.filter((g) => history(g.id).length);
   if (!played.length) return { n: 0, v: 0, kind: 'mastery', gs }; return { n: played.reduce((a, g) => a + history(g.id).length, 0), v: played.reduce((a, g) => a + mastery(g).lvl, 0) / played.length / 6, kind: 'mastery', gs };
 }
 const gamesOf = (spec) => (spec.games || [spec.g]).map((id) => D.GAMES.find((x) => x.id === id)).filter(Boolean);
-export function skillRows() { return SKILLS.flatMap((s) => s.subs.map(([id, n, spec]) => { const r = subValue(spec); return { id, name: LL(n), v: r.v, n: r.n, spec, parent: s }; })); }
+// v1.8: one honest label per skill: accuracy as correct/answered, mastery as a level (never shown as a percentage)
+export function skillLabel(x) { if (!x.n) return L('no data', 'veri yok'); if (x.kind === 'acc') return `${fmt(x.v * 100, 0)}% · ${x.c}/${x.n}`; return `${LL(LEVELS[Math.round(x.v * 6)] || LEVELS[0])} · ${Math.round(x.v * 6)}/6 · ${x.n} ${L(x.n === 1 ? 'session' : 'sessions', 'oturum')}`; }
+const RANK_MIN = 10; // answers needed before an accuracy skill can be ranked
+function skillRank(which) { const rows = skillRows(); const q = rows.filter((x) => x.kind === 'acc' && x.n >= RANK_MIN).sort((a, b) => a.v - b.v);
+  const tie = q.length >= 2 && q[q.length - 1].v - q[0].v < 0.02;
+  if (q.length < 2 || tie) { const close = rows.filter((x) => x.kind === 'acc' && x.n && x.n < RANK_MIN).sort((a, b) => b.n - a.n).slice(0, 2);
+    if (which === 'strong') return h('div.note', L('Shown once at least two skills can be compared.', 'En az iki beceri karşılaştırılabilince gösterilir.'));
+    return h('div', h('div.note', tie ? L(`All ${q.length} measured skills are level (within 2 points): no weakest skill yet.`, `Ölçülen ${q.length} becerinin hepsi aynı düzeyde (2 puan içinde): henüz en zayıf beceri yok.`) : L(`Not enough evidence to rank skills yet: each needs at least ${RANK_MIN} recorded answers.`, `Becerileri sıralamak için henüz yeterli veri yok: her biri en az ${RANK_MIN} kayıtlı cevap ister.`)),
+      close.map((x) => li(x.name, `${x.n}/${RANK_MIN} ${L('answers', 'cevap')}`, () => D.go('#/skills?s=' + x.id)))); }
+  const half = Math.ceil(q.length / 2); const strong = q.slice(-Math.min(3, half)).reverse(); const weak = q.slice(0, Math.min(3, q.length - strong.length));
+  const list = which === 'strong' ? strong : weak; return h('div', list.map((x) => li(x.name, skillLabel(x), () => D.go('#/skills?s=' + x.id)))); }
+export function skillRows() { return SKILLS.flatMap((s) => s.subs.map(([id, n, spec]) => { const r = subValue(spec); return { id, name: LL(n), v: r.v, n: r.n, c: r.c, kind: r.kind, spec, parent: s }; })); }
 export function skillMapPage(q) {
   const w = h('div.wrap', h('h1', L('Skill map', 'Beceri haritası')), h('div.sub', L('Each skill is measured from your own sessions: accuracy on that question type where the app records it, otherwise the mastery level of the related games. Hatched bars mean not enough data, which is different from a low score. Click a skill to train it.', 'Her beceri kendi oturumlarından ölçülür: uygulamanın kaydettiği yerlerde o soru tipindeki isabet, diğerlerinde ilgili oyunların ustalık seviyesi. Taralı çubuk yetersiz veri demektir, düşük skordan farklıdır. Çalışmak için bir beceriye tıkla.')));
   const box = h('div.smap');
   for (const s of SKILLS) { const rows = s.subs.map(([id, n, spec]) => ({ id, n, spec, r: subValue(spec) })); const have = rows.filter((x) => x.r.n); const avg = have.length ? have.reduce((a, x) => a + x.r.v, 0) / have.length : null;
     box.appendChild(h('div.sk' + (q.s && rows.some((x) => x.id === q.s) ? '.kf' : ''), h('div.skh', h('b', LL(s.n)), h('span.sp', { style: { flex: 1 } }), avg == null ? h('span.dimc', L('no data', 'veri yok')) : h('b.mono', Math.round(avg * 100) + '%')),
       rows.map(({ id, n, spec, r }) => h('div.sub2' + (q.s === id ? '.on' : ''), { tabIndex: 0, title: L('Train this skill', 'Bu beceriyi çalış'), onclick: () => trainSkill(spec), onkeydown: (e) => { if (e.key === 'Enter') trainSkill(spec); } },
-        h('span', { style: { flex: 1 } }, LL(n)), h('div.bar' + (r.n ? '' : '.na'), h('i', { style: { width: (r.n ? Math.round(r.v * 100) : 100) + '%' } })), h('span.mono', { style: { width: '92px', textAlign: 'right', fontSize: '11px' } }, r.n ? `${Math.round(r.v * 100)}% · n=${r.n}` : L('insufficient', 'yetersiz')))))); }
+        h('span', { style: { flex: 1 } }, LL(n)), h('div.bar' + (r.n ? '' : '.na'), h('i', { style: { width: (r.n ? Math.round(r.v * 100) : 100) + '%' } })), h('span.mono', { style: { minWidth: '92px', textAlign: 'right', fontSize: '11px' } }, r.n ? skillLabel({ ...r, n: r.n }) : L('insufficient', 'yetersiz')))))); }
   w.appendChild(box); w.appendChild(h('div.note', { style: { marginTop: '8px' } }, L('n = number of recorded answers (accuracy skills) or sessions (mastery skills). Mastery levels follow the transparent criteria in each game lobby; there are no external percentiles.', 'n = kayıtlı cevap sayısı (isabet becerileri) ya da oturum sayısı (ustalık becerileri). Ustalık seviyeleri her oyun lobisindeki açık kriterlere göredir; dış yüzdelik yoktur.')));
   return w;
 }
@@ -157,7 +181,7 @@ export function sessionsPage(q) {
     h('div.row', { style: { margin: '8px 0' } }, h('select.inp', { onchange: (e) => nav2({ g: e.target.value, p: 0 }) }, h('option', { value: '' }, L('All games', 'Tüm oyunlar')), D.GAMES.map((g) => h('option', { value: g.id, selected: g.id === gf }, LL(g.name)))),
       seg([['7', '7d'], ['30', '30d'], ['90', '90d'], ['all', L('All', 'Tümü')]].map(([v, l]) => ({ v, l: [l, l] })), rng, (v) => nav2({ d: v, p: 0 })), h('span.dimc', `${ss.length} ${L('sessions', 'oturum')}`),
       btn(L('Export CSV', 'CSV dışa aktar'), () => exportCsv(ss), 'sm')));
-  w.appendChild(table([L('When', 'Ne zaman'), L('Game', 'Oyun'), L('Setting', 'Ayar'), L('Score', 'Puan'), L('Accuracy', 'İsabet'), L('Median RT', 'Medyan RT'), L('Duration', 'Süre'), L('Answers', 'Cevap'), ''], view.map((r) => [new Date(r.t).toLocaleString(S.lang === 'tr' ? 'tr-TR' : 'en-GB'), LL(r.g.name), r.tag || r.ck || '', D.fmtScore(r.g, r.score), r.acc != null ? Math.round(r.acc * 100) + '%' : '–', r.rt ? fmt(r.rt / 1000, 2) + 's' : '–', r.dur ? fmt(r.dur / 60000, 1) + L('m', 'dk') : '–', r.trials ? String(r.trials.length) : '–',
+  w.appendChild(table([L('When', 'Ne zaman'), L('Game', 'Oyun'), L('Setting', 'Ayar'), L('Score', 'Puan'), L('Accuracy', 'İsabet'), L('Median RT', 'Medyan RT'), L('Duration', 'Süre'), L('Answers', 'Cevap'), ''], view.map((r) => [new Date(r.t).toLocaleString(S.lang === 'tr' ? 'tr-TR' : 'en-GB'), LL(r.g.name), r.tag || r.ck || '', D.fmtScore(r.g, r.score), r.acc != null ? Math.round(r.acc * 100) + '%' : '–', r.rt ? fmt(r.rt / 1000, 2) + 's' : '–', r.dur ? durTxt(r.dur) : '–', r.trials ? String(r.trials.length) : '–',
     (r.trials || r.rounds) ? h('button.btn.sm', { onclick: () => replay(r) }, '⏵ ' + L('Replay', 'Tekrar')) : h('span.dimc', L('summary only', 'sadece özet'))]), 'nums'));
   if (ss.length > per) w.appendChild(h('div.row', { style: { marginTop: '8px' } }, btn('‹', () => nav2({ p: Math.max(0, page - 1) }), 'sm'), h('span.dimc', `${page + 1} / ${Math.ceil(ss.length / per)}`), btn('›', () => nav2({ p: Math.min(Math.ceil(ss.length / per) - 1, page + 1) }), 'sm')));
   return w;
@@ -175,7 +199,7 @@ export function replay(rec) {
   const tick = () => { if (!playing) return; if (i >= tr.length - 1) { playing = false; return; } step(1); timer = setTimeout(tick, Math.max(120, (tr[i].rt || 1500) / speed)); };
   const pp = h('button.btn.sm.pri', { onclick: () => { playing = !playing; pp.textContent = playing ? '❚❚' : '▶'; if (playing) tick(); else clearTimeout(timer); } }, '▶');
   const close = () => { playing = false; clearTimeout(timer); box.remove(); };
-  box.appendChild(h('div', h('h3', LL(rec.g.name) + ' · ' + new Date(rec.t).toLocaleString()), view, pos, h('div.row', { style: { marginTop: '8px' } }, btn('⏮', () => { i = 0; draw(); }, 'sm'), btn('‹', () => step(-1), 'sm'), pp, btn('›', () => step(1), 'sm'), btn(L('Next mistake', 'Sonraki hata') + ' ⇥', nextMistake, 'sm'), seg([0.5, 1, 2, 4].map((v) => ({ v, l: [v + '×', v + '×'] })), speed, (v) => { speed = v; }), h('span.sp', { style: { flex: 1 } }), h('button.btn.sm', { 'data-close': '1', onclick: close }, L('Close (Esc)', 'Kapat (Esc)'))),
+  box.appendChild(h('div', h('h3', LL(rec.g.name) + ' · ' + new Date(rec.t).toLocaleString(window.__loc ? window.__loc() : undefined)), view, pos, h('div.row', { style: { marginTop: '8px' } }, btn('⏮', () => { i = 0; draw(); }, 'sm'), btn('‹', () => step(-1), 'sm'), pp, btn('›', () => step(1), 'sm'), btn(L('Next mistake', 'Sonraki hata') + ' ⇥', nextMistake, 'sm'), seg([0.5, 1, 2, 4].map((v) => ({ v, l: [v + '×', v + '×'] })), speed, (v) => { speed = v; }), h('span.sp', { style: { flex: 1 } }), h('button.btn.sm', { 'data-close': '1', onclick: close }, L('Close (Esc)', 'Kapat (Esc)'))),
     h('div.note', L('Played at the recorded response times; ← → step, Space play/pause, M next mistake.', 'Kaydedilen cevap sürelerinde oynar; ← → adım, Boşluk oynat/durdur, M sonraki hata.'))));
   box.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1); else if (e.key === ' ') { e.preventDefault(); pp.click(); } else if (e.key.toLowerCase() === 'm') nextMistake(); });
   box.tabIndex = 0; document.body.appendChild(box); box.focus(); draw();
@@ -189,7 +213,7 @@ export function recordsPage() {
   const streak = qa.slice().sort((a, b) => (b.meta.best || 0) - (a.meta.best || 0))[0]; const fast = qa.filter((r) => r.rt && r.acc >= 0.8).sort((a, b) => a.rt - b.rt)[0];
   return h('div.wrap', h('h1', L('Personal records', 'Kişisel rekorlar')), h('div.sub', L('Best score per game and per setting (easy, medium, hard, custom, adaptive and exam are kept apart).', 'Oyun ve ayar başına en iyi skor (kolay, orta, zor, özel, uyarlanır ve sınav ayrı tutulur).')),
     h('div.kpi', { style: { margin: '10px 0' } }, h('div', h('b', String(rec.length)), h('i', L('records', 'rekor'))), streak ? h('div', h('b', String(streak.meta.best)), h('i', L('longest streak · ', 'en uzun seri · ') + LL(streak.g.name))) : null, fast ? h('div', h('b', fmt(fast.rt / 1000, 2) + 's'), h('i', L('fastest median (≥80% acc.) · ', 'en hızlı medyan (≥%80 isabet) · ') + LL(fast.g.name))) : null),
-    rec.length ? table([L('Game', 'Oyun'), L('Setting', 'Ayar'), L('Best', 'En iyi'), L('Accuracy', 'İsabet'), L('Date', 'Tarih')], rec.map((r) => [LL(r.g.name), r.tag, D.fmtScore(r.g, r.score), r.acc != null ? Math.round(r.acc * 100) + '%' : '–', new Date(r.t).toLocaleDateString()]), 'nums') : h('div.note', L('No sessions yet.', 'Henüz oturum yok.')));
+    rec.length ? table([L('Game', 'Oyun'), L('Setting', 'Ayar'), L('Best', 'En iyi'), L('Accuracy', 'İsabet'), L('Date', 'Tarih')], rec.map((r) => [LL(r.g.name), r.tag, D.fmtScore(r.g, r.score), r.acc != null ? Math.round(r.acc * 100) + '%' : '–', new Date(r.t).toLocaleDateString(window.__loc ? window.__loc() : undefined)]), 'nums') : h('div.note', L('No sessions yet.', 'Henüz oturum yok.')));
 }
 export function masteryPage() {
   const rows = D.GAMES.map((g) => ({ g, M: mastery(g), n: history(g.id).length, tut: tutState(g.id) })).sort((a, b) => b.M.lvl - a.M.lvl || b.n - a.n);
@@ -247,7 +271,7 @@ export function paletteItems(A) {
   out.push(it(L('Flashcards due', 'Zamanı gelen kartlar'), L('command', 'komut'), () => D.go('#/flashcards')), it(L('Interview simulator', 'Mülakat simülatörü'), L('command', 'komut'), () => D.go('#/interview')), it(L('Custom training builder', 'Özel antrenman oluşturucu'), L('command', 'komut'), () => D.go('#/custom')));
   [5, 10, 15, 20, 30, 60].forEach((m) => out.push(it(L(`Quick session: ${m} minutes`, `Hızlı seans: ${m} dakika`), L('command', 'komut'), () => runPlan(m))));
   for (const g of D.GAMES) { out.push(it(LL(g.name), modName(g.mod), () => A.play(g, A.cfgOf(g)), g.name.join(' ') + ' ' + g.id)); out.push(it(LL(g.name) + ' · ' + L('lobby', 'lobi'), L('settings, rules, tutorial', 'ayarlar, kurallar, eğitim'), () => D.go('#/g/' + g.id), g.name.join(' ')));
-    if (g.presets) for (const p of Object.keys(g.presets)) out.push(it(LL(g.name) + ' · ' + p, L('game mode', 'oyun modu'), () => A.play(g, { ...A.cfgOf(g), ...g.presets[p], preset: p }), g.name.join(' '))); }
+    if (g.presets) for (const p of Object.keys(g.presets)) out.push(it(LL(g.name) + ' · ' + LL({ easy: ['Easy', 'Kolay'], medium: ['Medium', 'Orta'], hard: ['Hard', 'Zor'] }[p] || [p, p]), L('game mode', 'oyun modu'), () => A.play(g, { ...A.cfgOf(g), ...g.presets[p], preset: p }), g.name.join(' '))); }
   for (const grp of NAV) for (const [, target, , lab] of grp.items) out.push(it(LL(lab), LL(grp.t), () => (target.startsWith('#') ? D.go(target) : target === 'act:continue' ? A.continueTraining() : A.openAi(target.slice(3))), lab.join(' ')));
   for (const x of (LIB_INDEX || [])) out.push(it(x.t, x.s, () => D.go(x.href), x.k || ''));
   for (const x of (SHORTCUT_INDEX || [])) out.push(it(x.t, x.s, () => D.go(x.href), x.k || ''));
@@ -255,7 +279,7 @@ export function paletteItems(A) {
   out.push(it('Language: English', L('setting', 'ayar'), () => { S.lang = 'en'; localStorage.setItem('tdk.lang', 'en'); D.render(); }), it('Dil: Türkçe', L('setting', 'ayar'), () => { S.lang = 'tr'; localStorage.setItem('tdk.lang', 'tr'); D.render(); }));
   for (const [id, [, lab]] of Object.entries(ACTIONS)) out.push(it(LL(lab), binding(id) || '', () => document.dispatchEvent(new CustomEvent('tm-act', { detail: id })), 'shortcut kısayol'));
   out.push(it('AI Coach / AI Koç', 'AI', () => A.openAi('coach')), it('AI Interviewer / AI Mülakatçı', 'AI', () => A.openAi('interview')));
-  for (const r of allSessions().sort((a, b) => b.t - a.t).slice(0, 15)) out.push(it(`${LL(r.g.name)} · ${new Date(r.t).toLocaleString()} · ${D.fmtScore(r.g, r.score)}`, L('previous session', 'önceki oturum'), () => replay(r)));
+  for (const r of allSessions().sort((a, b) => b.t - a.t).slice(0, 15)) out.push(it(`${LL(r.g.name)} · ${new Date(r.t).toLocaleString(window.__loc ? window.__loc() : undefined)} · ${D.fmtScore(r.g, r.score)}`, L('previous session', 'önceki oturum'), () => replay(r)));
   for (const r of records().slice(0, 40)) out.push(it(`${LL(r.g.name)} · ${L('record', 'rekor')} ${D.fmtScore(r.g, r.score)} (${r.tag})`, L('personal record', 'kişisel rekor'), () => D.go('#/records')));
   return out;
 }

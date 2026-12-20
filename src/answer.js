@@ -39,7 +39,7 @@ export function runQA(stage, cfg, api, gen, o = {}) {
   clear(stage); const ibar = h('div.ibar'); const grid = h('div.pgrid'); const qbox = h('div.center', { style: { marginTop: '18px' } }); const abox = h('div.center'); const fb = h('div.qa-fb.center'); const xbox = h('div'); const legend = h('div.qa-keys.center');
   stage.append(ibar, grid, qbox, abox, fb, xbox, legend);
   const inp = h('input.inp.qa-in', { type: 'text', inputMode: 'decimal', autocomplete: 'off', spellcheck: false, 'aria-label': L('Answer', 'Cevap') });
-  const pad = keypad(inp, () => submit()); const prevBox = inputPreview(inp);
+  const pad = keypad(inp, () => (waiting ? advance() : submit())); const prevBox = inputPreview(inp);
   const subBtn = h('button.btn.pri', { onclick: () => submit() }, L('Submit', 'Gönder') + ' ↵');
   const skipBtn = h('button.btn.sm', { onclick: () => skip() }, L('Skip', 'Geç') + ' (Esc)');
   const inRow = h('div', h('div.row', { style: { justifyContent: 'center' } }, inp, subBtn, skipBtn), prevBox, pad);
@@ -66,6 +66,8 @@ export function runQA(stage, cfg, api, gen, o = {}) {
   const snap = () => { if (exam || api.practice || st.over) return; store.set('resume.' + api.gameId, { cfg: Object.fromEntries(Object.entries(cfg).filter(([k]) => !k.startsWith('__'))), k: st.k, c: st.c, w: st.w, sk: st.sk, streak: st.streak, best: st.best, log: st.log.slice(-400), el: elapsed(), seed: lastSeed, lvl, t: Date.now() }); };
   api.snapshot = snap;
   // ---------- flow ----------
+  // v1.8: only one transition per feedback state (Enter, Space, a click and a stale button can no longer double-advance)
+  const advance = () => { if (!waiting || st.over) return; next(); };
   const next = () => {
     if (st.over) return; waiting = false; if (st.revAt) { st.pauseTot += performance.now() - st.revAt; st.revAt = 0; } if (hasN && st.k >= cfg.n) return end();
     if (AD) adapt();
@@ -75,7 +77,7 @@ export function runQA(stage, cfg, api, gen, o = {}) {
     if (Q.opts) { optRow = h('div.opts', { style: { margin: '18px auto' } }, Q.opts.map((op, i) => h('div.opt', { onclick: () => choose(i) }, h('span.k', optKey(Q, i)), Q.optFmt ? Q.optFmt(op) : String(op))));
       abox.appendChild(optRow); legend.replaceChildren(L('Keys: ', 'Tuşlar: '), ...Q.opts.map((_, i) => h('span.kbd', optKey(Q, i))), mode === 'instant' ? L(' submit at once', ' anında gönderir') : L(' select · Enter submit', ' seçer · Enter gönderir'), ' · ', h('span.kbd', 'Esc'), L(' skip', ' geç'), exam ? '' : ' · Ctrl+H ' + L('hint', 'ipucu') + ' · Ctrl+P ' + L('pause', 'duraklat'));
       document.activeElement?.blur?.(); }
-    else { abox.appendChild(inRow); inp.inputMode = Q.mode === 'text' ? 'text' : 'decimal'; if (ans('autoFocus')) setTimeout(() => { if (!done && !st.paused) inp.focus(); }, 0);
+    else { abox.appendChild(inRow); if (inRow.classList.contains('qa-review')) { inp.value = ''; prevBox.update && prevBox.update(); if (pad) { stage.insertBefore(fb, legend); stage.insertBefore(xbox, legend); const ent = pad.querySelector('.ent'); if (ent) ent.textContent = '↵'; } } inp.readOnly = false; inRow.classList.remove('qa-review'); if (!pad) inp.inputMode = Q.mode === 'text' ? 'text' : 'decimal'; if (ans('autoFocus')) setTimeout(() => { if (!done && !st.paused) inp.focus(); }, 0);
       legend.replaceChildren(h('span.kbd', 'Enter'), L(' submit', ' gönder'), ' · ', h('span.kbd', 'Esc'), L(' skip', ' geç'), mode === 'inact' ? L(` · auto-submit after ${ans('inact')} ms pause`, ` · ${ans('inact')} ms duraksamada otomatik gönder`) : '', mode === 'fixed' && Q.len ? L(` · auto-submit at ${Q.len} characters`, ` · ${Q.len} karakterde otomatik gönder`) : '', exam ? '' : ' · Ctrl+H ' + L('hint', 'ipucu') + ' · Ctrl+P ' + L('pause', 'duraklat')); }
     tQ = performance.now(); qPause0 = 0; if (cfg.perQ) qEnd = tQ + cfg.perQ * 1000; drawBar(); drawGrid(); snap();
     if (!Q.opts && inp.value) { if (pending) { pending = false; submit(); } else inp.dispatchEvent(new Event('input')); } pending = false;
@@ -83,10 +85,16 @@ export function runQA(stage, cfg, api, gen, o = {}) {
   const choose = (i) => { if (done || st.paused || !Q.opts) return; if (mode === 'instant' || sel === i) return submit(i); sel = i; [...optRow.children].forEach((b, j) => b.classList.toggle('sel', j === i)); };
   const submit = (i) => {
     if (done || st.paused || waiting || st.over) return;
+    if (byMin && elapsed() >= total) return end(); // deadline rule: input at or after the deadline is not scored
+    if (cfg.perQ && performance.now() >= qEnd) return timeout();
     let ok, given;
     if (Q.opts) { if (i == null) i = sel; if (i == null || i < 0) return; const op = Q.opts[i]; ok = Q.check ? Q.check(op) : op === Q.a; given = Q.optFmt ? Q.optFmt(op) : String(op);
       [...optRow.children].forEach((b, j) => { const right = Q.check ? Q.check(Q.opts[j]) : Q.opts[j] === Q.a; if (right && showCorrect) b.classList.add('right'); else if (j === i && !right) b.classList.add('wrong'); }); }
-    else { const v = inp.value; if (!v.trim()) return; if (!Q.check && !Number.isFinite(parseNum(v))) { fb.className = 'qa-fb center bad'; fb.textContent = L('Not a number. Use 12, -3.5, 3,5, 3/8, 25% or 1.2e3.', 'Sayı değil. 12, -3.5, 3,5, 3/8, %25 ya da 1.2e3 yaz.'); return; }
+    else { const v = inp.value; if (!v.trim()) return;
+      // v1.8: incomplete or wrong-form input is never scored (lone sign, trailing separator, half fraction; game-specific form rules)
+      if (Q.mode !== 'text' && /^\s*[-−+]\s*$|[.,/]\s*$/.test(v)) { fb.className = 'qa-fb center warn'; fb.textContent = L('Incomplete entry: finish the number first.', 'Eksik giriş: önce sayıyı tamamla.'); return; }
+      if (Q.validate) { const m = Q.validate(v); if (m) { fb.className = 'qa-fb center warn'; fb.textContent = m; return; } }
+      if (!Q.check && !Number.isFinite(parseNum(v))) { fb.className = 'qa-fb center bad'; fb.textContent = L('Not a number. Use 12, -3.5, 3,5, 3/8, 25% or 1.2e3.', 'Sayı değil. 12, -3.5, 3,5, 3/8, %25 ya da 1.2e3 yaz.'); return; }
       given = v; ok = Q.check ? Q.check(v) : Math.abs(parseNum(v) - Q.a) <= (Q.tol ?? 1e-6) * Math.max(1, Math.abs(Q.a)); if (ans('autoClear')) { inp.value = ''; prevBox.update(); } }
     fin(ok, given);
   };
@@ -107,10 +115,19 @@ export function runQA(stage, cfg, api, gen, o = {}) {
     // v1.7.2: a wrong / skipped / timed-out answer always stays on screen with its solution until the user presses Next;
     // the clock is frozen while the solution is being read (not in exam mode, which keeps its strict pacing)
     const review = ok !== true && !exam;
-    if (review && !Q.opts) { const sol = Q.expl ? null : h('div.panel.sol', { style: { textAlign: 'left', maxWidth: '720px', margin: '8px auto' } }, h('b', L('Correct answer: ', 'Doğru cevap: ')), ansTxt, given !== '' && given != null && ok === false ? h('span.dimc', L('  ·  you answered ', '  ·  senin cevabın ') + given) : null); if (sol && !explain) { clear(xbox); xbox.appendChild(sol); } }
+    if (review && !Q.opts) { // compact comparison first: what I typed vs the answer, then the method (if any)
+      const gv = parseNum(given); const dv = Number.isFinite(gv) && Number.isFinite(+Q.a) ? Math.abs(gv - Q.a) : NaN; const p10 = Number.isFinite(dv) && dv > 0 && [1, 10, 100, 1000].includes(Math.round(dv * 1e6) / 1e6) && ok === false;
+      const cmp = h('div.panel.sol.qa-cmp', h('div.qa-cmp-row', h('span', h('i', L('Your answer', 'Senin cevabın')), h('b.bad', given === '' || given == null ? (tmo ? L('time up', 'süre doldu') : L('skipped', 'geçildi')) : String(given))), h('span', h('i', L('Correct answer', 'Doğru cevap')), h('b.good', ansTxt))),
+        p10 ? h('div.note', L(`Possible cause (a guess): off by ${fmt(dv, 0)} — check the carry or place value.`, `Olası neden (tahmin): ${fmt(dv, 0)} fark var — eldeyi ya da basamak değerini kontrol et.`)) : null);
+      xbox.prepend(cmp); }
     if (review) st.revAt = performance.now();
     const wait = review || explain || !autoAdv || fbMs === 'wait' || mode === 'manual';
-    if (wait) { waiting = true; xbox.appendChild(h('div.center', h('button.btn.pri', { onclick: () => next() }, L('Next', 'Sonraki') + ' ↵'), h('span.note', { style: { marginLeft: '8px' } }, L('Enter or Space to continue', 'Devam için Enter ya da Boşluk')))); if (!Q.opts) inp.blur(); }
+    if (wait) { waiting = true; const nb = h('button.btn.pri.qa-next', { onclick: () => advance() }, L('Next', 'Sonraki') + ' ↵'); xbox.appendChild(h('div.center', nb));
+      // feedback state: the answer box shows what was submitted (read-only), Submit/Skip disappear, the legend names only Next
+      if (!Q.opts) { inp.blur(); inp.value = given == null ? '' : String(given); inp.readOnly = true; inRow.classList.add('qa-review'); prevBox.update && prevBox.update();
+        if (pad) { stage.insertBefore(fb, abox); stage.insertBefore(xbox, abox); const ent = pad.querySelector('.ent'); if (ent) ent.textContent = L('Next ↵', 'Sonraki ↵'); } }
+      legend.replaceChildren(h('span.kbd', 'Enter'), ' / ', h('span.kbd', L('Space', 'Boşluk')), L(' next question', ' sonraki soru'));
+      setTimeout(() => { if (waiting && document.activeElement !== nb && !document.querySelector('.dlg')) nb.focus({ preventScroll: true }); }, 0); }
     else if (!fbMs) next(); else clock.after(fbMs, () => { if (!waiting) next(); });
   };
   // ---------- keys (one handler; ignores held-key repeats) ----------
@@ -119,7 +136,7 @@ export function runQA(stage, cfg, api, gen, o = {}) {
     const inField = e.target === inp; const other = e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !inField; if (other) return;
     if (st.paused) return;
     const enter = e.key === 'Enter' || e.code === 'NumpadEnter';
-    if (waiting) { if ((enter || e.key === ' ') && !e.repeat) { e.preventDefault(); next(); } return; }
+    if (waiting) { if (enter || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) advance(); } return; }
     if (e.repeat) { if (!inField) e.preventDefault(); return; }
     if (e.key === 'Escape') { e.preventDefault(); skip(); return; }
     if (Q && Q.opts) { const up = e.key.length === 1 ? e.key.toUpperCase() : e.key; let i = Q.opts.findIndex((_, j) => optKey(Q, j).toUpperCase() === up); if (i < 0 && Q.alias && Q.alias[up] != null) i = Q.alias[up]; if (i < 0 && /^[1-9]$/.test(e.key)) i = +e.key - 1; if (i < 0 && e.code?.startsWith('Numpad') && /^Numpad[1-9]$/.test(e.code)) i = +e.code.slice(-1) - 1;

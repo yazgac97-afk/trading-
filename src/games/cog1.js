@@ -84,14 +84,14 @@ export const pincode = {
       if (k >= cfg.n || api.timeUp) return end(); k++;
       const mode = cfg.mode === 'mix' ? R.pick(['repeat', 'reverse', 'sort']) : cfg.mode; const seq = Array.from({ length: len }, () => R.int(0, 9));
       clear(stage); stage.appendChild(h('div.hud', h('span', L('Sequence ', 'Dizi '), h('b', `${k}/${cfg.n}`)), h('span', L('Length ', 'Uzunluk '), h('b', String(len))), h('span', L('Mode ', 'Mod '), h('b', { repeat: L('Repeat', 'Tekrar'), reverse: L('Reverse', 'Ters'), sort: L('Sort', 'Sırala') }[mode])), h('span.sp'), h('span', L('Points ', 'Puan '), h('b', String(pts)))));
-      const big = h('div', { style: { font: '700 72px var(--mono)', height: '110px', display: 'grid', placeItems: 'center' } }); stage.appendChild(h('div.center', big));
+      const phase = h('div.dimc.pin-phase', { 'aria-live': 'polite' }, L('Watch the digits', 'Rakamları izle')); const big = h('div', { style: { font: '700 72px var(--mono)', height: '110px', display: 'grid', placeItems: 'center' } }); stage.appendChild(h('div.center', phase, big));
       await clock.wait(500);
       for (const d of seq) { big.textContent = d; await clock.wait(cfg.speed); big.textContent = ''; await clock.wait(140); }
       const want = mode === 'repeat' ? seq : mode === 'reverse' ? seq.slice().reverse() : seq.slice().sort((a, b) => a - b);
       let typed = [];
       const boxes = h('div.row', { style: { justifyContent: 'center' } });
       const drawBoxes = () => { clear(boxes); for (let i = 0; i < len; i++) boxes.appendChild(h('div', { style: { width: '38px', height: '46px', border: '1px solid ' + (i === typed.length ? 'var(--acc)' : 'var(--bd2)'), borderRadius: '5px', display: 'grid', placeItems: 'center', font: '600 22px var(--mono)' } }, typed[i] ?? '')); };
-      drawBoxes(); big.replaceWith(h('div.col', { style: { alignItems: 'center' } }, h('div.dimc', { repeat: L('Type it in the same order', 'Aynı sırayla yaz'), reverse: L('Type it reversed', 'Ters yaz'), sort: L('Type it sorted, lowest first', 'Küçükten büyüğe sıralı yaz') }[mode]), boxes));
+      phase.textContent = L(`Your turn: ${len} digits (leading zeros count)`, `Sıra sende: ${len} rakam (baştaki sıfırlar da sayılır)`); drawBoxes(); big.replaceWith(h('div.col', { style: { alignItems: 'center' } }, h('div.dimc', { repeat: L('Type it in the same order', 'Aynı sırayla yaz'), reverse: L('Type it reversed', 'Ters yaz'), sort: L('Type it sorted, lowest first', 'Küçükten büyüğe sıralı yaz') }[mode]), boxes));
       let done = false;
       const press = (d) => { if (done) return; if (d === 'del') typed.pop(); else if (d === 'ok') { if (typed.length === len) submit(); return; } else if (typed.length < len) typed.push(d); drawBoxes(); };
       const pad = h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3,64px)', gap: '6px', justifyContent: 'center', marginTop: '12px' } },
@@ -104,7 +104,7 @@ export const pincode = {
         clock.after(ok ? 700 : 1600, round); };
     };
     const end = () => api.finish({ score: pts, summary: h('div', h('div.row', { style: { justifyContent: 'center', gap: '18px' } }, stat(L('Longest correct', 'En uzun doğru'), String(maxOk), 'a'), stat(L('Accuracy', 'İsabet'), Math.round(100 * log.filter((x) => x.ok).length / Math.max(1, log.length)) + '%')),
-      h('details.fold', h('summary', L('All sequences', 'Tüm diziler')), h('div', table(['#', L('Len', 'Uz.'), L('Mode', 'Mod'), L('Shown', 'Gösterilen'), L('Answer', 'Cevap'), L('You', 'Sen')], log.map((x, i) => [String(i + 1), String(x.len), x.mode, x.seq, x.want, h('span' + (x.ok ? '.good' : '.bad'), x.got)]))))) });
+      h('details.fold', h('summary', L('All sequences', 'Tüm diziler')), h('div', table(['#', L('Len', 'Uz.'), L('Mode', 'Mod'), L('Shown', 'Gösterilen'), L('Answer', 'Cevap'), L('You', 'Sen')], log.map((x, i) => [String(i + 1), String(x.len), { repeat: L('Repeat', 'Tekrar'), reverse: L('Reverse', 'Ters'), sort: L('Sort', 'Sırala') }[x.mode] || x.mode, x.seq, x.want, h('span' + (x.ok ? '.good' : '.bad'), x.got)]))))) });
     round();
   },
 };

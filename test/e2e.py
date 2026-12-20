@@ -154,7 +154,8 @@ async def main():
         # strict assessment mode during play
         ctx, pg, errs = await new_page(b, {**on, 'tdk.ai.model': '"model-a"'}); await pg.goto(URL + '#/g/card-game'); await pg.wait_for_timeout(200)
         await pg.locator('button.btn.pri.big').first.click(); await pg.wait_for_timeout(600)
-        await pg.locator('.ai-fab').click(); await pg.locator('.ai-in textarea').fill('what is the fair value?'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
+        rec('floating AI button hidden during a live round', not await pg.locator('.ai-fab').is_visible())
+        await pg.evaluate("document.querySelector('.ai-fab').click()"); await pg.locator('.ai-in textarea').fill('what is the fair value?'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
         c = await pg.evaluate('window.__calls.at(-1)'); sysP = json.loads(c['body'])['system']
         rec('strict assessment mode active during scored play', 'STRICT ASSESSMENT MODE' in sysP, sysP[:200])
         rec('AI context includes the game rules and screen', 'RULES:' in sysP and 'Card Game' in sysP)
@@ -168,6 +169,8 @@ async def main():
         ctx, pg, errs = await new_page(b, {'tdk.hist.card-game': json.dumps([{'t': 1, 'score': 5}, {'t': 2, 'score': 6}])}); await pg.goto(URL + '#/settings?c=data'); await pg.wait_for_timeout(200)
         snapf = '/tmp/snap.json'; json.dump({'app': 'spread-desk', 'schema': 2, 'data': {'tdk.hist.card-game': json.dumps([{'t': 2, 'score': 6}, {'t': 3, 'score': 7}]), 'tdk.ai.key': '"stolen"'}}, open(snapf, 'w'))
         await pg.locator('input[type=file]').set_input_files(snapf); await pg.wait_for_timeout(300)
+        rec('backup import shows a summary first (1 new, 1 already here)', '1 new sessions' in await pg.inner_text('.dlg') and '1 already here' in await pg.inner_text('.dlg'))
+        await pg.locator('.dlg button', has_text='Merge').click(); await pg.wait_for_timeout(200)
         h = json.loads(await pg.evaluate("localStorage.getItem('tdk.hist.card-game')")); k = await pg.evaluate("localStorage.getItem('tdk.ai.key')")
         rec('backup import merges and skips duplicates', [x['t'] for x in h] == [1, 2, 3], h)
         rec('backup import never writes an API key', k is None, k)

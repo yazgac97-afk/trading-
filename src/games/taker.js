@@ -19,6 +19,9 @@ const DICE_EVENTS = [
   { id: 'one7', l: ['A die showing 1 is worth 7 this round', 'Bu tur 1 gelen zar 7 değerindedir'], faces: [1, 2, 3, 4, 5, 6], map: { 1: 7 } },
 ];
 
+// v1.8: pure helper (tested against an independent oracle): eligible deck after removing the visible cards
+export function cardRest(deck, known, value = (c) => c.v) { const rest = deck.filter((c) => !known.some((k) => k.v === c.v && k.s === c.s)); const restVals = rest.map(value).sort((a, b) => a - b); return { rest, restVals, meanRest: restVals.reduce((a, b) => a + b, 0) / restVals.length }; }
+export const cardEV = (deck, known, hiddenN, value = (c) => c.v) => known.reduce((a, c) => a + value(c), 0) + hiddenN * cardRest(deck, known, value).meanRest;
 function fullDeck() { const d = []; for (const s of SUITS) for (let v = 2; v <= 14; v++) d.push({ v, s }); return d; }
 
 // Build one round. Returns {items:[{val, face, hidden}], ev, max, min, event, evText}
@@ -34,9 +37,7 @@ function dealCards(n, hiddenN, events) {
   const hidIdx = new Set(R.sample([...Array(n).keys()], hiddenN));
   const items = drawn.map((c, i) => ({ c, val: value(c), hidden: hidIdx.has(i) }));
   const known = drawn.filter((_, i) => !hidIdx.has(i));
-  const rest = deck.filter((c) => !known.some((k) => k.v === c.v && k.s === c.s));
-  const restVals = rest.map(value).sort((a, b) => a - b);
-  const meanRest = restVals.reduce((a, b) => a + b, 0) / restVals.length;
+  const { restVals, meanRest } = cardRest(deck, known, value);
   const visSum = items.filter((x) => !x.hidden).reduce((a, x) => a + x.val, 0);
   const maxH = restVals.slice(-hiddenN).reduce((a, b) => a + b, 0);
   const minH = restVals.slice(0, hiddenN).reduce((a, b) => a + b, 0);
@@ -94,6 +95,7 @@ function makeTaker(kind) {
       { k: 'time', l: ['Time to trade', 'İşlem süresi'], t: 'num', min: 4, max: 90, def: 15, unit: ['s', 'sn'] },
       { k: 'showBal', l: ['Show balance', 'Bakiyeyi göster'], t: 'bool', def: true },
       { k: 'events', l: ['Market events', 'Piyasa olayları'], t: 'bool', def: true },
+      { k: 'quoteLayout', l: ['Trade buttons', 'İşlem düğmeleri'], t: 'seg', o: [{ v: 'price', l: ['Under the prices (Sell | Buy)', 'Fiyatların altında (Sat | Al)'] }, { v: 'classic', l: ['Classic row (Buy · Sell · Skip)', 'Klasik sıra (Al · Sat · Geç)'] }], def: 'price' },
       ...(isCard ? [] : [{ k: 'flash', l: ['Dice flash 5 s at reveal (add them up)', 'Açılışta zarlar 5 sn görünür (topla)'], t: 'bool', def: false }]),
     ],
     howto: () => h('div',
@@ -131,8 +133,13 @@ function makeTaker(kind) {
         stage.appendChild(tb.el);
         stage.appendChild(h('div.cards', { style: { margin: '18px 0 10px' } }, r.items.map((x) => itemEl(r, x, false))));
         if (r.evText) stage.appendChild(h('div.center', h('span.badge.a', '⚡ ' + r.evText)));
+        const priceLay = (cfg.quoteLayout || 'price') === 'price';
+        // v1.8: each action sits under the price it trades at (Sell hits the bid, Buy lifts the ask); text + arrow, not colour alone
+        const qSell = h('button.btn.sell.big.q-act', { onclick: () => act('sell'), 'aria-label': L(`Sell at ${bid}, key S`, `${bid} fiyattan sat, tuş S`) }, L(`Sell ${bid}`, `Sat ${bid}`), h('span.kbd', 'S'));
+        const qBuy = h('button.btn.buy.big.q-act', { onclick: () => act('buy'), 'aria-label': L(`Buy at ${ask}, key B`, `${ask} fiyattan al, tuş B`) }, L(`Buy ${ask}`, `Al ${ask}`), h('span.kbd', 'B'));
         stage.appendChild(h('div.center', { style: { margin: '12px 0' } }, h('div.dimc', L('Market maker quote', 'Piyasa yapıcı kotasyonu')),
-          h('div.q-big', h('span.good', String(bid)), h('span.dimc', L(' at ', ' / ')), h('span.bad', String(ask))),
+          priceLay ? h('div.quote2', { 'data-nomath': '1' }, h('div.qside', h('i', L('BID · you sell here ↘', 'ALIŞ · burada satarsın ↘')), h('b.good', String(bid)), qSell), h('div.qside', h('i', L('ASK · you buy here ↗', 'SATIŞ · burada alırsın ↗')), h('b.bad', String(ask)), qBuy))
+            : h('div.q-big', h('span.good', String(bid)), h('span.dimc', L(' at ', ' / ')), h('span.bad', String(ask))),
           h('div.note', L('bid at ask · you buy at the ask, sell at the bid', 'alış / satış · satıştan alır, alıştan satarsın'))));
         const sizes = h('div.row', { style: { justifyContent: 'center' } });
         const custom = numInput(L('custom', 'özel'), null, { mode: 'numeric' }); custom.style.width = '90px';
@@ -140,10 +147,11 @@ function makeTaker(kind) {
         custom.addEventListener('input', () => { const v = Math.floor(num(custom.value)); if (v > 0) units = v; });
         drawSizes();
         stage.appendChild(h('div.center', h('div.dimc', L('Order amount', 'Emir miktarı')), sizes));
-        const act = (s) => { if (side) return; side = s; tb.stop(); settle(r, bid, ask, s, units); };
-        stage.appendChild(h('div.row', { style: { justifyContent: 'center', marginTop: '12px' } },
+        function act(s) { if (side) return; side = s; tb.stop(); settle(r, bid, ask, s, units); }
+        if (priceLay) stage.appendChild(h('div.row', { style: { justifyContent: 'center', marginTop: '10px' } }, h('button.btn.big', { onclick: () => act('skip') }, L('Pass', 'Pas'), h('span.kbd', 'K'))));
+        else stage.appendChild(h('div.row', { style: { justifyContent: 'center', marginTop: '12px' } },
           btn(L('Buy ↗', 'Al ↗'), () => act('buy'), 'buy big'), btn(L('Sell ↘', 'Sat ↘'), () => act('sell'), 'sell big'), btn(L('Skip ⏭', 'Geç ⏭'), () => act('skip'), 'big')));
-        stage.appendChild(h('div.note.center', { style: { marginTop: '8px' } }, L('Keys: B buy · S sell · K skip', 'Tuşlar: B al · S sat · K geç')));
+        stage.appendChild(h('div.note.center', { style: { marginTop: '8px' }, 'data-nomath': '1' }, L(`Keys: S sell at ${bid} · B buy at ${ask} · K pass (quantity above)`, `Tuşlar: S ${bid} fiyattan sat · B ${ask} fiyattan al · K pas (adet yukarıda)`)));
         if (cfg.hint) { const vis = r.items.filter((x) => !x.hidden); const hidN = r.items.length - vis.length; const visSum = vis.reduce((a, x) => a + x.val, 0);
           stage.appendChild(h('div.panel.sandbox-hint', h('div.panel-h', L('Sandbox analysis (hidden in scored play)', 'Kum havuzu analizi (puanlı oyunda gizli)')), h('div.kv', h('span', L('Visible sum', 'Açık toplam')), h('b', String(visSum)), h('span', L('Hidden items', 'Kapalı adet')), h('b', String(hidN)), h('span', L('Average still possible per hidden item', 'Kapalı başına hâlâ mümkün ortalama')), h('b', fmt((r.ev - visSum) / Math.max(1, hidN), 3)), h('span', 'EV'), h('b.warn', fmt(r.ev, 2)), h('span', L('Largest possible total', 'Mümkün en büyük toplam')), h('b', String(r.max)), h('span', L('Expected edge: buy / sell per unit', 'Birim beklenen kenar: al / sat')), h('b', `${fmt(r.ev - ask, 2, { plus: true })} / ${fmt(bid - r.ev, 2, { plus: true })}`), h('span', L('Max units: buy / sell', 'En çok adet: al / sat')), h('b', `${takerMaxUnits('buy', bid, ask, bal, r.max)} / ${takerMaxUnits('sell', bid, ask, bal, r.max)}`)))); }
         if (log.length) stage.appendChild(h('details.fold.blotter', h('summary', L(`Trade blotter (${log.length})`, `İşlem defteri (${log.length})`)), h('div', table([L('Rd', 'Tur'), L('Side', 'Yön'), L('Qty', 'Adet'), L('Price', 'Fiyat'), 'P&L'], log.map((x) => [String(x.round), sideL(x.side), x.side === 'buy' || x.side === 'sell' ? String(x.units) : '–', x.side === 'buy' ? String(x.ask) : x.side === 'sell' ? String(x.bid) : '–', fmt(x.pnlApplied ?? 0, 0, { plus: true })]), 'nums'))));
@@ -161,10 +169,10 @@ function makeTaker(kind) {
         stage.appendChild(h('div.hud', h('span', L('Round ', 'Tur '), h('b', `${round}/${cfg.rounds}`)), h('span.sp'), h('span', L('Balance ', 'Bakiye '), h('b', cfg.showBal ? fmt(bal, 0) : '•••'))));
         const cardsBox = h('div.cards', { style: { margin: '18px 0 10px' } }, r.items.map((x) => itemEl(r, x, true)));
         stage.appendChild(cardsBox);
-        const sideTxt = side === 'buy' ? L(`You bought ${units} at ${ask}.`, `${ask} fiyattan ${units} adet aldın.`) : side === 'sell' ? L(`You sold ${units} at ${bid}.`, `${bid} fiyattan ${units} adet sattın.`) : side === 'skip' ? L('You skipped.', 'Geçtin.') : L('Time ran out: no trade.', 'Süre doldu: işlem yok.');
+        const sideTxt = side === 'buy' ? L(`You bought ${units} at ${ask}.`, `${ask} fiyattan ${units} adet aldın.`) : side === 'sell' ? L(`You sold ${units} at ${bid}.`, `${bid} fiyattan ${units} adet sattın.`) : side === 'skip' ? L('You passed (your choice): no trade, no P&L question.', 'Pas geçtin (kendi kararın): işlem yok, K/Z sorusu yok.') : L('Time ran out: no trade, no P&L question.', 'Süre doldu: işlem yok, K/Z sorusu yok.');
         stage.appendChild(h('div.center', h('div', sideTxt), !valid ? h('div.bad', L('Order over the limit: forfeited, −50. ', 'Limit aşıldı: emir iptal, −50. ') + reason) : null));
         if (!valid) { bal -= TAKER_PEN; rec.pnlApplied = -TAKER_PEN; log.push(rec); return clock.after(2600, next); }
-        if (side === 'skip' || side === 'timeout') { rec.pnlApplied = 0; rec.answer = true; log.push(rec); stage.appendChild(h('div.center.dimc', L(`Total was ${r.total}.`, `Toplam ${r.total} idi.`))); return clock.after(1800, next); }
+        if (side === 'skip' || side === 'timeout') { rec.pnlApplied = 0; rec.answer = null; log.push(rec); stage.appendChild(h('div.center.dimc', L(`Total was ${r.total}.`, `Toplam ${r.total} idi.`))); return clock.after(1800, next); }
         if (!isCard && cfg.flash) {
           stage.appendChild(h('div.center.warn', L('Every die is showing for 5 seconds: add up the total', 'Her zar 5 saniye görünüyor: toplamı hesapla')));
           await clock.wait(5000);
@@ -186,22 +194,22 @@ function makeTaker(kind) {
       const end = () => {
         const totalEdge = log.reduce((a, r) => a + r.edge, 0); const totalPnl = log.reduce((a, r) => a + (r.valid && (r.side === 'buy' || r.side === 'sell') ? r.pnl || 0 : 0), 0); // trade P&L only (excludes P&L-answer penalties)
         const cls = (r) => { const traded = r.side === 'buy' || r.side === 'sell';
-          if (!traded) return r.best === 'skip' ? ['g', L('Correct pass', 'Doğru pas')] : ['w', L('Missed edge', 'Kaçan kenar')];
+          if (!traded) { const to = r.side === 'timeout'; return r.best === 'skip' ? ['g', to ? L('Time up · passing was right', 'Süre doldu · pas doğruydu') : L('Correct pass', 'Doğru pas')] : ['w', to ? L('Time up · missed edge', 'Süre doldu · kaçan kenar') : L('Pass · missed edge', 'Pas · kaçan kenar')]; }
           if (!r.valid) return ['r', L('Invalid size', 'Geçersiz adet')];
           const good = r.edge > 0, fav = (r.pnl || 0) > 0;
           return good ? (fav ? ['g', L('Good decision · favourable outcome', 'İyi karar · olumlu sonuç')] : ['g', L('Good decision · unfavourable outcome', 'İyi karar · olumsuz sonuç')]) : fav ? ['w', L('Poor decision · lucky outcome', 'Zayıf karar · şanslı sonuç')] : ['r', L('Poor decision · unfavourable outcome', 'Zayıf karar · olumsuz sonuç')]; };
         const counts = {}; log.forEach((r) => { const k = cls(r)[1]; counts[k] = (counts[k] || 0) + 1; });
         const rows = log.map((r) => [String(r.round), `${r.bid} / ${r.ask}${r.evText ? ' ⚡' : ''}`, fmt(r.ev, 2), String(r.total),
-          h('span', r.side === 'timeout' ? '—' : (sideL(r.side) + (r.side === 'buy' || r.side === 'sell' ? ' ×' + r.units : '')), !r.valid ? h('span.bad', ' ✗') : null),
-          h('span' + (r.best === r.side ? '.good' : '.warn'), sideL(r.best)), fmt(r.edge, 1, { plus: true }), h('span' + (r.pnlApplied >= 0 ? '.good' : '.bad'), fmt(r.pnlApplied, 0, { plus: true })), r.answer === false ? h('span.bad', '✗') : '✓', h('span.' + { g: 'good', w: 'warn', r: 'bad' }[cls(r)[0]], { style: { fontFamily: 'var(--sans)', fontSize: '11.5px' } }, cls(r)[1])]);
+          h('span', r.side === 'timeout' ? L('Time up', 'Süre doldu') : r.side === 'skip' ? L('Pass', 'Pas') : (sideL(r.side) + (r.side === 'buy' || r.side === 'sell' ? ' ×' + r.units : '')), !r.valid ? h('span.bad', ' ✗') : null),
+          h('span' + (r.best === r.side ? '.good' : '.warn'), sideL(r.best)), fmt(r.edge, 1, { plus: true }), h('span' + (r.pnlApplied >= 0 ? '.good' : '.bad'), fmt(r.pnlApplied, 0, { plus: true })), r.answer === false ? h('span.bad', L('✗ wrong', '✗ yanlış')) : r.answer === true ? h('span.good', L('✓ right', '✓ doğru')) : h('span.dimc', L('not asked', 'sorulmadı')), h('span.' + { g: 'good', w: 'warn', r: 'bad' }[cls(r)[0]], { style: { fontFamily: 'var(--sans)', fontSize: '11.5px' } }, cls(r)[1])]);
         api.finish({
           score: bal - TAKER_START, rounds: log.map((r) => ({ ...r, edge: +r.edge.toFixed(3), ev: +r.ev.toFixed(4) })), meta: { kind, start: TAKER_START },
           summary: h('div',
             h('div.row', { style: { gap: '20px', justifyContent: 'center' } }, stat(L('Final balance', 'Son bakiye'), fmt(bal, 0), 'a'), stat(L('Expected edge taken', 'Alınan beklenen kenar'), fmt(totalEdge, 1, { plus: true }), totalEdge >= 0 ? 'g' : 'r'),
-              stat(L('P&L answers', 'K/Z cevapları'), `${log.filter((r) => r.answer).length}/${log.length}`), stat(L('Luck (trade P&L − exp. edge)', 'Şans (işlem K/Z − bekl. kenar)'), fmt(totalPnl - totalEdge, 1, { plus: true }))),
+              stat(L('P&L answers', 'K/Z cevapları'), (() => { const asked = log.filter((r) => r.answer != null).length; return asked ? L(`${log.filter((r) => r.answer === true).length} right of ${asked}`, `${log.filter((r) => r.answer === true).length} doğru / ${asked} soru`) : L('not asked (no trades)', 'sorulmadı (işlem yok)'); })()), stat(L('Luck (trade P&L − exp. edge)', 'Şans (işlem K/Z − bekl. kenar)'), fmt(totalPnl - totalEdge, 1, { plus: true }))),
             h('div.note', { style: { textAlign: 'center', marginTop: '6px' } }, L('Decisions are judged ex ante (expected value with the information you had), never by the revealed outcome.', 'Kararlar sonuca göre değil, elindeki bilgiyle beklenen değere göre (ex ante) değerlendirilir.')),
             h('div.chips', { style: { justifyContent: 'center' } }, Object.entries(counts).map(([k, v]) => h('span.chip', `${k}: ${v}`))),
-            h('div', { style: { overflowX: 'auto', marginTop: '10px' } }, table([L('Rd', 'Tur'), L('Quote', 'Kotasyon'), 'EV', L('Total', 'Toplam'), L('You', 'Sen'), L('Best', 'En iyi'), L('Exp. edge', 'Bekl. kenar'), 'P&L', '?', L('Decision quality', 'Karar kalitesi')], rows, 'nums')),
+            h('div', { style: { overflowX: 'auto', marginTop: '10px' } }, table([L('Rd', 'Tur'), L('Quote', 'Kotasyon'), 'EV', L('Total', 'Toplam'), L('You', 'Sen'), L('Best', 'En iyi'), L('Exp. edge', 'Bekl. kenar'), 'P&L', L('P&L answer', 'K/Z cevabı'), L('Decision quality', 'Karar kalitesi')], rows, 'nums')),
             takerWhatIf(log, isCard)),
         });
       };

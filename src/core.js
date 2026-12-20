@@ -250,8 +250,15 @@ export function parseNumCore(raw) {
   const sfx = s.match(/([kmb])$/i); if (sfx) { mult *= { k: 1e3, m: 1e6, b: 1e9 }[sfx[1].toLowerCase()]; s = s.slice(0, -1); }
   if (/^-?\d+(?:[.,]\d+)?\/-?\d+(?:[.,]\d+)?$/.test(s)) { const [a, b] = s.split('/').map((x) => Number(x.replace(',', '.'))); return b === 0 ? NaN : (a / b) * mult; }
   if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+  // v1.8: "0,375" / "-0,375" is always a decimal; in Turkish a single comma is the decimal separator ("1,375" = 1.375); English grouping needs a non-zero lead
+  else if (/^-?0,\d+$/.test(s) || (S.lang === 'tr' && /^-?\d+,\d+$/.test(s))) s = s.replace(',', '.');
   else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, '');
   else s = s.replace(',', '.');
   if (!/^-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s)) return NaN;
   return Number(s) * mult;
 }
+
+// v1.8: dates follow the interface language (tr-TR / en-GB), never the OS default
+window.__loc = () => (S.lang === 'tr' ? 'tr-TR' : 'en-GB');
+// v1.8: durations as m:ss (never 0.6 vs 0.7 min)
+export const durTxt = (ms) => { if (!(ms > 0)) return '–'; const s = Math.round(ms / 1000); return s < 60 ? s + (S.lang === 'tr' ? ' sn' : ' s') : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };

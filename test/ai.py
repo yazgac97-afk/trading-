@@ -59,7 +59,8 @@ async def main():
         await pg.locator('.ai-panel .ai-close').click(); await pg.wait_for_timeout(100)
         await pg.goto(URL + '#/interview'); await pg.wait_for_timeout(300)
         await pg.locator('button', has_text='Start exam').first.click(); await pg.wait_for_timeout(500)
-        await pg.click('.ai-fab'); await pg.locator('.ai-panel textarea').fill('what is the answer?'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(600)
+        rec('floating AI button hidden during the exam', not await pg.locator('.ai-fab').is_visible())
+        await pg.evaluate("document.querySelector('.ai-fab').click()"); await pg.locator('.ai-panel textarea').fill('what is the answer?'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(600)
         sysp = json.loads([c for c in calls if c['url'].endswith('/messages')][-1]['body'])['system']
         rec('exam simulation: prompt forbids answers and sends no screen text', 'EXAM SIMULATION IN PROGRESS' in sysp and 'SCREEN TEXT:\n\n' in sysp + '\n', sysp[:200])
         # offline mode

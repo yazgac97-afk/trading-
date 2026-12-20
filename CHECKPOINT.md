@@ -101,3 +101,17 @@ Backup before work: /home/claude/backup-v1.4-202612171002.tgz
 ## v1.7.2 (2026-12-19)
 - AI chat on phones: full-screen, sized to the visible area above the keyboard (visualViewport + Android adjustResize); typed text and focus kept while an answer streams (only the message list redraws); no auto-jump when scrolled up to read; 15.5px text; ⚡ folds quick actions/options; big ✕ and ➤; Enter = new line on phones. test/ai_mobile.py 14/14.
 - Wrong / skipped / timed-out answers (QA games, not exam mode) stay on screen with the correct answer (and explanation if any) until Next; the clock is frozen while reading.
+
+## v1.8.0 (2026-12-20) — brief "Product redesign, implementation and verification"
+See AUDIT.md (39 rows), COVERAGE.md (41 games), DEGISIKLIKLER-1.8.0.md (Turkish changelog), captures/ (before/after, same fixtures).
+- Answer engine: one transition per feedback state (advance guard), feedback state = read-only submitted answer + "Your answer / Correct answer" + Next only; deadline rule (input at/after deadline not scored); incomplete input never judged; Q.validate form messages; keypad → inputmode none; on phones the comparison + Next move above the keypad and ↵ reads "Next".
+- Grading: parseNum "0,375" = 0.375 (TR comma decimal); fractions: exact or ≥4 places cut/rounded, rule shown, "6/16" → form message (fracJudge/fracValidate exported); addition/subtraction one-liners from the operands.
+- Card/Dice: price-ordered "Sell bid [S] / Buy ask [B] / Pass [K]" (Classic row option), Pass vs Time up, P&L answers only when asked; cardRest/cardEV exported.
+- Reaction: lead box with n/n by condition + retry/fresh buttons; net/min breakdown; 0.1 ms means from unrounded trials; rule shown big before onset.
+- Dashboard: Continue/New round/Start with last settings; first-use 3 widgets; Edit layout mode (← →, Undo, Reset, Done); quick start chips select + one start; skills ranked only with ≥10 answers, disjoint, mastery as "level · n/6 · sessions".
+- Lobby: Play · Learn · Review & analysis · AI coach; one launch control at the top of Configuration (Scored/Practice + summary line); narrow screens put it first.
+- Phone: in-game top bar/AI bubble/search hidden, compact controls and stats; drawer modal (focus inside, inert page, Back returns focus).
+- Notebook/cards/settings/dates: compact mistake rows with Details; "Closed by you" vs evidence mastery; flashcard counts named; reset-all moved to Data & backup; tr-TR/en-GB dates; m:ss durations.
+- Backup: validate → summary → Merge (safe) / Replace (restore point first); cards merged by id; Android export as copyable text; import from pasted text.
+- Android (local, NOT pushed): keyless builds become a separate "TMG Test" app (applicationIdSuffix .test, pre-release "test"); real releases still need the two secrets.
+- Tests: fixtures 48 (independent oracle), brief 43, backup 12, coverage run (41 games × desktop/phone).

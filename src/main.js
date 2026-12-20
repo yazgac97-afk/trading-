@@ -23,7 +23,7 @@ window.__tmBack = () => {
   const dlgs = document.querySelectorAll('.dlg'); if (dlgs.length) { const d = dlgs[dlgs.length - 1]; const c = d.querySelector('[data-close]'); if (c) c.click(); else d.remove(); return true; }
   for (const sel of ['.pal', '.ctx']) { const e = document.querySelector(sel); if (e) { e.remove(); return true; } }
   if (aiOpen()) { closeAi(); return true; }
-  const sh = document.querySelector('.shell.mob-open'); if (sh) { sh.classList.remove('mob-open'); return true; }
+  const sh = document.querySelector('.shell.mob-open'); if (sh) { setDrawer(false); return true; }
   if (running && curApi && !curApi.finished) { const q = document.querySelector('.gtop .back-link'); if (q) { q.click(); return true; } }
   const m = location.hash.match(/^#\/g\/([^/?]+)\/play/); if (m) { go('#/g/' + m[1]); return true; }
   if (canBack()) { navBack(); return true; }
@@ -96,7 +96,7 @@ function lobby(g) {
   const drawSettings = () => {
     clear(setBox);
     const rs = store.get('resume.' + g.id, null);
-    if (rs) setBox.appendChild(h('div.panel', { style: { borderColor: 'var(--acc)' } }, h('b', L('Unfinished session', 'Yarım kalan oturum')), h('div.note', L(`Question ${rs.k}${rs.cfg.n ? '/' + rs.cfg.n : ''} · ${rs.c} correct · saved ${new Date(rs.t).toLocaleString()}`, `Soru ${rs.k}${rs.cfg.n ? '/' + rs.cfg.n : ''} · ${rs.c} doğru · kayıt ${new Date(rs.t).toLocaleString()}`)),
+    if (rs) setBox.appendChild(h('div.panel', { style: { borderColor: 'var(--acc)' } }, h('b', L('Unfinished session', 'Yarım kalan oturum')), h('div.note', L(`Question ${rs.k}${rs.cfg.n ? '/' + rs.cfg.n : ''} · ${rs.c} correct · saved ${new Date(rs.t).toLocaleString(window.__loc ? window.__loc() : undefined)}`, `Soru ${rs.k}${rs.cfg.n ? '/' + rs.cfg.n : ''} · ${rs.c} doğru · kayıt ${new Date(rs.t).toLocaleString(window.__loc ? window.__loc() : undefined)}`)),
       h('div.row', btn(L('Continue ▶', 'Devam et ▶'), () => resume(g), 'pri sm'), btn(L('Discard', 'Sil'), () => { store.set('resume.' + g.id, null); drawSettings(); }, 'sm'))));
     if (g.presets) setBox.appendChild(h('div.f-row', h('span.fl', L('Difficulty', 'Zorluk')), seg([...Object.keys(g.presets).map((k) => ({ v: k, l: PRESET_L[k] || [k, k] })), { v: 'custom', l: ['Custom', 'Özel'] }], preset, (v) => { preset = v; if (v !== 'custom') Object.assign(cfg, g.presets[v]); persist(); drawSettings(); })));
     const locked = g.presets && preset !== 'custom';
@@ -112,14 +112,30 @@ function lobby(g) {
     if (locked) setBox.appendChild(h('div.note', { style: { marginTop: '6px' } }, L('Set by the difficulty level. Pick Custom to change them.', 'Zorluk seviyesine göre ayarlı. Değiştirmek için Özel seç.')));
     setBox.appendChild(h('div.note', { style: { marginTop: '6px' } }, h('span.kbd', 'Ctrl+Enter'), L(' start · ', ' başlat · '), h('span.kbd', 'Ctrl+Shift+Enter'), L(' practice · ', ' pratik · '), h('span.kbd', 'Ctrl+Tab'), L(' next tab', ' sonraki sekme')));
   };
-  const persist = () => store.set('cfg.' + g.id, { preset, cfg });
+  const hooks = { start: () => {} }; const persist = () => { store.set('cfg.' + g.id, { preset, cfg }); hooks.start(); };
   drawSettings();
-  const start = btn(L('Start', 'Başla') + ' ▶', () => play(g, Object.assign({}, cfg, { preset })), 'pri big wide');
+  // v1.8: one primary launch control: scored/practice selector, a one-line summary of what will run, one button
+  let lmode = store.get('lobmode.' + g.id, 'scored');
+  const startBox = h('div.start-box'); const drawStart = () => { clear(startBox); const pr = lmode === 'practice';
+    startBox.append(seg([{ v: 'scored', l: ['Scored', 'Puanlı'] }, { v: 'practice', l: ['Practice', 'Pratik'] }], lmode, (v) => { lmode = v; store.set('lobmode.' + g.id, v); drawStart(); }),
+      h('div.start-sum', cfgSummary(g, cfg, preset, pr)),
+      h('button.btn.pri.big.wide.start-main', { onclick: () => (pr ? curLobby.practice() : curLobby.start()) }, pr ? L('Start practice ▶', 'Pratiği başlat ▶') : L('Start scored ▶', 'Puanlı başlat ▶'))); };
+  drawStart(); hooks.start = drawStart; const start = startBox;
   const el = academyLobby(g, { settingsEl: setBox, start, cfg });
   curLobby = { start: () => play(g, Object.assign({}, cfg, { preset })), practice: () => play(g, Object.assign({}, cfg, store.get('sand.' + g.id, {}), { preset: 'practice' }), { mode: 'practice' }), cycle: (d) => el.cycleTab && el.cycleTab(d) };
   return el;
 }
 const PRESET_L = { easy: ['Easy', 'Kolay'], medium: ['Medium', 'Orta'], hard: ['Hard', 'Zor'] };
+// one line: preset · limits · "first limit reached ends it" · whether results count
+export function cfgSummary(g, cfg, preset, practice) { const S = g.settings || []; const lab = (k) => { const s = S.find((x) => x.k === k); return s ? LL(s.l).replace(/\s*\((max|en çok|maks)\)/i, '').toLowerCase() : k; };
+  const parts = []; if (g.presets) parts.push(LL(PRESET_L[preset] || ['Custom', 'Özel']));
+  const min = +(cfg.min || cfg.mins || 0); const sess = +(cfg.sess || 0); const lim = [];
+  if (min) lim.push(min + L(' min', ' dk')); else if (sess) lim.push(sess + L(' min session', ' dk oturum'));
+  const capK = ['n', 'rounds', 'matches'].find((k) => S.some((x) => x.k === k) && +cfg[k] > 0); if (capK) lim.push(`${cfg[capK]} ${lab(capK)}`);
+  if (lim.length === 2) parts.push(lim.join(L(' or ', ' veya ')) + L(' · first limit reached ends it', ' · önce dolan bitirir')); else if (lim.length) parts.push(lim[0]); else parts.push(L('no time limit', 'süre sınırı yok'));
+  if (+cfg.time && S.some((x) => x.k === 'time')) parts.push(`${lab('time')} ${cfg.time}${L(' s', ' sn')}`);
+  parts.push(practice ? L('practice: not recorded in stats', 'pratik: istatistiğe yazılmaz') : L('scored: counts in stats & mastery', 'puanlı: istatistik ve ustalığa yazılır'));
+  return parts.join(' · '); }
 export function cfgOf(g) { const saved = store.get('cfg.' + g.id, null); const preset = saved?.preset || (g.presets ? (g.defaultPreset || 'medium') : null); const c = Object.assign({}, defaults(g), saved?.cfg || {}); if (g.presets && preset !== 'custom' && g.presets[preset]) Object.assign(c, g.presets[preset]); return Object.assign(c, { preset }); }
 function defaults(g) { const o = {}; for (const s of g.settings || []) o[s.k] = s.def; return o; }
 function resume(g) { const rs = store.get('resume.' + g.id, null); if (!rs) return; play(g, Object.assign({}, rs.cfg, { __resume: rs })); }
@@ -129,7 +145,7 @@ function play(g, cfg, opts = {}) {
   const clock = new Clock(); live = clock; running = true; curLobby = null;
   const hsh = '#/g/' + g.id + '/play'; if (location.hash !== hsh) { window.history.pushState(null, '', hsh); noteVisit(hsh); } lastHash = hsh;
   clear(app); app.appendChild(topbar());
-  document.body.classList.toggle('focus', !!store.get('focus', false));
+  document.body.classList.toggle('focus', !!store.get('focus', false)); document.body.classList.add('in-game'); // v1.8: no floating coach/search over a live round
   const w = h('div.wrap.layout-' + (cfg.__layout || store.get('answer', {}).layout || 'standard'));
   const stage = watchMath(h('div.stage'));
   const quit = () => { if (api.finished) return go('#/g/' + g.id); confirmDlg(L('Quit this game?', 'Oyundan çıkılsın mı?'), api.snapshot ? L('Your progress is saved and can be continued later.', 'İlerlemen kaydedilir, sonra devam edebilirsin.') : L('The current session will be discarded.', 'Mevcut oturum silinir.'), L('Quit', 'Çık'), () => { api.snapshot && api.snapshot(); running = false; clock.kill(); go('#/g/' + g.id); }); };
@@ -148,7 +164,7 @@ function play(g, cfg, opts = {}) {
     mistake(q, a, y, extra) { logMistake({ g: g.id, q, a, y, ...(extra || {}), practice }); },
     finish(res) {
       if (api.finished) return;
-      clock.kill(); api.finished = true; running = false; window.__lastResult = { id: g.id, score: res.score }; store.set('resume.' + g.id, null);
+      clock.kill(); api.finished = true; running = false; document.body.classList.remove('in-game'); window.__lastResult = { id: g.id, score: res.score }; store.set('resume.' + g.id, null);
       const tag = res.tag || (cfg.preset && cfg.preset !== 'custom' ? LL(PRESET_L[cfg.preset] || [cfg.preset]) : L('Custom', 'Özel'));
       if (res.score != null && !res.noSave) {
         if (practice) { const ph = store.get('prac.' + g.id, []); ph.push({ t: Date.now(), score: res.score, acc: res.acc, rt: res.rt, tag }); store.set('prac.' + g.id, ph.slice(-100)); }
@@ -196,7 +212,7 @@ function results(g, cfg, res, stage, practice) {
 }
 
 function statusbar() { const n = GAMES.reduce((a, g) => a + history(g.id).filter((r) => Date.now() - r.t < 86400000).length, 0);
-  return h('div.statusbar', h('span', h('span.dot'), L('LOCAL', 'YEREL')), h('span', store.get('offline', false) ? L('OFFLINE MODE', 'ÇEVRİMDIŞI MOD') : L('no telemetry', 'telemetri yok')), h('span', 'AI: ' + (store.get('ai.enabled', false) && !store.get('offline', false) ? L('on', 'açık') : L('off', 'kapalı'))), h('span', L(`today ${n} sessions`, `bugün ${n} oturum`)), h('span', { style: { marginLeft: 'auto' } }, 'Ctrl+K ' + L('command palette', 'komut paleti') + ' · ? ' + L('shortcuts', 'kısayollar') + ' · v1.7.2')); }
+  return h('div.statusbar', h('span', h('span.dot'), L('LOCAL', 'YEREL')), h('span', store.get('offline', false) ? L('OFFLINE MODE', 'ÇEVRİMDIŞI MOD') : L('no telemetry', 'telemetri yok')), h('span', 'AI: ' + (store.get('ai.enabled', false) && !store.get('offline', false) ? L('on', 'açık') : L('off', 'kapalı'))), h('span', L(`today ${n} sessions`, `bugün ${n} oturum`)), h('span', { style: { marginLeft: 'auto' } }, 'Ctrl+K ' + L('command palette', 'komut paleti') + ' · ? ' + L('shortcuts', 'kısayollar') + ' · v1.8.0')); }
 
 // ---------- routing ----------
 const parse = (hs) => { const [path, qs] = hs.split('?'); const q = Object.fromEntries(new URLSearchParams(qs || '')); return { path, q }; };
@@ -210,7 +226,14 @@ function trail(hs) { const { path } = parse(hs); const m = path.match(/^#\/g\/([
   return [[labelFor(hs), null]]; }
 // v1.7.1: on phones the sidebar is a drawer; the ☰ button opens/closes it (on wide screens it cycles full / icons / hidden)
 const narrow = () => window.matchMedia('(max-width: 760px)').matches;
-function menuBtn() { const sh = document.querySelector('.shell'); if (!sh) return; if (narrow()) { const t = document.querySelector('.top'); sh.style.setProperty('--toph', Math.round(t ? t.getBoundingClientRect().bottom : 0) + 'px'); sh.classList.toggle('mob-open'); return; } toggleSidebar(); }
+// v1.8: phone drawer is modal: focus moves inside, the page and AI bubble are inert, closing restores focus to ☰
+function setDrawer(open) { const sh = document.querySelector('.shell'); if (!sh) return; const was = sh.classList.contains('mob-open'); if (open === was) return;
+  if (open) { const t = document.querySelector('.top'); sh.style.setProperty('--toph', Math.round(t ? t.getBoundingClientRect().bottom : 0) + 'px'); }
+  sh.classList.toggle('mob-open', open); document.body.classList.toggle('drawer-open', open);
+  const main = sh.querySelector('.main'); if (main) main.inert = open; const fab = document.querySelector('.ai-fab'); if (fab) fab.inert = open;
+  const mb = document.querySelector('.top .menubtn'); if (mb) mb.setAttribute('aria-expanded', String(open));
+  if (open) setTimeout(() => { const f = sh.querySelector('nav.sb input, nav.sb .it'); if (f) f.focus({ preventScroll: true }); }, 0); else if (mb) mb.focus({ preventScroll: true }); }
+function menuBtn() { const sh = document.querySelector('.shell'); if (!sh) return; if (narrow()) { setDrawer(!sh.classList.contains('mob-open')); return; } toggleSidebar(); }
 function toggleSidebar() { const m = sbMode(); setSbMode(m === 'full' ? 'icons' : m === 'icons' ? 'hidden' : 'full'); const sh = document.querySelector('.shell'); if (sh) { sh.classList.toggle('sbc', sbMode() === 'icons'); sh.classList.toggle('sbh', sbMode() === 'hidden'); } return true; }
 function toggleFocus() { const v = !store.get('focus', false); store.set('focus', v); document.body.classList.toggle('focus', v && !!document.querySelector('.stage')); toast(v ? L('Focus mode on', 'Odak modu açık') : L('Focus mode off', 'Odak modu kapalı')); return true; }
 function toggleFull() { const d = document.documentElement; if (!document.fullscreenElement) d.requestFullscreen?.(); else document.exitFullscreen?.(); return true; }
@@ -220,6 +243,8 @@ export function continueTraining() { const all = GAMES.map((g) => ({ g, r: store
   if (all.length) return resume(all[0].g); const last = GAMES.map((g) => ({ g, t: history(g.id).at(-1)?.t || 0 })).sort((a, b) => b.t - a.t)[0]; if (last && last.t) return play(last.g, cfgOf(last.g)); toast(L('Nothing to continue yet: pick a game from the library.', 'Devam edilecek bir şey yok: kütüphaneden bir oyun seç.')); go('#/library'); }
 
 function render() {
+  document.body.classList.remove('drawer-open');
+  document.body.classList.remove('in-game');
   document.querySelectorAll('.dlg,.pal,.ctx').forEach((e) => e.remove());
   if (live) { live.kill(); live = null; }
   running = false; curApi = null; curLobby = null; setContext({});
@@ -255,9 +280,9 @@ function render() {
   const nsv = store.get('nav', {}); if (nsv.w && sbMode() === 'full') shell.style.setProperty('--sb', nsv.w + 'px');
   const counts = { mis: store.get('mistakes', []).filter((x) => !x.mastered).length || null };
   const sb = sidebar({ go, act: actRun, labelFor, counts });
-  const main = h('div.main', crumbs(trail(hs), { onMenu: () => shell.classList.toggle('mob-open') }), page);
-  const back = h('div.sb-back', { onclick: () => shell.classList.remove('mob-open') });
-  sb.addEventListener('click', (e) => { if (narrow() && e.target.closest('.it')) setTimeout(() => shell.classList.remove('mob-open'), 0); });
+  const main = h('div.main', crumbs(trail(hs), { onMenu: () => setDrawer(!shell.classList.contains('mob-open')) }), page);
+  const back = h('div.sb-back', { onclick: () => setDrawer(false) });
+  sb.addEventListener('click', (e) => { if (narrow() && e.target.closest('.it')) setTimeout(() => setDrawer(false), 0); });
   shell.append(sb, back, main); app.append(shell, statusbar());
   window.__sb = sb;
   if (!page.classList.contains('ws')) window.scrollTo(0, 0);
@@ -297,4 +322,5 @@ setAiContext(() => { const g = curGame; const st = document.querySelector('.stag
 mountAi();
 window.__seed = (n) => R.seed(n);
 window.__gameIds = () => GAMES.map((g) => g.id);
+window.__games = GAMES; // test/coverage.py reads the registry (ids, names, settings)
 render();

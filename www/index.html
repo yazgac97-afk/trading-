@@ -15075,7 +15075,7 @@
     const upd = () => {
       const v = inp.value.trim();
       box2.textContent = "";
-      if (!v || !/\d/.test(v)) return;
+      if (!v || !/\d/.test(v) || /^-?\d+([.,]\d*)?$/.test(v)) return;
       const runs = mathRuns(v);
       if (!runs.length) return;
       const el2 = texStrict("\\displaystyle " + toTeX(v));
@@ -15594,11 +15594,18 @@
       return b === 0 ? NaN : a / b * mult;
     }
     if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(s2)) s2 = s2.replace(/\./g, "").replace(",", ".");
+    else if (/^-?0,\d+$/.test(s2) || S.lang === "tr" && /^-?\d+,\d+$/.test(s2)) s2 = s2.replace(",", ".");
     else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s2)) s2 = s2.replace(/,/g, "");
     else s2 = s2.replace(",", ".");
     if (!/^-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s2)) return NaN;
     return Number(s2) * mult;
   }
+  window.__loc = () => S.lang === "tr" ? "tr-TR" : "en-GB";
+  var durTxt = (ms3) => {
+    if (!(ms3 > 0)) return "–";
+    const s2 = Math.round(ms3 / 1e3);
+    return s2 < 60 ? s2 + (S.lang === "tr" ? " sn" : " s") : Math.floor(s2 / 60) + ":" + String(s2 % 60).padStart(2, "0");
+  };
 
   // src/style.js
   var CSS = `
@@ -16043,6 +16050,32 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .ai-panel.typing .ai-ctx,.ai-panel.typing .ai-bar{display:none!important}
 .ai-in{padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
 }
+.qa-review .row>button{visibility:hidden}.qa-review .numpad button:not(.ent){opacity:.3;pointer-events:none}.qa-review .qa-in{opacity:.85}
+.qa-cmp{max-width:720px;margin:10px auto 6px;text-align:left}.qa-cmp-row{display:flex;gap:28px;flex-wrap:wrap}.qa-cmp-row span{display:flex;flex-direction:column;gap:2px}.qa-cmp-row i{font-style:normal;font-size:11px;color:var(--dim)}.qa-cmp-row b{font-family:var(--mono);font-size:22px;font-variant-numeric:tabular-nums}
+.quote2{display:flex;gap:18px;justify-content:center;margin:6px 0}.quote2 .qside{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:150px}.quote2 .qside i{font-style:normal;font-size:11px;color:var(--dim);letter-spacing:.02em}.quote2 .qside b{font:700 38px var(--mono);font-variant-numeric:tabular-nums}
+.q-act{min-width:140px;min-height:48px;display:inline-flex;gap:8px;align-items:center;justify-content:center}.q-act .kbd,.btn .kbd{font-size:11px;opacity:.85}
+.lead-box{max-width:760px;margin:6px auto 12px;padding:10px 14px;border:1px solid var(--bd2);border-left:3px solid var(--acc);border-radius:8px;background:var(--pn);text-align:left}
+.resume-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--bd)}.resume-row:last-child{border-bottom:0}
+.lob:not(.noL) .tab-start{display:none}.start-box{display:flex;flex-direction:column;gap:8px}.start-sum{font-size:12.5px;color:var(--dim);line-height:1.4}
+.lob-l .start-box{padding:2px 0 10px;border-bottom:1px solid var(--bd)}
+body.in-game .ai-fab{display:none!important}
+@media(max-width:760px){body.in-game .top .srch,body.in-game .top input[type=search]{display:none}}
+body.drawer-open .ai-fab{visibility:hidden}
+.mk-list{display:flex;flex-direction:column;gap:0;border:1px solid var(--bd);border-radius:8px;background:var(--pn)}
+.mk-row{display:grid;grid-template-columns:minmax(0,1fr) 110px 110px 170px auto;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--bd)}.mk-row:last-child{border-bottom:0}
+.mk-q{font-family:var(--edu);font-size:var(--edu-fs)}.mk-v{display:flex;flex-direction:column}.mk-v i{font-style:normal;font-size:11px;color:var(--dim)}.mk-v b{font-family:var(--mono);font-variant-numeric:tabular-nums}.mk-st{font-size:12px;color:var(--dim)}
+.mk-det{grid-column:1/-1;margin:0}
+@media(max-width:760px){.mk-row{grid-template-columns:1fr 1fr;}.mk-main{grid-column:1/-1}.mk-st{grid-column:1/-1}}
+.rc-rule{font:600 18px var(--sans);margin-top:10px;color:var(--tx)}
+@media(max-width:760px){.ibar .ib:not(.keep):not(.g):not(.r){display:none}.ibar{gap:10px;padding:4px 0}.qa-review .numpad{display:grid}.stage .qa-cmp{margin:6px auto}.stage .qa-cmp-row b{font-size:19px}.qa-review .numpad .ent{font-size:14px;font-weight:700}}
+/* v1.8 phone rounds: no app navigation, one compact control row, decision area first */
+@media(max-width:760px){body.in-game .top{display:none}body.in-game .gtop{padding:4px 0;gap:6px;flex-wrap:nowrap}body.in-game .gtop .gt{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.in-game .gtop .btn,body.in-game .gtop .tbtn{min-height:40px;min-width:40px;padding:0 8px;font-size:0}body.in-game .gtop .btn::first-letter,body.in-game .gtop .tbtn::first-letter{font-size:16px}
+body.in-game .gtop .back-link{min-height:40px;display:inline-flex;align-items:center;font-size:14px}
+.ibar .ib.btns{display:none}.in-prev:empty{min-height:0;margin:0}.stage .qa-keys{display:none}}
+@media(max-width:760px){body.in-game .gtop .tbtn{width:40px;overflow:hidden;white-space:nowrap}.ibar .ib i{font-size:10px}.ibar .ib b{font-size:15px}.ibar{gap:8px 14px}}
+/* v1.8: narrow lobby (phone, Fold split, 800 px windows): settings + the one launch button come first */
+@media(max-width:900px){.lob,.lob.swap{grid-template-areas:"h" "l" "c" "r" "b"!important}.lob-c{min-height:0!important}}
 `;
 
   // src/games/taker.js
@@ -16063,6 +16096,11 @@ button:disabled{opacity:.45;cursor:not-allowed}
     { id: "od", l: ["Only dice showing odd numbers (1, 3, 5) this round", "Bu tur sadece tek sayılar (1, 3, 5)"], faces: [1, 3, 5] },
     { id: "one7", l: ["A die showing 1 is worth 7 this round", "Bu tur 1 gelen zar 7 değerindedir"], faces: [1, 2, 3, 4, 5, 6], map: { 1: 7 } }
   ];
+  function cardRest(deck, known, value = (c) => c.v) {
+    const rest = deck.filter((c) => !known.some((k) => k.v === c.v && k.s === c.s));
+    const restVals = rest.map(value).sort((a, b) => a - b);
+    return { rest, restVals, meanRest: restVals.reduce((a, b) => a + b, 0) / restVals.length };
+  }
   function fullDeck() {
     const d = [];
     for (const s2 of SUITS) for (let v = 2; v <= 14; v++) d.push({ v, s: s2 });
@@ -16083,9 +16121,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
     const hidIdx = new Set(R.sample([...Array(n).keys()], hiddenN));
     const items = drawn.map((c, i) => ({ c, val: value(c), hidden: hidIdx.has(i) }));
     const known = drawn.filter((_, i) => !hidIdx.has(i));
-    const rest = deck.filter((c) => !known.some((k) => k.v === c.v && k.s === c.s));
-    const restVals = rest.map(value).sort((a, b) => a - b);
-    const meanRest = restVals.reduce((a, b) => a + b, 0) / restVals.length;
+    const { restVals, meanRest } = cardRest(deck, known, value);
     const visSum = items.filter((x) => !x.hidden).reduce((a, x) => a + x.val, 0);
     const maxH = restVals.slice(-hiddenN).reduce((a, b) => a + b, 0);
     const minH = restVals.slice(0, hiddenN).reduce((a, b) => a + b, 0);
@@ -16146,6 +16182,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
         { k: "time", l: ["Time to trade", "İşlem süresi"], t: "num", min: 4, max: 90, def: 15, unit: ["s", "sn"] },
         { k: "showBal", l: ["Show balance", "Bakiyeyi göster"], t: "bool", def: true },
         { k: "events", l: ["Market events", "Piyasa olayları"], t: "bool", def: true },
+        { k: "quoteLayout", l: ["Trade buttons", "İşlem düğmeleri"], t: "seg", o: [{ v: "price", l: ["Under the prices (Sell | Buy)", "Fiyatların altında (Sat | Al)"] }, { v: "classic", l: ["Classic row (Buy · Sell · Skip)", "Klasik sıra (Al · Sat · Geç)"] }], def: "price" },
         ...isCard ? [] : [{ k: "flash", l: ["Dice flash 5 s at reveal (add them up)", "Açılışta zarlar 5 sn görünür (topla)"], t: "bool", def: false }]
       ],
       howto: () => h(
@@ -16198,11 +16235,14 @@ button:disabled{opacity:.45;cursor:not-allowed}
           stage.appendChild(tb.el);
           stage.appendChild(h("div.cards", { style: { margin: "18px 0 10px" } }, r.items.map((x) => itemEl(r, x, false))));
           if (r.evText) stage.appendChild(h("div.center", h("span.badge.a", "⚡ " + r.evText)));
+          const priceLay = (cfg.quoteLayout || "price") === "price";
+          const qSell = h("button.btn.sell.big.q-act", { onclick: () => act("sell"), "aria-label": L(`Sell at ${bid}, key S`, `${bid} fiyattan sat, tuş S`) }, L(`Sell ${bid}`, `Sat ${bid}`), h("span.kbd", "S"));
+          const qBuy = h("button.btn.buy.big.q-act", { onclick: () => act("buy"), "aria-label": L(`Buy at ${ask2}, key B`, `${ask2} fiyattan al, tuş B`) }, L(`Buy ${ask2}`, `Al ${ask2}`), h("span.kbd", "B"));
           stage.appendChild(h(
             "div.center",
             { style: { margin: "12px 0" } },
             h("div.dimc", L("Market maker quote", "Piyasa yapıcı kotasyonu")),
-            h("div.q-big", h("span.good", String(bid)), h("span.dimc", L(" at ", " / ")), h("span.bad", String(ask2))),
+            priceLay ? h("div.quote2", { "data-nomath": "1" }, h("div.qside", h("i", L("BID · you sell here ↘", "ALIŞ · burada satarsın ↘")), h("b.good", String(bid)), qSell), h("div.qside", h("i", L("ASK · you buy here ↗", "SATIŞ · burada alırsın ↗")), h("b.bad", String(ask2)), qBuy)) : h("div.q-big", h("span.good", String(bid)), h("span.dimc", L(" at ", " / ")), h("span.bad", String(ask2))),
             h("div.note", L("bid at ask · you buy at the ask, sell at the bid", "alış / satış · satıştan alır, alıştan satarsın"))
           ));
           const sizes = h("div.row", { style: { justifyContent: "center" } });
@@ -16223,20 +16263,21 @@ button:disabled{opacity:.45;cursor:not-allowed}
           });
           drawSizes();
           stage.appendChild(h("div.center", h("div.dimc", L("Order amount", "Emir miktarı")), sizes));
-          const act = (s2) => {
+          function act(s2) {
             if (side) return;
             side = s2;
             tb.stop();
             settle(r, bid, ask2, s2, units);
-          };
-          stage.appendChild(h(
+          }
+          if (priceLay) stage.appendChild(h("div.row", { style: { justifyContent: "center", marginTop: "10px" } }, h("button.btn.big", { onclick: () => act("skip") }, L("Pass", "Pas"), h("span.kbd", "K"))));
+          else stage.appendChild(h(
             "div.row",
             { style: { justifyContent: "center", marginTop: "12px" } },
             btn(L("Buy ↗", "Al ↗"), () => act("buy"), "buy big"),
             btn(L("Sell ↘", "Sat ↘"), () => act("sell"), "sell big"),
             btn(L("Skip ⏭", "Geç ⏭"), () => act("skip"), "big")
           ));
-          stage.appendChild(h("div.note.center", { style: { marginTop: "8px" } }, L("Keys: B buy · S sell · K skip", "Tuşlar: B al · S sat · K geç")));
+          stage.appendChild(h("div.note.center", { style: { marginTop: "8px" }, "data-nomath": "1" }, L(`Keys: S sell at ${bid} · B buy at ${ask2} · K pass (quantity above)`, `Tuşlar: S ${bid} fiyattan sat · B ${ask2} fiyattan al · K pas (adet yukarıda)`)));
           if (cfg.hint) {
             const vis = r.items.filter((x) => !x.hidden);
             const hidN = r.items.length - vis.length;
@@ -16271,7 +16312,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
           stage.appendChild(h("div.hud", h("span", L("Round ", "Tur "), h("b", `${round}/${cfg.rounds}`)), h("span.sp"), h("span", L("Balance ", "Bakiye "), h("b", cfg.showBal ? fmt(bal, 0) : "•••"))));
           const cardsBox = h("div.cards", { style: { margin: "18px 0 10px" } }, r.items.map((x) => itemEl(r, x, true)));
           stage.appendChild(cardsBox);
-          const sideTxt = side === "buy" ? L(`You bought ${units} at ${ask2}.`, `${ask2} fiyattan ${units} adet aldın.`) : side === "sell" ? L(`You sold ${units} at ${bid}.`, `${bid} fiyattan ${units} adet sattın.`) : side === "skip" ? L("You skipped.", "Geçtin.") : L("Time ran out: no trade.", "Süre doldu: işlem yok.");
+          const sideTxt = side === "buy" ? L(`You bought ${units} at ${ask2}.`, `${ask2} fiyattan ${units} adet aldın.`) : side === "sell" ? L(`You sold ${units} at ${bid}.`, `${bid} fiyattan ${units} adet sattın.`) : side === "skip" ? L("You passed (your choice): no trade, no P&L question.", "Pas geçtin (kendi kararın): işlem yok, K/Z sorusu yok.") : L("Time ran out: no trade, no P&L question.", "Süre doldu: işlem yok, K/Z sorusu yok.");
           stage.appendChild(h("div.center", h("div", sideTxt), !valid ? h("div.bad", L("Order over the limit: forfeited, −50. ", "Limit aşıldı: emir iptal, −50. ") + reason) : null));
           if (!valid) {
             bal -= TAKER_PEN;
@@ -16281,7 +16322,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
           }
           if (side === "skip" || side === "timeout") {
             rec.pnlApplied = 0;
-            rec.answer = true;
+            rec.answer = null;
             log.push(rec);
             stage.appendChild(h("div.center.dimc", L(`Total was ${r.total}.`, `Toplam ${r.total} idi.`)));
             return clock.after(1800, next);
@@ -16323,7 +16364,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
           const totalPnl = log.reduce((a, r) => a + (r.valid && (r.side === "buy" || r.side === "sell") ? r.pnl || 0 : 0), 0);
           const cls = (r) => {
             const traded = r.side === "buy" || r.side === "sell";
-            if (!traded) return r.best === "skip" ? ["g", L("Correct pass", "Doğru pas")] : ["w", L("Missed edge", "Kaçan kenar")];
+            if (!traded) {
+              const to = r.side === "timeout";
+              return r.best === "skip" ? ["g", to ? L("Time up · passing was right", "Süre doldu · pas doğruydu") : L("Correct pass", "Doğru pas")] : ["w", to ? L("Time up · missed edge", "Süre doldu · kaçan kenar") : L("Pass · missed edge", "Pas · kaçan kenar")];
+            }
             if (!r.valid) return ["r", L("Invalid size", "Geçersiz adet")];
             const good = r.edge > 0, fav = (r.pnl || 0) > 0;
             return good ? fav ? ["g", L("Good decision · favourable outcome", "İyi karar · olumlu sonuç")] : ["g", L("Good decision · unfavourable outcome", "İyi karar · olumsuz sonuç")] : fav ? ["w", L("Poor decision · lucky outcome", "Zayıf karar · şanslı sonuç")] : ["r", L("Poor decision · unfavourable outcome", "Zayıf karar · olumsuz sonuç")];
@@ -16338,11 +16382,11 @@ button:disabled{opacity:.45;cursor:not-allowed}
             `${r.bid} / ${r.ask}${r.evText ? " ⚡" : ""}`,
             fmt(r.ev, 2),
             String(r.total),
-            h("span", r.side === "timeout" ? "—" : sideL(r.side) + (r.side === "buy" || r.side === "sell" ? " ×" + r.units : ""), !r.valid ? h("span.bad", " ✗") : null),
+            h("span", r.side === "timeout" ? L("Time up", "Süre doldu") : r.side === "skip" ? L("Pass", "Pas") : sideL(r.side) + (r.side === "buy" || r.side === "sell" ? " ×" + r.units : ""), !r.valid ? h("span.bad", " ✗") : null),
             h("span" + (r.best === r.side ? ".good" : ".warn"), sideL(r.best)),
             fmt(r.edge, 1, { plus: true }),
             h("span" + (r.pnlApplied >= 0 ? ".good" : ".bad"), fmt(r.pnlApplied, 0, { plus: true })),
-            r.answer === false ? h("span.bad", "✗") : "✓",
+            r.answer === false ? h("span.bad", L("✗ wrong", "✗ yanlış")) : r.answer === true ? h("span.good", L("✓ right", "✓ doğru")) : h("span.dimc", L("not asked", "sorulmadı")),
             h("span." + { g: "good", w: "warn", r: "bad" }[cls(r)[0]], { style: { fontFamily: "var(--sans)", fontSize: "11.5px" } }, cls(r)[1])
           ]);
           api.finish({
@@ -16356,12 +16400,15 @@ button:disabled{opacity:.45;cursor:not-allowed}
                 { style: { gap: "20px", justifyContent: "center" } },
                 stat(L("Final balance", "Son bakiye"), fmt(bal, 0), "a"),
                 stat(L("Expected edge taken", "Alınan beklenen kenar"), fmt(totalEdge, 1, { plus: true }), totalEdge >= 0 ? "g" : "r"),
-                stat(L("P&L answers", "K/Z cevapları"), `${log.filter((r) => r.answer).length}/${log.length}`),
+                stat(L("P&L answers", "K/Z cevapları"), (() => {
+                  const asked = log.filter((r) => r.answer != null).length;
+                  return asked ? L(`${log.filter((r) => r.answer === true).length} right of ${asked}`, `${log.filter((r) => r.answer === true).length} doğru / ${asked} soru`) : L("not asked (no trades)", "sorulmadı (işlem yok)");
+                })()),
                 stat(L("Luck (trade P&L − exp. edge)", "Şans (işlem K/Z − bekl. kenar)"), fmt(totalPnl - totalEdge, 1, { plus: true }))
               ),
               h("div.note", { style: { textAlign: "center", marginTop: "6px" } }, L("Decisions are judged ex ante (expected value with the information you had), never by the revealed outcome.", "Kararlar sonuca göre değil, elindeki bilgiyle beklenen değere göre (ex ante) değerlendirilir.")),
               h("div.chips", { style: { justifyContent: "center" } }, Object.entries(counts).map(([k, v]) => h("span.chip", `${k}: ${v}`))),
-              h("div", { style: { overflowX: "auto", marginTop: "10px" } }, table([L("Rd", "Tur"), L("Quote", "Kotasyon"), "EV", L("Total", "Toplam"), L("You", "Sen"), L("Best", "En iyi"), L("Exp. edge", "Bekl. kenar"), "P&L", "?", L("Decision quality", "Karar kalitesi")], rows, "nums")),
+              h("div", { style: { overflowX: "auto", marginTop: "10px" } }, table([L("Rd", "Tur"), L("Quote", "Kotasyon"), "EV", L("Total", "Toplam"), L("You", "Sen"), L("Best", "En iyi"), L("Exp. edge", "Bekl. kenar"), "P&L", L("P&L answer", "K/Z cevabı"), L("Decision quality", "Karar kalitesi")], rows, "nums")),
               takerWhatIf(log, isCard)
             )
           });
@@ -18023,16 +18070,29 @@ button:disabled{opacity:.45;cursor:not-allowed}
     };
   }
   var ms = (x) => Number.isFinite(x) ? fmt(x, 0) + " ms" : "–";
+  var ms1 = (x) => Number.isFinite(x) ? fmt(x, 1) + " ms" : "–";
   var pctS = (x) => Number.isFinite(x) ? Math.round(x * 100) + "%" : "–";
-  function rcReport(A, trials2, { onPractice } = {}) {
+  function rcReport(A, trials2, { onPractice, onFresh } = {}) {
     const groups = [["cong", ["Congruent", "Uyumlu"]], ["incong", ["Incongruent", "Uyumsuz"]], ["flanker", ["Flanker trials", "Flanker denemeleri"]], ["simon", ["Simon trials", "Simon denemeleri"]], ["arrows", ["Arrow trials", "Ok denemeleri"]], ["repeat", ["Rule repeat", "Kural tekrarı"]], ["switch", ["Rule switch", "Kural değişimi"]]].filter(([k]) => A.G[k].n);
-    const need = (x, why2) => Number.isFinite(x) ? (x >= 0 ? "+" : "") + fmt(x, 0) + " ms" : h("span.dimc", why2);
+    const need = (x, why2) => Number.isFinite(x) ? (x >= 0 ? "+" : "") + fmt(x, 1) + " ms" : h("span.dimc", why2);
     const seq = trials2.map((t) => t.ok ? "ok" : t.r ? "bad" : "miss");
     const rtPts = trials2.map((t, i) => [i + 1, t.rt ?? NaN, t.ok ? "var(--pos)" : t.r ? "var(--neg)" : "var(--dim)", `#${i + 1} ${LL(RC_TL[t.m])} ${t.inc ? L("incongruent", "uyumsuz") : L("congruent", "uyumlu")}: ${t.r ? fmt(t.rt, 0) + " ms" : L("omission", "cevapsız")}`]).filter((p) => Number.isFinite(p[1]));
     const okRT = trials2.filter((t) => t.ok).map((t) => t.rt);
     const wrong = trials2.map((t, i) => ({ t, i })).filter((x) => !x.t.ok);
+    const gc = A.G.cong, gi = A.G.incong;
+    const wrongInc = wrong.filter((x) => x.t.inc).length, wrongCon = wrong.length - wrongInc;
+    const accTxt = (g) => `${g.nOk}/${g.n} (${g.n ? fmt(100 * g.nOk / g.n, 1) : "–"}%)`;
+    const lead = !wrong.length ? h("div.lead-box", h("b", L("No errors in this session.", "Bu oturumda hata yok.")), " ", L("Next: keep accuracy and try a shorter response window.", "Sıradaki: isabeti koru, daha kısa cevap penceresi dene.")) : h(
+      "div.lead-box",
+      h("div", h("b", wrongInc >= wrongCon ? L(`Most errors were on incongruent trials (${wrongInc} of ${wrong.length}).`, `Hataların çoğu uyumsuz denemelerde (${wrong.length} hatanın ${wrongInc}'i).`) : L(`Most errors were on congruent trials (${wrongCon} of ${wrong.length}).`, `Hataların çoğu uyumlu denemelerde (${wrong.length} hatanın ${wrongCon}'i).`))),
+      gc.n && gi.n ? h("div.dimc", L(`Congruent ${accTxt(gc)} · incongruent ${accTxt(gi)}. One session is too little to call this a lasting weakness.`, `Uyumlu ${accTxt(gc)} · uyumsuz ${accTxt(gi)}. Tek oturum kalıcı bir zayıflık demek için az.`)) : null,
+      h("div.row", { style: { gap: "8px", marginTop: "6px", flexWrap: "wrap" } }, onPractice ? btn(L(`Retry these ${wrong.length} errors (same stimuli)`, `${wrong.length} hatayı tekrar çöz (aynı uyaranlar)`), () => onPractice(wrong.map((x) => x.t)), "pri") : null, onFresh ? btn(L("Then try new stimuli (practice)", "Ardından yeni uyaranlarla dene (pratik)"), () => onFresh()) : null)
+    );
+    const secs = A.mins * 60;
+    const netBox = h("div.note.center", L(`Net / min = (correct ${A.c} − wrong ${A.w}) ÷ ${fmt(secs, 1)} s (${fmt(A.mins, 3)} min) = ${fmt(A.net / A.mins, 2)} → shown rounded: ${A.perMin}. Omissions cost nothing.`, `Net / dk = (doğru ${A.c} − yanlış ${A.w}) ÷ ${fmt(secs, 1)} sn (${fmt(A.mins, 3)} dk) = ${fmt(A.net / A.mins, 2)} → yuvarlanmış: ${A.perMin}. Cevapsızlar puan düşürmez.`));
     return h(
       "div",
+      lead,
       h(
         "div.row",
         { style: { justifyContent: "center", gap: "16px", flexWrap: "wrap" } },
@@ -18043,6 +18103,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
         stat(L("Accuracy", "İsabet"), pctS(A.acc)),
         stat(L("Net / min", "Net / dk"), String(A.perMin), A.perMin >= 0 ? "g" : "r")
       ),
+      netBox,
       h(
         "div.row",
         { style: { justifyContent: "center", gap: "16px", flexWrap: "wrap", marginTop: "6px" } },
@@ -18061,7 +18122,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
         stat(L("Post-error slowing", "Hata sonrası yavaşlama"), need(A.pes, L(`n=${A.peN[0]}/${A.peN[1]}: too few`, `n=${A.peN[0]}/${A.peN[1]}: yetersiz`)))
       ),
       h("div.note.center", L("Conflict cost = mean correct incongruent RT − mean correct congruent RT. Switch cost = mean correct switch RT − mean correct repeat RT. Post-error slowing = mean correct RT right after an error − right after a correct answer. Differences are shown only with enough correct trials on both sides.", "Çatışma maliyeti = doğru uyumsuz ort. RT − doğru uyumlu ort. RT. Geçiş maliyeti = doğru geçiş ort. RT − doğru tekrar ort. RT. Hata sonrası yavaşlama = hatadan hemen sonraki doğru RT − doğrudan sonraki doğru RT. Farklar sadece iki tarafta da yeterli doğru deneme varsa gösterilir.")),
-      table([L("Group", "Grup"), "n", L("Correct", "Doğru"), L("Accuracy", "İsabet"), L("Mean RT", "Ort. RT"), L("Median RT", "Medyan RT")], groups.map(([k, n]) => [LL(n), String(A.G[k].n), String(A.G[k].nOk), pctS(A.G[k].acc), ms(A.G[k].mean), ms(A.G[k].median)]), "nums"),
+      table([L("Group", "Grup"), "n", L("Correct", "Doğru"), L("Accuracy", "İsabet"), L("Mean RT", "Ort. RT"), L("Median RT", "Medyan RT")], groups.map(([k, n]) => [LL(n), String(A.G[k].n), String(A.G[k].nOk), pctS(A.G[k].acc), ms1(A.G[k].mean), ms1(A.G[k].median)]), "nums"),
       h(
         "div.grid-charts",
         lineChart([{ pts: rtPts, dots: true, color: "var(--dim)", width: 0.6 }, { pts: rtPts.map((p, i, a) => [p[0], rolling(a.map((q) => q[1]), 8)[i]]), color: "var(--acc)" }], { cap: L("Reaction time by trial (green correct, red wrong; amber = rolling mean of 8: deterioration)", "Denemeye göre tepki süresi (yeşil doğru, kırmızı yanlış; turuncu = 8'lik hareketli ortalama: yorulma)"), xlab: L("trial", "deneme"), ylab: "ms" }),
@@ -18239,13 +18300,21 @@ button:disabled{opacity:.45;cursor:not-allowed}
           tag: LL(RC_TL[cfg.mode]) + (timed ? " · " + (cfg.n ? fmt(mins, 1) : cfg.mins) + L(" min", " dk") : ""),
           trials: trials2.map((t) => ({ m: t.m, inc: t.inc ? 1 : 0, ans: t.ans, s: t.s, r: t.r, rt: t.rt == null ? null : Math.round(t.rt), ok: t.ok ? 1 : 0, sw: t.sw })),
           meta: { mins: +mins.toFixed(3), prem, pair, mode: cfg.mode },
-          summary: h("div", h("div.center", h("div", { style: { font: "600 22px var(--sans)", margin: "4px 0" } }, head)), rcReport(A, trials2, { onPractice: api.practise ? (list) => api.practise({ replay: list, noTimer: true, feedback: true }) : null }))
+          summary: h("div", h("div.center", h("div", { style: { font: "600 22px var(--sans)", margin: "4px 0" } }, head)), rcReport(A, trials2, { onPractice: api.practise ? (list) => api.practise({ replay: list, noTimer: true, feedback: true }) : null, onFresh: api.practise ? () => api.practise({ feedback: true }) : null }))
         });
       };
       const cd = (k) => {
         clear(area);
         clear(btns);
-        area.appendChild(h("div.center", h("div", { style: { font: "600 22px var(--sans)" } }, L("Response Conflict", "Tepki Çatışması")), h("div", { style: { font: "600 42px var(--mono)", color: "var(--acc)" } }, String(k)), h("div.dimc", LL(RC_TL[cfg.mode]) + (cfg.mode === "flanker" ? ` · ${pair[0]} = ← · ${pair[1]} = →` : ""))));
+        area.appendChild(h(
+          "div.center",
+          h("div", { style: { font: "600 22px var(--sans)" } }, L("Response Conflict", "Tepki Çatışması")),
+          h("div", { style: { font: "600 42px var(--mono)", color: "var(--acc)" } }, String(k)),
+          h("div.dimc", LL(RC_TL[cfg.mode])),
+          // v1.8: this session's mapping, large and before the first stimulus (the letters can differ from the tutorial's)
+          h("div.rc-rule", { "aria-live": "polite" }, cfg.mode === "flanker" ? L(`Centre letter decides: ${pair[0]} = ← · ${pair[1]} = →`, `Ortadaki harf belirler: ${pair[0]} = ← · ${pair[1]} = →`) : cfg.mode === "simon" ? L("Shape decides, not position: Square = ← · Star = →", "Konum değil şekil belirler: Kare = ← · Yıldız = →") : cfg.mode === "arrows" ? L("Middle arrow decides", "Ortadaki ok belirler") : L(`Mixed: letters ${pair[0]} = ← · ${pair[1]} = →, Square = ← · Star = →, middle arrow`, `Karışık: harf ${pair[0]} = ← · ${pair[1]} = →, Kare = ← · Yıldız = →, ortadaki ok`))
+        ));
+        if (cfg.mode !== "mixed") btns.appendChild(rcButtons(cfg.mode, pair, null));
         if (k > 1) clock.after(800, () => cd(k - 1));
         else clock.after(800, () => {
           tStart = now();
@@ -18424,8 +18493,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
         const seq = Array.from({ length: len }, () => R.int(0, 9));
         clear(stage);
         stage.appendChild(h("div.hud", h("span", L("Sequence ", "Dizi "), h("b", `${k}/${cfg.n}`)), h("span", L("Length ", "Uzunluk "), h("b", String(len))), h("span", L("Mode ", "Mod "), h("b", { repeat: L("Repeat", "Tekrar"), reverse: L("Reverse", "Ters"), sort: L("Sort", "Sırala") }[mode2])), h("span.sp"), h("span", L("Points ", "Puan "), h("b", String(pts)))));
+        const phase = h("div.dimc.pin-phase", { "aria-live": "polite" }, L("Watch the digits", "Rakamları izle"));
         const big = h("div", { style: { font: "700 72px var(--mono)", height: "110px", display: "grid", placeItems: "center" } });
-        stage.appendChild(h("div.center", big));
+        stage.appendChild(h("div.center", phase, big));
         await clock.wait(500);
         for (const d of seq) {
           big.textContent = d;
@@ -18440,6 +18510,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
           clear(boxes);
           for (let i = 0; i < len; i++) boxes.appendChild(h("div", { style: { width: "38px", height: "46px", border: "1px solid " + (i === typed.length ? "var(--acc)" : "var(--bd2)"), borderRadius: "5px", display: "grid", placeItems: "center", font: "600 22px var(--mono)" } }, typed[i] ?? ""));
         };
+        phase.textContent = L(`Your turn: ${len} digits (leading zeros count)`, `Sıra sende: ${len} rakam (baştaki sıfırlar da sayılır)`);
         drawBoxes();
         big.replaceWith(h("div.col", { style: { alignItems: "center" } }, h("div.dimc", { repeat: L("Type it in the same order", "Aynı sırayla yaz"), reverse: L("Type it reversed", "Ters yaz"), sort: L("Type it sorted, lowest first", "Küçükten büyüğe sıralı yaz") }[mode2]), boxes));
         let done = false;
@@ -18477,7 +18548,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
       const end = () => api.finish({ score: pts, summary: h(
         "div",
         h("div.row", { style: { justifyContent: "center", gap: "18px" } }, stat(L("Longest correct", "En uzun doğru"), String(maxOk), "a"), stat(L("Accuracy", "İsabet"), Math.round(100 * log.filter((x) => x.ok).length / Math.max(1, log.length)) + "%")),
-        h("details.fold", h("summary", L("All sequences", "Tüm diziler")), h("div", table(["#", L("Len", "Uz."), L("Mode", "Mod"), L("Shown", "Gösterilen"), L("Answer", "Cevap"), L("You", "Sen")], log.map((x, i) => [String(i + 1), String(x.len), x.mode, x.seq, x.want, h("span" + (x.ok ? ".good" : ".bad"), x.got)]))))
+        h("details.fold", h("summary", L("All sequences", "Tüm diziler")), h("div", table(["#", L("Len", "Uz."), L("Mode", "Mod"), L("Shown", "Gösterilen"), L("Answer", "Cevap"), L("You", "Sen")], log.map((x, i) => [String(i + 1), String(x.len), { repeat: L("Repeat", "Tekrar"), reverse: L("Reverse", "Ters"), sort: L("Sort", "Sırala") }[x.mode] || x.mode, x.seq, x.want, h("span" + (x.ok ? ".good" : ".bad"), x.got)]))))
       ) });
       round();
     }
@@ -19887,7 +19958,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
     const legend = h("div.qa-keys.center");
     stage.append(ibar, grid, qbox, abox, fb, xbox, legend);
     const inp = h("input.inp.qa-in", { type: "text", inputMode: "decimal", autocomplete: "off", spellcheck: false, "aria-label": L("Answer", "Cevap") });
-    const pad2 = keypad(inp, () => submit());
+    const pad2 = keypad(inp, () => waiting ? advance() : submit());
     const prevBox = inputPreview(inp);
     const subBtn = h("button.btn.pri", { onclick: () => submit() }, L("Submit", "Gönder") + " ↵");
     const skipBtn = h("button.btn.sm", { onclick: () => skip() }, L("Skip", "Geç") + " (Esc)");
@@ -19985,6 +20056,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
       store.set("resume." + api.gameId, { cfg: Object.fromEntries(Object.entries(cfg).filter(([k]) => !k.startsWith("__"))), k: st.k, c: st.c, w: st.w, sk: st.sk, streak: st.streak, best: st.best, log: st.log.slice(-400), el: elapsed(), seed: lastSeed, lvl, t: Date.now() });
     };
     api.snapshot = snap;
+    const advance = () => {
+      if (!waiting || st.over) return;
+      next();
+    };
     const next = () => {
       if (st.over) return;
       waiting = false;
@@ -20018,7 +20093,19 @@ button:disabled{opacity:.45;cursor:not-allowed}
         document.activeElement?.blur?.();
       } else {
         abox.appendChild(inRow);
-        inp.inputMode = Q.mode === "text" ? "text" : "decimal";
+        if (inRow.classList.contains("qa-review")) {
+          inp.value = "";
+          prevBox.update && prevBox.update();
+          if (pad2) {
+            stage.insertBefore(fb, legend);
+            stage.insertBefore(xbox, legend);
+            const ent = pad2.querySelector(".ent");
+            if (ent) ent.textContent = "↵";
+          }
+        }
+        inp.readOnly = false;
+        inRow.classList.remove("qa-review");
+        if (!pad2) inp.inputMode = Q.mode === "text" ? "text" : "decimal";
         if (ans("autoFocus")) setTimeout(() => {
           if (!done && !st.paused) inp.focus();
         }, 0);
@@ -20046,6 +20133,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
     };
     const submit = (i) => {
       if (done || st.paused || waiting || st.over) return;
+      if (byMin && elapsed() >= total) return end();
+      if (cfg.perQ && performance.now() >= qEnd) return timeout();
       let ok, given;
       if (Q.opts) {
         if (i == null) i = sel2;
@@ -20061,6 +20150,19 @@ button:disabled{opacity:.45;cursor:not-allowed}
       } else {
         const v = inp.value;
         if (!v.trim()) return;
+        if (Q.mode !== "text" && /^\s*[-−+]\s*$|[.,/]\s*$/.test(v)) {
+          fb.className = "qa-fb center warn";
+          fb.textContent = L("Incomplete entry: finish the number first.", "Eksik giriş: önce sayıyı tamamla.");
+          return;
+        }
+        if (Q.validate) {
+          const m = Q.validate(v);
+          if (m) {
+            fb.className = "qa-fb center warn";
+            fb.textContent = m;
+            return;
+          }
+        }
         if (!Q.check && !Number.isFinite(parseNum(v))) {
           fb.className = "qa-fb center bad";
           fb.textContent = L("Not a number. Use 12, -3.5, 3,5, 3/8, 25% or 1.2e3.", "Sayı değil. 12, -3.5, 3,5, 3/8, %25 ya da 1.2e3 yaz.");
@@ -20115,18 +20217,39 @@ button:disabled{opacity:.45;cursor:not-allowed}
       }
       const review2 = ok !== true && !exam;
       if (review2 && !Q.opts) {
-        const sol = Q.expl ? null : h("div.panel.sol", { style: { textAlign: "left", maxWidth: "720px", margin: "8px auto" } }, h("b", L("Correct answer: ", "Doğru cevap: ")), ansTxt, given !== "" && given != null && ok === false ? h("span.dimc", L("  ·  you answered ", "  ·  senin cevabın ") + given) : null);
-        if (sol && !explain) {
-          clear(xbox);
-          xbox.appendChild(sol);
-        }
+        const gv = parseNum(given);
+        const dv = Number.isFinite(gv) && Number.isFinite(+Q.a) ? Math.abs(gv - Q.a) : NaN;
+        const p10 = Number.isFinite(dv) && dv > 0 && [1, 10, 100, 1e3].includes(Math.round(dv * 1e6) / 1e6) && ok === false;
+        const cmp = h(
+          "div.panel.sol.qa-cmp",
+          h("div.qa-cmp-row", h("span", h("i", L("Your answer", "Senin cevabın")), h("b.bad", given === "" || given == null ? tmo ? L("time up", "süre doldu") : L("skipped", "geçildi") : String(given))), h("span", h("i", L("Correct answer", "Doğru cevap")), h("b.good", ansTxt))),
+          p10 ? h("div.note", L(`Possible cause (a guess): off by ${fmt(dv, 0)} — check the carry or place value.`, `Olası neden (tahmin): ${fmt(dv, 0)} fark var — eldeyi ya da basamak değerini kontrol et.`)) : null
+        );
+        xbox.prepend(cmp);
       }
       if (review2) st.revAt = performance.now();
       const wait = review2 || explain || !autoAdv || fbMs === "wait" || mode2 === "manual";
       if (wait) {
         waiting = true;
-        xbox.appendChild(h("div.center", h("button.btn.pri", { onclick: () => next() }, L("Next", "Sonraki") + " ↵"), h("span.note", { style: { marginLeft: "8px" } }, L("Enter or Space to continue", "Devam için Enter ya da Boşluk"))));
-        if (!Q.opts) inp.blur();
+        const nb = h("button.btn.pri.qa-next", { onclick: () => advance() }, L("Next", "Sonraki") + " ↵");
+        xbox.appendChild(h("div.center", nb));
+        if (!Q.opts) {
+          inp.blur();
+          inp.value = given == null ? "" : String(given);
+          inp.readOnly = true;
+          inRow.classList.add("qa-review");
+          prevBox.update && prevBox.update();
+          if (pad2) {
+            stage.insertBefore(fb, abox);
+            stage.insertBefore(xbox, abox);
+            const ent = pad2.querySelector(".ent");
+            if (ent) ent.textContent = L("Next ↵", "Sonraki ↵");
+          }
+        }
+        legend.replaceChildren(h("span.kbd", "Enter"), " / ", h("span.kbd", L("Space", "Boşluk")), L(" next question", " sonraki soru"));
+        setTimeout(() => {
+          if (waiting && document.activeElement !== nb && !document.querySelector(".dlg")) nb.focus({ preventScroll: true });
+        }, 0);
       } else if (!fbMs) next();
       else clock.after(fbMs, () => {
         if (!waiting) next();
@@ -20142,9 +20265,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
       if (st.paused) return;
       const enter = e.key === "Enter" || e.code === "NumpadEnter";
       if (waiting) {
-        if ((enter || e.key === " ") && !e.repeat) {
+        if (enter || e.key === " ") {
           e.preventDefault();
-          next();
+          e.stopPropagation();
+          if (!e.repeat) advance();
         }
         return;
       }
@@ -21678,8 +21802,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
       !compact && M.targets ? h("div.note", { style: { marginTop: "4px" } }, L("Targets are this app's training targets, not external rankings.", "Hedefler bu uygulamanın antrenman hedefleridir, dış sıralama değildir.")) : null
     );
   }
-  var TABS = [["overview", ["Overview", "Genel bakış"]], ["play", ["Play", "Oyna"]], ["how", ["How to play", "Nasıl oynanır"]], ["tutorial", ["Interactive tutorial", "Etkileşimli eğitim"]], ["demo", ["Watch & learn", "İzle & öğren"]], ["rules", ["Rules", "Kurallar"]], ["scoring", ["Scoring", "Puanlama"]], ["strategies", ["Strategies", "Stratejiler"]], ["math", ["Mathematics", "Matematik"]], ["practice", ["Practice", "Pratik"]], ["performance", ["Performance", "Performans"]], ["history", ["History & replay", "Geçmiş & tekrar"]], ["ai", ["AI Coach", "AI Koç"]]];
-  var CATS = [["ov", ["OVERVIEW", "GENEL BAKIŞ"], ["overview", "play"]], ["learn", ["LEARN", "ÖĞREN"], ["tutorial", "demo", "how", "rules", "strategies", "math", "scoring"]], ["prac", ["PRACTICE", "PRATİK"], ["practice"]], ["an", ["ANALYZE", "ANALİZ"], ["performance", "history"]], ["ai", ["AI COACH", "AI KOÇ"], ["ai"]]];
+  var TABS = [["overview", ["Summary", "Özet"]], ["play", ["Start", "Başlat"]], ["how", ["How to play", "Nasıl oynanır"]], ["tutorial", ["Interactive tutorial", "Etkileşimli eğitim"]], ["demo", ["Watch & learn", "İzle & öğren"]], ["rules", ["Rules", "Kurallar"]], ["scoring", ["Scoring", "Puanlama"]], ["strategies", ["Strategies", "Stratejiler"]], ["math", ["Mathematics", "Matematik"]], ["practice", ["Practice", "Pratik"]], ["performance", ["Performance", "Performans"]], ["history", ["History & replay", "Geçmiş & tekrar"]], ["ai", ["AI Coach", "AI Koç"]]];
+  var CATS = [["ov", ["PLAY", "OYNA"], ["overview", "play", "practice"]], ["learn", ["LEARN", "ÖĞREN"], ["tutorial", "demo", "how", "rules", "strategies", "math", "scoring"]], ["an", ["REVIEW", "TEKRAR & ANALİZ"], ["performance", "history"]], ["ai", ["AI COACH", "AI KOÇ"], ["ai"]]];
   function academyLobby(g, { settingsEl, start, cfg }) {
     const G = guideOf(g);
     const lay = store.get("lob.layout", { L: true, R: true, B: true, lw: 320, rw: 300, bh: 230, swap: false });
@@ -21716,8 +21840,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
     );
     const left = h("section.lob-l", h("div.wh", L("Configuration", "Yapılandırma")), h(
       "div.lob-pad",
+      h("div", { style: { marginBottom: "10px" } }, start),
       settingsEl,
-      h("div", { style: { marginTop: "10px" } }, start),
       h("div.row", { style: { marginTop: "6px", gap: "6px" } }, btn(L("Practice (sandbox)", "Pratik (kum havuzu)"), () => go2("practice"), "sm"), btn(L("Learn how to play", "Nasıl oynanır öğren"), () => go2("tutorial"), "sm acc"))
     ));
     const hst = history(g.id);
@@ -21823,7 +21947,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
       const mod = D4.MODULES.find((m) => m.id === g.mod);
       return h(
         "div",
-        h("div.row", { style: { margin: "4px 0 12px" } }, btn(L("Start scored session ▶", "Puanlı oturumu başlat ▶"), () => D4.startOfficial(g), "pri big"), h("span.dimc", L("Ctrl+Enter · uses the configuration on the left", "Ctrl+Enter · soldaki yapılandırmayı kullanır"))),
+        h("div.row", { style: { margin: "4px 0 12px" } }, h("button.btn.pri.big.tab-start", { onclick: () => D4.startOfficial(g) }, L("Start scored ▶", "Puanlı başlat ▶")), h("span.dimc", L("Ctrl+Enter starts the session set under Configuration", "Ctrl+Enter, Yapılandırma'daki ayarlarla başlatır"))),
         sect(L("What this game is", "Bu oyun nedir"), P4(G?.overview || g.blurb)),
         sect(L("What it measures", "Neyi ölçer"), h("div.chips", (G?.measures || (mod ? [mod.name] : [])).map((m) => h("span.tag", T2(m))))),
         sect(L("Where to start", "Nereden başlanır"), h("div.row", btn(L("▶ Learn how to play", "▶ Nasıl oynanır öğren"), () => ctx2.go("tutorial"), "pri"), G?.demo ? btn(L("Watch a demonstration", "Gösterimi izle"), () => ctx2.go("demo")) : null, btn(L("Read the rules", "Kuralları oku"), () => ctx2.go("rules")), btn(L("Practice without scoring", "Puansız pratik"), () => ctx2.go("practice")))),
@@ -21835,8 +21959,14 @@ button:disabled{opacity:.45;cursor:not-allowed}
         "div",
         sect(
           L("Start a scored session", "Puanlı oturum başlat"),
-          P4([`Uses the configuration on the left. Results go into your statistics and mastery.`, `Soldaki yapılandırmayı kullanır. Sonuçlar istatistiklerine ve ustalığına yazılır.`]),
-          h("div", { style: { maxWidth: "420px" } }, btn(L("Start ▶", "Başla ▶"), () => D4.startOfficial(g), "pri big wide")),
+          P4([`Runs the settings shown under Configuration. Results go into your statistics and mastery.`, `Yapılandırma bölümündeki ayarlarla çalışır. Sonuçlar istatistiklerine ve ustalığına yazılır.`]),
+          h("div.row", { style: { gap: "8px" } }, h("button.btn.sm", { onclick: () => {
+            const b = document.querySelector(".lob-l .start-main");
+            if (b) {
+              b.scrollIntoView({ block: "center" });
+              b.focus();
+            }
+          } }, L("See settings", "Ayarları gör")), h("button.btn.pri.big.tab-start", { onclick: () => D4.startOfficial(g) }, L("Start scored ▶", "Puanlı başlat ▶"))),
           h("div.row", { style: { marginTop: "8px" } }, seg([{ v: true, l: ["Focus mode on", "Odak modu açık"] }, { v: false, l: ["Focus mode off", "Odak modu kapalı"] }], store.get("focus", false), (v) => store.set("focus", v)), h("span.dimc", { style: { fontSize: "12px" } }, L("Focus mode hides the top bar, status bar and AI button while you play.", "Odak modu oyun sırasında üst çubuğu, durum çubuğunu ve AI butonunu gizler.")))
         ),
         sect(L("Other ways to train", "Diğer çalışma yolları"), h("div.row", btn(L("Interactive tutorial", "Etkileşimli eğitim"), () => ctx2.go("tutorial")), G?.demo ? btn(L("Watch & learn", "İzle & öğren"), () => ctx2.go("demo")) : null, btn(L("Practice sandbox", "Pratik kum havuzu"), () => ctx2.go("practice"))))
@@ -22253,7 +22383,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
         ),
         h("div.note", L("Every mode runs in the sandbox: nothing enters your statistics.", "Her mod kum havuzunda çalışır: istatistiklere hiçbir şey girmez."))
       ),
-      sect(L("Practice log", "Pratik kaydı"), ph.length ? table([L("When", "Ne zaman"), L("Score", "Puan"), L("Settings", "Ayar")], ph.slice(-12).reverse().map((r) => [new Date(r.t).toLocaleString(), D4.fmtScore(g, r.score), r.tag || ""])) : h("div.dimc", L("No practice sessions yet.", "Henüz pratik oturumu yok.")))
+      sect(L("Practice log", "Pratik kaydı"), ph.length ? table([L("When", "Ne zaman"), L("Score", "Puan"), L("Settings", "Ayar")], ph.slice(-12).reverse().map((r) => [new Date(r.t).toLocaleString(window.__loc ? window.__loc() : void 0), D4.fmtScore(g, r.score), r.tag || ""])) : h("div.dimc", L("No practice sessions yet.", "Henüz pratik oturumu yok.")))
     );
   }
   function performanceTab(g, G) {
@@ -22268,10 +22398,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
     const bestR = hst.find((r) => r.score === best);
     return h(
       "div",
-      h("div.row", { style: { gap: "18px", flexWrap: "wrap" } }, stat(L("Personal record", "Kişisel rekor"), D4.fmtScore(g, best), "a"), stat(L("Record date", "Rekor tarihi"), bestR ? new Date(bestR.t).toLocaleDateString() : "–"), stat(L("Last 5 average", "Son 5 ort."), D4.fmtScore(g, avg(sc.slice(-5)))), stat(L("All-time average", "Genel ort."), D4.fmtScore(g, avg(sc))), stat(L("Training time", "Çalışma süresi"), fmt(hst.reduce((a, r) => a + (r.dur || 0), 0) / 6e4, 0) + L(" min", " dk"))),
+      h("div.row", { style: { gap: "18px", flexWrap: "wrap" } }, stat(L("Personal record", "Kişisel rekor"), D4.fmtScore(g, best), "a"), stat(L("Record date", "Rekor tarihi"), bestR ? new Date(bestR.t).toLocaleDateString(window.__loc ? window.__loc() : void 0) : "–"), stat(L("Last 5 average", "Son 5 ort."), D4.fmtScore(g, avg(sc.slice(-5)))), stat(L("All-time average", "Genel ort."), D4.fmtScore(g, avg(sc))), stat(L("Training time", "Çalışma süresi"), fmt(hst.reduce((a, r) => a + (r.dur || 0), 0) / 6e4, 0) + L(" min", " dk"))),
       h(
         "div.grid-charts",
-        lineChart([{ pts: sc.map((v, i) => [i + 1, v, null, new Date(hst[i].t).toLocaleString() + ": " + D4.fmtScore(g, v)]), dots: true, color: "var(--dim)", width: 0.8 }, { pts: roll.map((v, i) => [i + 1, v]), color: "var(--acc)" }], { cap: L("Score by session (amber = rolling mean of 5: learning curve)", "Oturuma göre puan (turuncu = 5'lik hareketli ortalama: öğrenme eğrisi)"), xlab: L("session", "oturum") }),
+        lineChart([{ pts: sc.map((v, i) => [i + 1, v, null, new Date(hst[i].t).toLocaleString(window.__loc ? window.__loc() : void 0) + ": " + D4.fmtScore(g, v)]), dots: true, color: "var(--dim)", width: 0.8 }, { pts: roll.map((v, i) => [i + 1, v]), color: "var(--acc)" }], { cap: L("Score by session (amber = rolling mean of 5: learning curve)", "Oturuma göre puan (turuncu = 5'lik hareketli ortalama: öğrenme eğrisi)"), xlab: L("session", "oturum") }),
         histogram(sc, { cap: L("Score distribution", "Puan dağılımı") }),
         barChart(Object.entries(byTag).map(([k, v]) => ({ label: k.slice(0, 14), value: avg(v), tip: `${k}: ${fmt(avg(v), 1)} (n=${v.length})` })), { cap: L("Average score by difficulty / setting", "Zorluk / ayara göre ortalama puan") }),
         acc.length ? lineChart([{ pts: acc.map((r, i) => [i + 1, r.acc * 100]), dots: true }], { cap: L("Accuracy over sessions (%)", "Oturumlara göre isabet (%)"), ymin: 0, ymax: 100 }) : null,
@@ -22291,12 +22421,12 @@ button:disabled{opacity:.45;cursor:not-allowed}
       h("td", G?.fromMistakes ? h("input", { type: "checkbox", onchange: (e) => {
         e.target.checked ? sel2.add(i) : sel2.delete(i);
       } }) : ""),
-      h("td", new Date(r.t).toLocaleString()),
+      h("td", new Date(r.t).toLocaleString(window.__loc ? window.__loc() : void 0)),
       h("td", r.tag || ""),
       h("td", D4.fmtScore(g, r.score)),
       h("td", Number.isFinite(r.acc) ? Math.round(r.acc * 100) + "%" : "–"),
       h("td", Number.isFinite(r.rt) ? fmt(r.rt, 0) + " ms" : "–"),
-      h("td", r.dur ? fmt(r.dur / 6e4, 1) + L(" min", " dk") : "–"),
+      h("td", r.dur ? durTxt(r.dur) : "–"),
       h("td", G?.replay && (r.trials || r.rounds) ? btn(L("Replay", "Tekrar izle"), () => {
         clear(view);
         view.append(btn("← " + L("Back to the list", "Listeye dön"), () => {
@@ -23188,14 +23318,19 @@ button:disabled{opacity:.45;cursor:not-allowed}
     } else if (op2 === "+") {
       const r = Math.round(b / 10) * 10, d = r - b;
       out.conv = L("Column addition right to left with carries.", "Sağdan sola eldeli sütun toplaması.");
-      out.fast = L(`Round and adjust: ${a} + ${r} ${d >= 0 ? "−" : "+"} ${Math.abs(d)} = ${a + r} ${d >= 0 ? "−" : "+"} ${Math.abs(d)} = ${ans2}.`, `Yuvarla ve düzelt: ${a} + ${r} ${d >= 0 ? "−" : "+"} ${Math.abs(d)} = ${a + r} ${d >= 0 ? "−" : "+"} ${Math.abs(d)} = ${ans2}.`);
-      out.alt = L("Add left to right: hundreds, then tens, then units.", "Soldan sağa topla: önce yüzler, sonra onlar, sonra birler.");
-      out.mist = L("Forgetting a carry.", "Eldeyi unutmak.");
+      out.fast = d === 0 ? L(`${a} + ${b}: add the tens directly → ${ans2}.`, `${a} + ${b}: onlukları doğrudan topla → ${ans2}.`) : L(`${a} + ${r} = ${a + r}, then ${d > 0 ? "subtract" : "add"} ${Math.abs(d)} → ${ans2}.`, `${a} + ${r} = ${a + r}, sonra ${Math.abs(d)} ${d > 0 ? "çıkar" : "ekle"} → ${ans2}.`);
+      const pv = (x) => {
+        const u = x % 10, t = x - u;
+        return [t, u];
+      };
+      const [ta, ua] = pv(a), [tb, ub] = pv(b);
+      out.alt = a < 1e3 && b < 1e3 && Number.isInteger(a) && Number.isInteger(b) ? L(`Tens then units: ${ta} + ${tb} = ${ta + tb}; ${ua} + ${ub} = ${ua + ub}; ${ta + tb} + ${ua + ub} = ${ans2}.`, `Önce onluklar, sonra birlikler: ${ta} + ${tb} = ${ta + tb}; ${ua} + ${ub} = ${ua + ub}; ${ta + tb} + ${ua + ub} = ${ans2}.`) : L("Add left to right by place value.", "Basamak değerine göre soldan sağa topla.");
+      out.mist = ua + ub >= 10 ? L(`Forgetting the carry: ${ua} + ${ub} = ${ua + ub} carries 1 ten.`, `Eldeyi unutmak: ${ua} + ${ub} = ${ua + ub}, 1 onluk elde var.`) : L("Mixing up place values.", "Basamak değerlerini karıştırmak.");
     } else if (op2 === "-") {
       const r = Math.round(b / 10) * 10, d = r - b;
       out.conv = L("Column subtraction with borrowing.", "Ödünç almalı sütun çıkarması.");
-      out.fast = L(`Round and adjust: ${a} − ${r} ${d >= 0 ? "+" : "−"} ${Math.abs(d)} = ${a - r} ${d >= 0 ? "+" : "−"} ${Math.abs(d)} = ${ans2}.`, `Yuvarla ve düzelt: ${a} − ${r} ${d >= 0 ? "+" : "−"} ${Math.abs(d)} = ${a - r} ${d >= 0 ? "+" : "−"} ${Math.abs(d)} = ${ans2}.`);
-      out.alt = L(`Count up from ${b} to ${a}.`, `${b}'den ${a}'ya yukarı say.`);
+      out.fast = d === 0 ? L(`${a} − ${b} = ${ans2}.`, `${a} − ${b} = ${ans2}.`) : L(`${a} − ${r} = ${a - r}, then ${d > 0 ? "add" : "subtract"} ${Math.abs(d)} → ${ans2}.`, `${a} − ${r} = ${a - r}, sonra ${Math.abs(d)} ${d > 0 ? "ekle" : "çıkar"} → ${ans2}.`);
+      out.alt = L(`Count up from ${b} to ${a}: the gap is ${ans2}.`, `${b}'den ${a}'ya yukarı say: aradaki fark ${ans2}.`);
       out.mist = L("Adjusting in the wrong direction after rounding.", "Yuvarladıktan sonra ters yönde düzeltmek.");
     }
     return out;
@@ -23515,18 +23650,18 @@ button:disabled{opacity:.45;cursor:not-allowed}
         const trunc = Math.floor(v * 1e4) / 1e4, rnd2 = Math.round(v * 1e4) / 1e4;
         const ip = Math.floor(v);
         const hint = cfg.mode === "practice" ? h("div.note", L(`1/${d} = ${(1 / d).toFixed(6)}…`, `1/${d} = ${(1 / d).toFixed(6)}…`)) : null;
+        const rule = h("div.note.frac-rule", L("Decimal, at least 4 places: cut or rounded both count (0.1666 or 0.1667). Comma or point.", "Ondalık, en az 4 hane: kesilmiş ya da yuvarlanmış ikisi de doğru (0,1666 veya 0,1667). Virgül ya da nokta."));
         return {
-          q: h("div.col", { style: { alignItems: "center" }, "data-n": n, "data-d": d }, h("div.q-big.qfrac", tex(`\\dfrac{${n}}{${d}}`)), hint),
+          q: h("div.col", { style: { alignItems: "center" }, "data-n": n, "data-d": d }, h("div.q-big.qfrac", tex(`\\dfrac{${n}}{${d}}`)), rule, hint),
           txt: `${n}/${d}`,
           a: trunc,
           fmt: () => v.toFixed(6) + "…",
           len: v < 1 ? 4 : void 0,
           topic: "fractions",
           hint: h("div", L(`1/${d} = ${(1 / d).toFixed(6)}…, so ${n}/${d} = ${n} × that.`, `1/${d} = ${(1 / d).toFixed(6)}…, yani ${n}/${d} = ${n} × bu.`)),
+          validate: fracValidate,
           check: (s2) => {
-            s2 = String(s2).trim().replace(",", ".");
-            let x = s2.includes(".") ? Number(s2) : Number(`${ip}.${s2}`);
-            const ok = Math.abs(x - trunc) < 5e-6 || Math.abs(x - rnd2) < 5e-6;
+            const ok = fracJudge(n, d, s2);
             const e = st[d] || [0, 0];
             e[1]++;
             if (ok) e[0]++;
@@ -23547,6 +23682,24 @@ button:disabled{opacity:.45;cursor:not-allowed}
       });
     }
   };
+  var fracValidate = (s2) => {
+    s2 = String(s2).trim();
+    if (/\//.test(s2)) return L("Enter a decimal (e.g. 0.1667): this drill asks for the decimal, not a fraction.", "Ondalık sayı gir (ör. 0,1667): bu alıştırma kesir değil ondalık ister.");
+    const t = s2.replace(",", ".").replace("−", "-");
+    if (!/^-?\d*(\.\d+)?$/.test(t) || !/\d/.test(t)) return L("Not a number.", "Sayı değil.");
+    return null;
+  };
+  function fracJudge(n, d, s2) {
+    const v = n / d;
+    const ip = Math.floor(v);
+    const trunc = Math.floor(v * 1e4) / 1e4, rnd2 = Math.round(v * 1e4) / 1e4;
+    s2 = String(s2).trim().replace(",", ".").replace("−", "-");
+    const x = s2.includes(".") ? Number(s2) : Number(`${ip}.${s2}`);
+    if (!Number.isFinite(x)) return false;
+    const dp = s2.includes(".") ? s2.split(".")[1].length : s2.length;
+    const x4c = Math.trunc(x * 1e4 + 1e-9) / 1e4, x4r = Math.round(x * 1e4) / 1e4;
+    return Math.abs(x - v) < 1e-12 || dp >= 4 && (Math.abs(x4c - trunc) < 5e-6 || Math.abs(x4r - rnd2) < 5e-6) || Math.abs(x - trunc) < 5e-6 || Math.abs(x - rnd2) < 5e-6;
+  }
   var SHP = ["circle", "square", "triangle", "diamond"];
   var SHN = { circle: ["circle", "daire"], square: ["square", "kare"], triangle: ["triangle", "üçgen"], diamond: ["diamond", "karo"] };
   var SHC = { circle: "#4ea3ff", square: "#2fbf71", triangle: "#f2a93b", diamond: "#a98bff" };
@@ -26446,503 +26599,6 @@ ${ctx2}`;
   // src/main.js
   init_tex();
 
-  // src/workspace.js
-  var D6;
-  function initWorkspace(deps2) {
-    D6 = deps2;
-  }
-  var DAY2 = 864e5;
-  var EST_MIN = { "betting-board": 15, "trading-game": 8, "multitasking": 4, "futures-basis": 10, "options-mm": 10, "etf-mm": 10, "prediction-mm": 10, "skyline": 8, "mystery-figure": 8, "hidden-rules": 6, "inductive": 12, "fermi-questions": 10, "fermi-est": 8, "event-contracts": 7, "higher-lower": 8 };
-  var SKILLS = {
-    market: [["Pricing & fair value", "Fiyatlama & adil değer"], ["Expected value", "Beklenen değer"], ["Position sizing", "Pozisyon boyutu"], ["Mental P&L", "Zihinsel K/Z"]],
-    cognitive: [["Attention", "Dikkat"], ["Working memory", "Çalışan bellek"], ["Speed under pressure", "Baskı altında hız"], ["Flexibility", "Esneklik"]],
-    numerical: [["Mental arithmetic", "Zihinden aritmetik"], ["Number sense", "Sayı hissi"], ["Speed & accuracy", "Hız & isabet"]],
-    prob: [["Probability", "Olasılık"], ["Bayes", "Bayes"], ["Combinatorics", "Kombinatorik"]],
-    estimation: [["Decomposition", "Parçalama"], ["Orders of magnitude", "Büyüklük mertebesi"]],
-    trading: [["Desk knowledge", "Masa bilgisi"], ["Arbitrage", "Arbitraj"], ["Hedging", "Hedge"], ["Interview narration", "Mülakat anlatımı"]]
-  };
-  var modName = (id) => LL(D6.MODULES.find((m) => m.id === id)?.name || [id, id]);
-  var allHist = () => D6.GAMES.flatMap((g) => history(g.id).map((r) => ({ ...r, g })));
-  function gameStats(g) {
-    const hst = history(g.id);
-    const v = hst.map((r) => r.score).filter((x) => isFinite(x));
-    const n = v.length;
-    const avg2 = n ? v.reduce((a, b) => a + b, 0) / n : null;
-    const best = D6.bestOf(g, hst);
-    const accs = hst.map((r) => r.acc).filter((x) => isFinite(x));
-    const rts = hst.map((r) => r.rt).filter((x) => isFinite(x));
-    const last = hst.at(-1)?.t || null;
-    const mn = Math.min(...v), mx = Math.max(...v);
-    const norm3 = (x) => mx === mn ? 0.5 : g.lowerBetter ? (mx - x) / (mx - mn) : (x - mn) / (mx - mn);
-    const recent = v.slice(-5), prev = v.slice(-10, -5);
-    const ra = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : null;
-    const pa = prev.length ? prev.reduce((a, b) => a + b, 0) / prev.length : null;
-    let trend = null;
-    if (ra != null && pa != null && pa !== 0) trend = (ra - pa) / Math.abs(pa) * (g.lowerBetter ? -1 : 1);
-    const form = n >= 3 ? v.slice(-3).map(norm3).reduce((a, b) => a + b, 0) / 3 : null;
-    const interval = n === 0 ? 0 : form == null ? 1 : form < 0.4 ? 1 : form < 0.7 ? 3 : 7;
-    const next = last ? last + interval * DAY2 : Date.now();
-    return { n, avg: avg2, best, acc: accs.length ? accs.reduce((a, b) => a + b, 0) / accs.length : null, rt: rts.length ? rts.reduce((a, b) => a + b, 0) / rts.length : null, last, trend, form, next, spark: v.slice(-12), dur: hst.filter((r) => r.dur).map((r) => r.dur) };
-  }
-  function mini(vals) {
-    const ns = "http://www.w3.org/2000/svg";
-    const s2 = document.createElementNS(ns, "svg");
-    s2.setAttribute("class", "mini");
-    s2.setAttribute("viewBox", "0 0 64 14");
-    if (vals.length < 2) return s2;
-    const mn = Math.min(...vals), mx = Math.max(...vals) || 1, sp = mx - mn || 1;
-    const p = document.createElementNS(ns, "polyline");
-    p.setAttribute("points", vals.map((v, i) => `${i * 62 / (vals.length - 1) + 1},${13 - (v - mn) / sp * 12}`).join(" "));
-    s2.appendChild(p);
-    return s2;
-  }
-  var ago = (t) => {
-    if (!t) return "–";
-    const d = (Date.now() - t) / DAY2;
-    return d < 1 / 24 ? L("now", "şimdi") : d < 1 ? Math.round(d * 24) + L("h", "s") : Math.round(d) + L("d", "g");
-  };
-  var dueTxt = (t, n) => !n ? L("new", "yeni") : t <= Date.now() ? L("due", "şimdi") : Math.ceil((t - Date.now()) / DAY2) + L("d", "g");
-  var filter = "all";
-  var sortK = "name";
-  var sortDir = 1;
-  var selId = null;
-  var query = "";
-  function workspace() {
-    const lay = store.get("ws.layout", { L: true, R: true, B: true, lw: 200, rw: 340, bh: 170 });
-    const ws = h("div.ws" + (lay.L ? "" : ".noL") + (lay.R ? "" : ".noR") + (lay.B ? "" : ".noB"));
-    ws.style.setProperty("--lw", lay.L ? lay.lw + "px" : "0px");
-    ws.style.setProperty("--rw", lay.R ? lay.rw + "px" : "0px");
-    ws.style.setProperty("--bh", lay.B ? lay.bh + "px" : "0px");
-    const saveLay = () => store.set("ws.layout", lay);
-    const tog = (k) => {
-      lay[k] = !lay[k];
-      saveLay();
-      D6.render();
-    };
-    const navItems = [
-      ["all", ["All games", "Tüm oyunlar"], D6.GAMES.length],
-      ["fav", ["Favorites", "Favoriler"], favs.all().length],
-      ["recent", ["Recent games", "Son oynananlar"], null],
-      ["sep"],
-      ...D6.MODULES.map((m) => [m.id, m.name, D6.GAMES.filter((g2) => g2.mod === m.id).length]),
-      ["sep"],
-      ["#/daily", ["Daily Training", "Günlük antrenman"]],
-      ["#/mistakes", ["Mistake Review", "Hata incelemesi"], store.get("mistakes", []).length],
-      ["#/analytics", ["Performance Analytics", "Performans analizi"]],
-      ["ai:coach", ["AI Coach", "AI Koç"]],
-      ["ai:interview", ["AI Interviewer", "AI Mülakatçı"]],
-      ["#/settings", ["Settings", "Ayarlar"]],
-      ["#/cards", ["Card view", "Kart görünümü"]]
-    ];
-    const nav = h("div.nav", navItems.map(([k, n, c]) => k === "sep" ? h("div.sep") : h("a" + (filter === k ? ".on" : ""), { onclick: () => {
-      if (k.startsWith("#")) D6.go(k);
-      else if (k.startsWith("ai:")) D6.aiOpen(k.slice(3));
-      else {
-        filter = k;
-        D6.render();
-      }
-    } }, h("span", LL(n)), c != null ? h("span.c", String(c)) : null)));
-    const left = h("section.wl", h("div.wh", L("Navigator", "Gezgin"), h("span.sp"), h("button", { title: L("Collapse", "Daralt"), onclick: () => tog("L") }, "«")), nav);
-    let rows = D6.GAMES.map((g2) => ({ g: g2, st: gameStats(g2) }));
-    if (filter === "fav") rows = rows.filter((r) => favs.has(r.g.id));
-    else if (filter === "recent") rows = rows.filter((r) => r.st.last).sort((a, b) => b.st.last - a.st.last).slice(0, 12);
-    else if (filter !== "all") rows = rows.filter((r) => r.g.mod === filter);
-    if (query) rows = rows.filter((r) => (LL(r.g.name) + " " + r.g.name.join(" ")).toLowerCase().includes(query.toLowerCase()));
-    const COLS2 = [["fav", "★"], ["name", L("Game", "Oyun")], ["cat", L("Category", "Kategori")], ["diff", L("Difficulty", "Zorluk")], ["dur", L("Duration", "Süre")], ["n", L("Attempts", "Deneme")], ["best", L("Best", "En iyi")], ["avg", L("Average", "Ortalama")], ["acc", L("Accuracy", "İsabet")], ["rt", L("Avg RT", "Ort. RT")], ["trend", L("Trend", "Trend")], ["last", L("Last played", "Son oynama")], ["next", L("Next review", "Sonraki tekrar")], ["go", ""]];
-    const val = (r, k) => ({ fav: favs.has(r.g.id) ? 0 : 1, name: LL(r.g.name), cat: modName(r.g.mod), diff: D6.cfgOf(r.g).preset || "", dur: EST_MIN[r.g.id] || 3, n: r.st.n, best: r.st.best ?? -1e9, avg: r.st.avg ?? -1e9, acc: r.st.acc ?? -1, rt: r.st.rt ?? 1e9, trend: r.st.trend ?? -1e9, last: r.st.last || 0, next: r.st.n ? r.st.next : 0 })[k];
-    if (sortK !== "go") rows.sort((a, b) => {
-      const x = val(a, sortK), y = val(b, sortK);
-      return (x > y ? 1 : x < y ? -1 : 0) * sortDir;
-    });
-    if (!selId || !rows.some((r) => r.g.id === selId)) selId = rows[0]?.g.id || null;
-    const PL = { easy: L("Easy", "Kolay"), medium: L("Medium", "Orta"), hard: L("Hard", "Zor"), custom: L("Custom", "Özel") };
-    const tb = h("tbody", rows.map((r) => {
-      const st = r.st;
-      const tr = h(
-        "tr" + (r.g.id === selId ? ".sel" : ""),
-        { onclick: () => {
-          selId = r.g.id;
-          D6.render();
-        }, ondblclick: () => D6.play(r.g, D6.cfgOf(r.g)) },
-        h("td", h("span.star" + (favs.has(r.g.id) ? ".on" : ""), { onclick: (e) => {
-          e.stopPropagation();
-          favs.toggle(r.g.id);
-          D6.render();
-        } }, "★")),
-        h("td.nm", LL(r.g.name)),
-        h("td", { style: { fontFamily: "var(--sans)", color: "var(--dim)" } }, modName(r.g.mod)),
-        h("td", PL[D6.cfgOf(r.g).preset] || "–"),
-        h("td", "~" + (EST_MIN[r.g.id] || 3) + L("m", "dk")),
-        h("td", String(st.n)),
-        h("td.warn", D6.fmtScore(r.g, st.best)),
-        h("td", D6.fmtScore(r.g, st.avg)),
-        h("td", st.acc != null ? Math.round(st.acc * 100) + "%" : "–"),
-        h("td", st.rt != null ? fmt(st.rt / 1e3, 2) + "s" : "–"),
-        h("td", st.trend != null ? h("span" + (st.trend >= 0 ? ".good" : ".bad"), (st.trend >= 0 ? "▲" : "▼") + Math.round(Math.abs(st.trend) * 100) + "%") : mini(st.spark)),
-        h("td", ago(st.last)),
-        h("td" + (st.n && st.next <= Date.now() ? ".warn" : ""), dueTxt(st.next, st.n)),
-        h("td", h("button.btn.sm.pri", { onclick: (e) => {
-          e.stopPropagation();
-          D6.play(r.g, D6.cfgOf(r.g));
-        } }, "▶"))
-      );
-      return tr;
-    }));
-    const search = h("input.inp", { placeholder: L("Search games… (Ctrl+K)", "Oyun ara… (Ctrl+K)"), value: query, style: { height: "20px", padding: "0 6px", fontSize: "11.5px", width: "200px" }, oninput: (e) => {
-      query = e.target.value;
-      const pos = e.target.selectionStart;
-      D6.render();
-      const n = document.querySelector(".ws .wh input");
-      if (n) {
-        n.focus();
-        n.setSelectionRange(pos, pos);
-      }
-    } });
-    const center = h(
-      "section.wc",
-      h(
-        "div.wh",
-        L("Watchlist", "İzleme listesi") + " · " + (filter === "all" ? L("all", "tümü") : filter === "fav" ? L("favorites", "favoriler") : filter === "recent" ? L("recent", "son") : modName(filter)),
-        h("span.c", ` (${rows.length})`),
-        h("span.sp"),
-        search,
-        h("button", { title: L("Toggle navigator", "Gezgini aç/kapa"), onclick: () => tog("L") }, "◧"),
-        h("button", { title: L("Toggle detail", "Detayı aç/kapa"), onclick: () => tog("R") }, "◨"),
-        h("button", { title: L("Toggle bottom panel", "Alt paneli aç/kapa"), onclick: () => tog("B") }, "⬓")
-      ),
-      h("table.grid2", h("thead", h("tr", COLS2.map(([k, n]) => h("th" + (sortK === k ? ".sorted" : ""), { onclick: () => {
-        if (sortK === k) sortDir = -sortDir;
-        else {
-          sortK = k;
-          sortDir = k === "name" || k === "cat" ? 1 : -1;
-        }
-        D6.render();
-      } }, n + (sortK === k ? sortDir > 0 ? " ▲" : " ▼" : ""))))), tb)
-    );
-    const g = D6.GAMES.find((x) => x.id === selId);
-    const right = h("section.wr", h("div.wh", L("Detail", "Detay"), h("span.sp"), h("button", { onclick: () => tog("R") }, "»")));
-    if (g) {
-      const st = gameStats(g);
-      const cfg = D6.cfgOf(g);
-      const hst = history(g.id);
-      const rec = !st.n ? L("Not played yet: start on Easy or Medium to set a baseline.", "Henüz oynanmadı: temel seviye için Kolay ya da Orta ile başla.") : st.trend != null && st.trend < -0.05 ? L("Declining: replay on the same settings and read the strategy notes.", "Düşüşte: aynı ayarlarla tekrar oyna ve strateji notlarını oku.") : st.form != null && st.form > 0.75 ? L("Strong form: move up a difficulty level.", "Form iyi: bir zorluk seviyesi yükselt.") : L("Keep a steady rhythm: one session per review cycle.", "Düzenli ritim: her tekrar döngüsünde bir oturum.");
-      right.appendChild(h(
-        "div.dt",
-        h("h2", LL(g.name)),
-        h("div.dimc", LL(g.blurb)),
-        h("div", { style: { margin: "6px 0" } }, (SKILLS[g.mod] || []).map((s2) => h("span.tag", LL(s2)))),
-        h(
-          "div.kv",
-          h("span", L("Category", "Kategori")),
-          h("span", modName(g.mod)),
-          h("span", L("Difficulty", "Zorluk")),
-          h("span", PL[cfg.preset] || "–"),
-          h("span", L("Scoring", "Puanlama")),
-          h("span", LL(g.scoreLabel || ["Score", "Puan"])),
-          h("span", L("Settings", "Ayarlar")),
-          h("span", { style: { whiteSpace: "normal", fontSize: "11px" } }, (g.settings || []).filter((s2) => !s2.show || s2.show(cfg)).map((s2) => `${LL(s2.l)}: ${Array.isArray(cfg[s2.k]) ? cfg[s2.k].join("/") : cfg[s2.k]}`).join(" · ")),
-          h("span", L("Sessions", "Oturum")),
-          h("span", String(st.n)),
-          h("span", L("Best / avg", "En iyi / ort.")),
-          h("span", `${D6.fmtScore(g, st.best)} / ${D6.fmtScore(g, st.avg)}`)
-        ),
-        h("div", { style: { margin: "6px 0" } }, mini(st.spark)),
-        hst.length ? table([L("When", "Ne zaman"), L("Score", "Puan"), L("Set", "Ayar")], hst.slice(-5).reverse().map((r) => [ago(r.t), D6.fmtScore(g, r.score), r.tag || ""])) : null,
-        h("div.note", { style: { margin: "6px 0" } }, h("b", L("Recommended: ", "Öneri: ")), rec),
-        h("div.row", btn(L("Start ▶", "Başla ▶"), () => D6.play(g, cfg), "pri"), btn(L("Settings & rules", "Ayarlar & kurallar"), () => D6.go("#/g/" + g.id), "sm"), btn(L("Ask AI", "AI'a sor"), () => D6.aiOpen("coach"), "sm"))
-      ));
-    }
-    const bt = store.get("ws.btab", "recent");
-    const bottom = h("section.wb", h("div.wh", ...[["recent", L("Recent sessions", "Son oturumlar")], ["activity", L("Activity", "Aktivite")], ["recs", L("Recommendations", "Öneriler")]].map(([k, n]) => h("button", { style: { color: bt === k ? "var(--acc)" : "" }, onclick: () => {
-      store.set("ws.btab", k);
-      D6.render();
-    } }, n)), h("span.sp"), h("button", { onclick: () => tog("B") }, "▾")));
-    const all = allHist().sort((a, b) => b.t - a.t);
-    if (bt === "recent") bottom.appendChild(all.length ? h("table.grid2", h("tbody", all.slice(0, 20).map((r) => h("tr", { onclick: () => {
-      selId = r.g.id;
-      D6.render();
-    } }, h("td.nm", LL(r.g.name)), h("td", ago(r.t)), h("td", D6.fmtScore(r.g, r.score)), h("td", r.tag || ""), h("td", r.dur ? fmt(r.dur / 6e4, 1) + L("m", "dk") : ""))))) : h("div.note", { style: { padding: "8px" } }, L("No sessions yet.", "Henüz oturum yok.")));
-    else if (bt === "activity") {
-      const days2 = 60;
-      const cnt = Array(days2).fill(0);
-      const now3 = Date.now();
-      for (const r of all) {
-        const d = Math.floor((now3 - r.t) / DAY2);
-        if (d < days2) cnt[days2 - 1 - d]++;
-      }
-      const mx = Math.max(1, ...cnt);
-      bottom.appendChild(h("div", { style: { padding: "8px" } }, h("div.bars", cnt.map((c) => h("div", { title: String(c), style: { height: 100 * c / mx + "%" } }))), h("div.note", L(`Sessions per day, last ${days2} days · total ${all.length}`, `Gün başı oturum, son ${days2} gün · toplam ${all.length}`))));
-    } else bottom.appendChild(h("div", { style: { padding: "8px" } }, plan(15).map((p) => h("div", { style: { fontSize: "12px", margin: "2px 0" } }, h("b", LL(p.g.name)), " — ", h("span.dimc", p.why)))));
-    ws.append(left, center, right, bottom);
-    const mk = (side) => {
-      const sp = h("div.splitter", { style: side === "L" ? { left: 0, top: 0, bottom: 0, width: "4px", cursor: "col-resize" } : side === "R" ? { left: 0, top: 0, bottom: 0, width: "4px", cursor: "col-resize" } : { left: 0, right: 0, top: 0, height: "4px", cursor: "row-resize" } });
-      sp.onpointerdown = (e) => {
-        e.preventDefault();
-        const x0 = e.clientX, y0 = e.clientY, w0 = lay.lw, r0 = lay.rw, b0 = lay.bh;
-        const mv = (ev) => {
-          if (side === "L") {
-            lay.lw = Math.max(140, Math.min(360, w0 + ev.clientX - x0));
-            ws.style.setProperty("--lw", lay.lw + "px");
-          } else if (side === "R") {
-            lay.rw = Math.max(240, Math.min(620, r0 - (ev.clientX - x0)));
-            ws.style.setProperty("--rw", lay.rw + "px");
-          } else {
-            lay.bh = Math.max(80, Math.min(500, b0 - (ev.clientY - y0)));
-            ws.style.setProperty("--bh", lay.bh + "px");
-          }
-        };
-        const up = () => {
-          window.removeEventListener("pointermove", mv);
-          window.removeEventListener("pointerup", up);
-          saveLay();
-        };
-        window.addEventListener("pointermove", mv);
-        window.addEventListener("pointerup", up);
-      };
-      return sp;
-    };
-    center.appendChild(Object.assign(mk("L"), {}));
-    right.appendChild(mk("R"));
-    bottom.appendChild(mk("B"));
-    center.querySelector(".splitter").style.left = "0";
-    ws.tabIndex = 0;
-    ws.addEventListener("keydown", (e) => {
-      if (e.target.tagName === "INPUT") return;
-      const i = rows.findIndex((r) => r.g.id === selId);
-      if (e.key === "ArrowDown" && i < rows.length - 1) {
-        selId = rows[i + 1].g.id;
-        D6.render();
-      } else if (e.key === "ArrowUp" && i > 0) {
-        selId = rows[i - 1].g.id;
-        D6.render();
-      } else if (e.key === "Enter" && g) D6.play(g, D6.cfgOf(g));
-      else if (e.key.toLowerCase() === "f" && g) {
-        favs.toggle(g.id);
-        D6.render();
-      }
-    });
-    setTimeout(() => {
-      if (!document.activeElement || document.activeElement === document.body) ws.focus({ preventScroll: true });
-    }, 0);
-    return ws;
-  }
-  function plan(minutes) {
-    const st = D6.GAMES.map((g) => ({ g, s: gameStats(g) }));
-    const out = [];
-    let left = minutes;
-    const used = /* @__PURE__ */ new Set();
-    const take = (arr, why2) => {
-      for (const x of arr) {
-        if (left <= 0) return;
-        if (used.has(x.g.id)) continue;
-        const m = Math.min(EST_MIN[x.g.id] || 3, Math.max(2, left));
-        out.push({ g: x.g, min: m, why: why2(x) });
-        used.add(x.g.id);
-        left -= m;
-      }
-    };
-    take(st.filter((x) => x.s.trend != null && x.s.trend < -0.05).sort((a, b) => a.s.trend - b.s.trend), (x) => L(`declining ${Math.round(x.s.trend * 100)}% over the last 5 sessions`, `son 5 oturumda %${Math.round(-x.s.trend * 100)} düşüş`));
-    const mist = store.get("mistakes", []);
-    const mc = {};
-    mist.slice(-200).forEach((m) => mc[m.g] = (mc[m.g] || 0) + 1);
-    take(st.filter((x) => mc[x.g.id]).sort((a, b) => mc[b.g.id] - mc[a.g.id]), (x) => L(`${mc[x.g.id]} recent mistakes to revisit`, `tekrar edilecek ${mc[x.g.id]} yeni hata`));
-    take(st.filter((x) => x.s.n && x.s.next <= Date.now()).sort((a, b) => a.s.next - b.s.next), () => L("due for spaced review", "aralıklı tekrar zamanı geldi"));
-    take(st.filter((x) => x.s.form != null && x.s.form < 0.5).sort((a, b) => a.s.form - b.s.form), (x) => L(`weak recent form (${Math.round(x.s.form * 100)}% of your range)`, `son form zayıf (aralığının %${Math.round(x.s.form * 100)}'i)`));
-    take(R_shuffle(st.filter((x) => !x.s.n)), () => L("not played yet: build a baseline", "henüz oynanmadı: temel seviye oluştur"));
-    take(st.slice().sort((a, b) => (a.s.last || 0) - (b.s.last || 0)), () => L("longest since last played", "en uzun süredir oynanmayan"));
-    return out;
-  }
-  function R_shuffle(a) {
-    return a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
-  }
-  function dailyPage() {
-    const w = h("div.wrap");
-    const mins = store.get("plan.min", 15);
-    const draw2 = (m) => {
-      store.set("plan.min", m);
-      clear(w);
-      w.append(
-        h("h1", L("Daily Training", "Günlük antrenman")),
-        h("div.sub", L("A personalised session built from your declining skills, recent mistakes, due reviews, weak form and unplayed games. Each item says why it was chosen.", "Düşen becerilerinden, son hatalarından, zamanı gelen tekrarlardan, zayıf formdan ve oynanmamış oyunlardan kişisel bir seans. Her maddenin neden seçildiği yazar.")),
-        h("div.row", { style: { margin: "10px 0" } }, seg([5, 10, 15, 30, 60].map((v) => ({ v, l: [v + " min", v + " dk"] })), m, draw2), h("input.inp", { type: "number", min: 3, max: 240, value: m, style: { width: "80px" }, onchange: (e) => draw2(Math.max(3, +e.target.value || 15)) }), h("span.dimc", L("custom minutes", "özel dakika")))
-      );
-      const p = plan(m);
-      w.appendChild(h(
-        "table.grid2",
-        h("thead", h("tr", h("th", "#"), h("th", L("Game", "Oyun")), h("th", L("Minutes", "Dakika")), h("th", L("Why", "Neden")), h("th", ""))),
-        h("tbody", p.map((x, i) => h("tr", h("td", String(i + 1)), h("td.nm", LL(x.g.name)), h("td", String(x.min)), h("td", { style: { fontFamily: "var(--sans)", textAlign: "left" } }, x.why), h("td", h("button.btn.sm.pri", { onclick: () => D6.play(x.g, D6.cfgOf(x.g)) }, "▶")))))
-      ));
-    };
-    draw2(mins);
-    return w;
-  }
-  function analyticsPage() {
-    const w = h("div.wrap");
-    const all = allHist();
-    const now3 = Date.now();
-    const inP = (d) => all.filter((r) => now3 - r.t < d * DAY2).length;
-    w.append(h("h1", L("Performance Analytics", "Performans analizi")), h("div.sub", L("All data stays on this device.", "Tüm veriler bu cihazda kalır.")));
-    w.appendChild(h("div.row", { style: { gap: "22px", margin: "10px 0" } }, ...[[L("Today", "Bugün"), inP(1)], [L("7 days", "7 gün"), inP(7)], [L("30 days", "30 gün"), inP(30)], [L("All time", "Tümü"), all.length], [L("Games played", "Oynanan oyun"), new Set(all.map((r) => r.g.id)).size + "/" + D6.GAMES.length], [L("Training time", "Antrenman süresi"), fmt(all.reduce((a, r) => a + (r.dur || 0), 0) / 36e5, 1) + L("h", "s")]].map(([k, v]) => h("div.stat", h("div.stat-v", String(v)), h("div.stat-l", k)))));
-    w.append(h("h2", L("Skills", "Beceriler")), skillsDashboard(D6.GAMES, D6.go));
-    const cat = D6.MODULES.map((m) => {
-      const gs = D6.GAMES.filter((g) => g.mod === m.id).map((g) => gameStats(g));
-      const f = gs.filter((s2) => s2.form != null).map((s2) => s2.form);
-      return [LL(m.name), String(gs.reduce((a, s2) => a + s2.n, 0)), f.length ? Math.round(100 * f.reduce((a, b) => a + b, 0) / f.length) + "%" : "–", String(gs.filter((s2) => s2.n).length) + "/" + gs.length];
-    });
-    w.append(h("h2", L("By category", "Kategoriye göre")), table([L("Category", "Kategori"), L("Sessions", "Oturum"), L("Recent form", "Son form"), L("Games tried", "Denenen oyun")], cat, "nums"));
-    const st = D6.GAMES.map((g) => ({ g, s: gameStats(g) })).filter((x) => x.s.n);
-    const weak = st.filter((x) => x.s.form != null).sort((a, b) => a.s.form - b.s.form).slice(0, 8), up = st.filter((x) => x.s.trend > 0.05).sort((a, b) => b.s.trend - a.s.trend), down = st.filter((x) => x.s.trend < -0.05).sort((a, b) => a.s.trend - b.s.trend);
-    const slow = st.filter((x) => x.s.rt != null && x.s.acc != null && x.s.acc > 0.8).sort((a, b) => b.s.rt - a.s.rt).slice(0, 5);
-    w.append(
-      h("h2", L("Weakness ranking", "Zayıflık sıralaması")),
-      weak.length ? table([L("Game", "Oyun"), L("Recent form (0–100% of your own range)", "Son form (kendi aralığının %0–100'ü)"), L("Sessions", "Oturum")], weak.map((x) => [LL(x.g.name), Math.round(x.s.form * 100) + "%", String(x.s.n)]), "nums") : h("div.note", L("Needs at least 3 sessions per game.", "Oyun başına en az 3 oturum gerekir.")),
-      h("div.lobby", { style: { marginTop: "10px" } }, h("div", h("h3.good", L("Improving", "Gelişen")), up.length ? table(null, up.map((x) => [LL(x.g.name), "▲" + Math.round(x.s.trend * 100) + "%"])) : h("div.note", "–")), h("div", h("h3.bad", L("Deteriorating", "Gerileyen")), down.length ? table(null, down.map((x) => [LL(x.g.name), "▼" + Math.round(-x.s.trend * 100) + "%"])) : h("div.note", "–"))),
-      h("h3", L("Correct but slow", "Doğru ama yavaş")),
-      slow.length ? table(null, slow.map((x) => [LL(x.g.name), fmt(x.s.rt / 1e3, 2) + "s", Math.round(x.s.acc * 100) + "%"])) : h("div.note", L("Recorded for games that report response times.", "Tepki süresi raporlayan oyunlar için kaydedilir."))
-    );
-    w.append(h("h2", L("By game", "Oyuna göre")), table([L("Game", "Oyun"), L("Sessions", "Oturum"), L("Best", "En iyi"), L("Average", "Ortalama"), L("Trend", "Trend"), L("Last", "Son")], st.sort((a, b) => b.s.n - a.s.n).map((x) => [LL(x.g.name), String(x.s.n), D6.fmtScore(x.g, x.s.best), D6.fmtScore(x.g, x.s.avg), x.s.trend != null ? (x.s.trend >= 0 ? "▲" : "▼") + Math.round(Math.abs(x.s.trend) * 100) + "%" : "–", ago(x.s.last)]), "nums"));
-    const mist = store.get("mistakes", []);
-    if (mist.length) {
-      const c = {};
-      mist.forEach((m) => c[m.g] = (c[m.g] || 0) + 1);
-      w.append(h("h2", L("Error heatmap (mistakes by game)", "Hata ısı haritası (oyuna göre hata)")), h("div.chips", Object.entries(c).sort((a, b) => b[1] - a[1]).map(([gid, n]) => {
-        const g = D6.GAMES.find((x) => x.id === gid);
-        const a = Math.min(1, n / 20);
-        return h("span.chip", { style: { background: `rgba(255,82,99,${0.1 + a * 0.6})`, color: "var(--tx)" } }, `${g ? LL(g.name) : gid} ${n}`);
-      })));
-    }
-    return w;
-  }
-  var SCHEMA = 2;
-  function snapshot() {
-    const data = {};
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k.startsWith("tdk.") && !k.startsWith("tdk.ai.key")) data[k] = localStorage.getItem(k);
-    }
-    return { app: "spread-desk", schema: SCHEMA, at: (/* @__PURE__ */ new Date()).toISOString(), data };
-  }
-  function integrity() {
-    let sessions = 0, bad = 0, dups = 0;
-    for (const g of D6.GAMES) {
-      const hst = history(g.id);
-      const seen = /* @__PURE__ */ new Set();
-      for (const r of hst) {
-        sessions++;
-        if (!isFinite(r.t)) bad++;
-        const k = r.t + "|" + r.score;
-        if (seen.has(k)) dups++;
-        seen.add(k);
-      }
-    }
-    return { sessions, bad, dups };
-  }
-  function dataTools() {
-    const msg = h("div.note");
-    const exp = () => {
-      const blob = new Blob([JSON.stringify(snapshot(), null, 1)], { type: "application/json" });
-      const a = h("a", { href: URL.createObjectURL(blob), download: `TraderMathGames-backup-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json` });
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      msg.textContent = L("Backup exported (API key excluded).", "Yedek dışa aktarıldı (API anahtarı hariç).");
-    };
-    const auto = () => {
-      store.set("autobackup", snapshot());
-      msg.textContent = L("Local restore point saved.", "Yerel geri yükleme noktası kaydedildi.");
-    };
-    const file = h("input", { type: "file", accept: ".json,application/json", style: { display: "none" }, onchange: (e) => {
-      const f = e.target.files[0];
-      if (!f) return;
-      const fr = new FileReader();
-      fr.onload = () => {
-        try {
-          const r = importData(JSON.parse(fr.result));
-          msg.textContent = L(`Imported: ${r.added} sessions added, ${r.skipped} duplicates skipped, ${r.keys} settings.`, `İçe aktarıldı: ${r.added} oturum eklendi, ${r.skipped} tekrar atlandı, ${r.keys} ayar.`);
-        } catch (er) {
-          msg.textContent = "⚠ " + er.message;
-        }
-      };
-      fr.readAsText(f);
-    } });
-    const chk = () => {
-      const r = integrity();
-      msg.textContent = L(`Integrity: ${r.sessions} sessions, ${r.bad} invalid, ${r.dups} duplicates.`, `Bütünlük: ${r.sessions} oturum, ${r.bad} geçersiz, ${r.dups} tekrar.`);
-    };
-    const dedupe = () => {
-      let n = 0;
-      for (const g of D6.GAMES) {
-        const hst = history(g.id);
-        const seen = /* @__PURE__ */ new Set();
-        const keep = hst.filter((r) => {
-          const k = r.t + "|" + r.score;
-          if (seen.has(k)) {
-            n++;
-            return false;
-          }
-          seen.add(k);
-          return isFinite(r.t);
-        });
-        store.set("hist." + g.id, keep);
-      }
-      msg.textContent = L(`Removed ${n} duplicates.`, `${n} tekrar kaldırıldı.`);
-    };
-    const restoreAuto = () => {
-      const s2 = store.get("autobackup", null);
-      if (!s2) {
-        msg.textContent = L("No restore point yet.", "Henüz geri yükleme noktası yok.");
-        return;
-      }
-      const r = importData(s2);
-      msg.textContent = L(`Restore point merged: ${r.added} sessions added.`, `Geri yükleme noktası birleştirildi: ${r.added} oturum eklendi.`);
-    };
-    return h("div", h("div.row", btn(L("Export backup", "Yedeği dışa aktar"), exp, "sm pri"), btn(L("Import / restore", "İçe aktar / geri yükle"), () => file.click(), "sm"), btn(L("Save restore point", "Geri yükleme noktası kaydet"), auto, "sm"), btn(L("Restore point", "Geri yükleme noktası"), restoreAuto, "sm"), btn(L("Integrity check", "Bütünlük kontrolü"), chk, "sm"), btn(L("Remove duplicates", "Tekrarları kaldır"), dedupe, "sm")), file, msg);
-  }
-  function importData(snap) {
-    if (!snap || snap.app !== "spread-desk" || typeof snap.data !== "object") throw new Error(L("Not a Trader Math Games backup.", "Trader Math Games yedeği değil."));
-    let added = 0, skipped = 0, keys = 0;
-    for (const [k, v] of Object.entries(snap.data)) {
-      if (k.startsWith("tdk.ai.key")) continue;
-      if (k.startsWith("tdk.hist.")) {
-        const cur = JSON.parse(localStorage.getItem(k) || "[]");
-        const seen = new Set(cur.map((r) => r.t + "|" + r.score));
-        for (const r of JSON.parse(v)) {
-          const kk = r.t + "|" + r.score;
-          if (seen.has(kk)) {
-            skipped++;
-            continue;
-          }
-          seen.add(kk);
-          cur.push(r);
-          added++;
-        }
-        cur.sort((a, b) => a.t - b.t);
-        localStorage.setItem(k, JSON.stringify(cur));
-      } else if (k === "tdk.mistakes") {
-        const cur = JSON.parse(localStorage.getItem(k) || "[]");
-        const seen = new Set(cur.map((m) => m.t + m.q));
-        for (const m of JSON.parse(v)) if (!seen.has(m.t + m.q)) cur.push(m);
-        localStorage.setItem(k, JSON.stringify(cur.slice(-500)));
-      } else {
-        if (localStorage.getItem(k) == null) {
-          localStorage.setItem(k, v);
-          keys++;
-        }
-      }
-    }
-    return { added, skipped, keys };
-  }
-  function migrate() {
-    const v = store.get("schema", 1);
-    if (v < 2) {
-      try {
-        store.set("autobackup", snapshot());
-      } catch {
-      }
-      store.set("schema", 2);
-    }
-  }
-
   // src/keys.js
   init_tex();
   var ACTIONS = {
@@ -27170,6 +26826,606 @@ ${ctx2}`;
     return wrap2;
   }
 
+  // src/workspace.js
+  var D6;
+  function initWorkspace(deps2) {
+    D6 = deps2;
+  }
+  var DAY2 = 864e5;
+  var EST_MIN = { "betting-board": 15, "trading-game": 8, "multitasking": 4, "futures-basis": 10, "options-mm": 10, "etf-mm": 10, "prediction-mm": 10, "skyline": 8, "mystery-figure": 8, "hidden-rules": 6, "inductive": 12, "fermi-questions": 10, "fermi-est": 8, "event-contracts": 7, "higher-lower": 8 };
+  var SKILLS = {
+    market: [["Pricing & fair value", "Fiyatlama & adil değer"], ["Expected value", "Beklenen değer"], ["Position sizing", "Pozisyon boyutu"], ["Mental P&L", "Zihinsel K/Z"]],
+    cognitive: [["Attention", "Dikkat"], ["Working memory", "Çalışan bellek"], ["Speed under pressure", "Baskı altında hız"], ["Flexibility", "Esneklik"]],
+    numerical: [["Mental arithmetic", "Zihinden aritmetik"], ["Number sense", "Sayı hissi"], ["Speed & accuracy", "Hız & isabet"]],
+    prob: [["Probability", "Olasılık"], ["Bayes", "Bayes"], ["Combinatorics", "Kombinatorik"]],
+    estimation: [["Decomposition", "Parçalama"], ["Orders of magnitude", "Büyüklük mertebesi"]],
+    trading: [["Desk knowledge", "Masa bilgisi"], ["Arbitrage", "Arbitraj"], ["Hedging", "Hedge"], ["Interview narration", "Mülakat anlatımı"]]
+  };
+  var modName = (id) => LL(D6.MODULES.find((m) => m.id === id)?.name || [id, id]);
+  var allHist = () => D6.GAMES.flatMap((g) => history(g.id).map((r) => ({ ...r, g })));
+  function gameStats(g) {
+    const hst = history(g.id);
+    const v = hst.map((r) => r.score).filter((x) => isFinite(x));
+    const n = v.length;
+    const avg2 = n ? v.reduce((a, b) => a + b, 0) / n : null;
+    const best = D6.bestOf(g, hst);
+    const accs = hst.map((r) => r.acc).filter((x) => isFinite(x));
+    const rts = hst.map((r) => r.rt).filter((x) => isFinite(x));
+    const last = hst.at(-1)?.t || null;
+    const mn = Math.min(...v), mx = Math.max(...v);
+    const norm3 = (x) => mx === mn ? 0.5 : g.lowerBetter ? (mx - x) / (mx - mn) : (x - mn) / (mx - mn);
+    const recent = v.slice(-5), prev = v.slice(-10, -5);
+    const ra = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : null;
+    const pa = prev.length ? prev.reduce((a, b) => a + b, 0) / prev.length : null;
+    let trend = null;
+    if (ra != null && pa != null && pa !== 0) trend = (ra - pa) / Math.abs(pa) * (g.lowerBetter ? -1 : 1);
+    const form = n >= 3 ? v.slice(-3).map(norm3).reduce((a, b) => a + b, 0) / 3 : null;
+    const interval = n === 0 ? 0 : form == null ? 1 : form < 0.4 ? 1 : form < 0.7 ? 3 : 7;
+    const next = last ? last + interval * DAY2 : Date.now();
+    return { n, avg: avg2, best, acc: accs.length ? accs.reduce((a, b) => a + b, 0) / accs.length : null, rt: rts.length ? rts.reduce((a, b) => a + b, 0) / rts.length : null, last, trend, form, next, spark: v.slice(-12), dur: hst.filter((r) => r.dur).map((r) => r.dur) };
+  }
+  function mini(vals) {
+    const ns = "http://www.w3.org/2000/svg";
+    const s2 = document.createElementNS(ns, "svg");
+    s2.setAttribute("class", "mini");
+    s2.setAttribute("viewBox", "0 0 64 14");
+    if (vals.length < 2) return s2;
+    const mn = Math.min(...vals), mx = Math.max(...vals) || 1, sp = mx - mn || 1;
+    const p = document.createElementNS(ns, "polyline");
+    p.setAttribute("points", vals.map((v, i) => `${i * 62 / (vals.length - 1) + 1},${13 - (v - mn) / sp * 12}`).join(" "));
+    s2.appendChild(p);
+    return s2;
+  }
+  var ago = (t) => {
+    if (!t) return "–";
+    const d = (Date.now() - t) / DAY2;
+    return d < 1 / 24 ? L("now", "şimdi") : d < 1 ? Math.round(d * 24) + L("h", "s") : Math.round(d) + L("d", "g");
+  };
+  var dueTxt = (t, n) => !n ? L("new", "yeni") : t <= Date.now() ? L("due", "şimdi") : Math.ceil((t - Date.now()) / DAY2) + L("d", "g");
+  var filter = "all";
+  var sortK = "name";
+  var sortDir = 1;
+  var selId = null;
+  var query = "";
+  function workspace() {
+    const lay = store.get("ws.layout", { L: true, R: true, B: true, lw: 200, rw: 340, bh: 170 });
+    const ws = h("div.ws" + (lay.L ? "" : ".noL") + (lay.R ? "" : ".noR") + (lay.B ? "" : ".noB"));
+    ws.style.setProperty("--lw", lay.L ? lay.lw + "px" : "0px");
+    ws.style.setProperty("--rw", lay.R ? lay.rw + "px" : "0px");
+    ws.style.setProperty("--bh", lay.B ? lay.bh + "px" : "0px");
+    const saveLay = () => store.set("ws.layout", lay);
+    const tog = (k) => {
+      lay[k] = !lay[k];
+      saveLay();
+      D6.render();
+    };
+    const navItems = [
+      ["all", ["All games", "Tüm oyunlar"], D6.GAMES.length],
+      ["fav", ["Favorites", "Favoriler"], favs.all().length],
+      ["recent", ["Recent games", "Son oynananlar"], null],
+      ["sep"],
+      ...D6.MODULES.map((m) => [m.id, m.name, D6.GAMES.filter((g2) => g2.mod === m.id).length]),
+      ["sep"],
+      ["#/daily", ["Daily Training", "Günlük antrenman"]],
+      ["#/mistakes", ["Mistake Review", "Hata incelemesi"], store.get("mistakes", []).length],
+      ["#/analytics", ["Performance Analytics", "Performans analizi"]],
+      ["ai:coach", ["AI Coach", "AI Koç"]],
+      ["ai:interview", ["AI Interviewer", "AI Mülakatçı"]],
+      ["#/settings", ["Settings", "Ayarlar"]],
+      ["#/cards", ["Card view", "Kart görünümü"]]
+    ];
+    const nav = h("div.nav", navItems.map(([k, n, c]) => k === "sep" ? h("div.sep") : h("a" + (filter === k ? ".on" : ""), { onclick: () => {
+      if (k.startsWith("#")) D6.go(k);
+      else if (k.startsWith("ai:")) D6.aiOpen(k.slice(3));
+      else {
+        filter = k;
+        D6.render();
+      }
+    } }, h("span", LL(n)), c != null ? h("span.c", String(c)) : null)));
+    const left = h("section.wl", h("div.wh", L("Navigator", "Gezgin"), h("span.sp"), h("button", { title: L("Collapse", "Daralt"), onclick: () => tog("L") }, "«")), nav);
+    let rows = D6.GAMES.map((g2) => ({ g: g2, st: gameStats(g2) }));
+    if (filter === "fav") rows = rows.filter((r) => favs.has(r.g.id));
+    else if (filter === "recent") rows = rows.filter((r) => r.st.last).sort((a, b) => b.st.last - a.st.last).slice(0, 12);
+    else if (filter !== "all") rows = rows.filter((r) => r.g.mod === filter);
+    if (query) rows = rows.filter((r) => (LL(r.g.name) + " " + r.g.name.join(" ")).toLowerCase().includes(query.toLowerCase()));
+    const COLS2 = [["fav", "★"], ["name", L("Game", "Oyun")], ["cat", L("Category", "Kategori")], ["diff", L("Difficulty", "Zorluk")], ["dur", L("Duration", "Süre")], ["n", L("Attempts", "Deneme")], ["best", L("Best", "En iyi")], ["avg", L("Average", "Ortalama")], ["acc", L("Accuracy", "İsabet")], ["rt", L("Avg RT", "Ort. RT")], ["trend", L("Trend", "Trend")], ["last", L("Last played", "Son oynama")], ["next", L("Next review", "Sonraki tekrar")], ["go", ""]];
+    const val = (r, k) => ({ fav: favs.has(r.g.id) ? 0 : 1, name: LL(r.g.name), cat: modName(r.g.mod), diff: D6.cfgOf(r.g).preset || "", dur: EST_MIN[r.g.id] || 3, n: r.st.n, best: r.st.best ?? -1e9, avg: r.st.avg ?? -1e9, acc: r.st.acc ?? -1, rt: r.st.rt ?? 1e9, trend: r.st.trend ?? -1e9, last: r.st.last || 0, next: r.st.n ? r.st.next : 0 })[k];
+    if (sortK !== "go") rows.sort((a, b) => {
+      const x = val(a, sortK), y = val(b, sortK);
+      return (x > y ? 1 : x < y ? -1 : 0) * sortDir;
+    });
+    if (!selId || !rows.some((r) => r.g.id === selId)) selId = rows[0]?.g.id || null;
+    const PL = { easy: L("Easy", "Kolay"), medium: L("Medium", "Orta"), hard: L("Hard", "Zor"), custom: L("Custom", "Özel") };
+    const tb = h("tbody", rows.map((r) => {
+      const st = r.st;
+      const tr = h(
+        "tr" + (r.g.id === selId ? ".sel" : ""),
+        { onclick: () => {
+          selId = r.g.id;
+          D6.render();
+        }, ondblclick: () => D6.play(r.g, D6.cfgOf(r.g)) },
+        h("td", h("span.star" + (favs.has(r.g.id) ? ".on" : ""), { onclick: (e) => {
+          e.stopPropagation();
+          favs.toggle(r.g.id);
+          D6.render();
+        } }, "★")),
+        h("td.nm", LL(r.g.name)),
+        h("td", { style: { fontFamily: "var(--sans)", color: "var(--dim)" } }, modName(r.g.mod)),
+        h("td", PL[D6.cfgOf(r.g).preset] || "–"),
+        h("td", "~" + (EST_MIN[r.g.id] || 3) + L("m", "dk")),
+        h("td", String(st.n)),
+        h("td.warn", D6.fmtScore(r.g, st.best)),
+        h("td", D6.fmtScore(r.g, st.avg)),
+        h("td", st.acc != null ? Math.round(st.acc * 100) + "%" : "–"),
+        h("td", st.rt != null ? fmt(st.rt / 1e3, 2) + "s" : "–"),
+        h("td", st.trend != null ? h("span" + (st.trend >= 0 ? ".good" : ".bad"), (st.trend >= 0 ? "▲" : "▼") + Math.round(Math.abs(st.trend) * 100) + "%") : mini(st.spark)),
+        h("td", ago(st.last)),
+        h("td" + (st.n && st.next <= Date.now() ? ".warn" : ""), dueTxt(st.next, st.n)),
+        h("td", h("button.btn.sm.pri", { onclick: (e) => {
+          e.stopPropagation();
+          D6.play(r.g, D6.cfgOf(r.g));
+        } }, "▶"))
+      );
+      return tr;
+    }));
+    const search = h("input.inp", { placeholder: L("Search games… (Ctrl+K)", "Oyun ara… (Ctrl+K)"), value: query, style: { height: "20px", padding: "0 6px", fontSize: "11.5px", width: "200px" }, oninput: (e) => {
+      query = e.target.value;
+      const pos = e.target.selectionStart;
+      D6.render();
+      const n = document.querySelector(".ws .wh input");
+      if (n) {
+        n.focus();
+        n.setSelectionRange(pos, pos);
+      }
+    } });
+    const center = h(
+      "section.wc",
+      h(
+        "div.wh",
+        L("Watchlist", "İzleme listesi") + " · " + (filter === "all" ? L("all", "tümü") : filter === "fav" ? L("favorites", "favoriler") : filter === "recent" ? L("recent", "son") : modName(filter)),
+        h("span.c", ` (${rows.length})`),
+        h("span.sp"),
+        search,
+        h("button", { title: L("Toggle navigator", "Gezgini aç/kapa"), onclick: () => tog("L") }, "◧"),
+        h("button", { title: L("Toggle detail", "Detayı aç/kapa"), onclick: () => tog("R") }, "◨"),
+        h("button", { title: L("Toggle bottom panel", "Alt paneli aç/kapa"), onclick: () => tog("B") }, "⬓")
+      ),
+      h("table.grid2", h("thead", h("tr", COLS2.map(([k, n]) => h("th" + (sortK === k ? ".sorted" : ""), { onclick: () => {
+        if (sortK === k) sortDir = -sortDir;
+        else {
+          sortK = k;
+          sortDir = k === "name" || k === "cat" ? 1 : -1;
+        }
+        D6.render();
+      } }, n + (sortK === k ? sortDir > 0 ? " ▲" : " ▼" : ""))))), tb)
+    );
+    const g = D6.GAMES.find((x) => x.id === selId);
+    const right = h("section.wr", h("div.wh", L("Detail", "Detay"), h("span.sp"), h("button", { onclick: () => tog("R") }, "»")));
+    if (g) {
+      const st = gameStats(g);
+      const cfg = D6.cfgOf(g);
+      const hst = history(g.id);
+      const rec = !st.n ? L("Not played yet: start on Easy or Medium to set a baseline.", "Henüz oynanmadı: temel seviye için Kolay ya da Orta ile başla.") : st.trend != null && st.trend < -0.05 ? L("Declining: replay on the same settings and read the strategy notes.", "Düşüşte: aynı ayarlarla tekrar oyna ve strateji notlarını oku.") : st.form != null && st.form > 0.75 ? L("Strong form: move up a difficulty level.", "Form iyi: bir zorluk seviyesi yükselt.") : L("Keep a steady rhythm: one session per review cycle.", "Düzenli ritim: her tekrar döngüsünde bir oturum.");
+      right.appendChild(h(
+        "div.dt",
+        h("h2", LL(g.name)),
+        h("div.dimc", LL(g.blurb)),
+        h("div", { style: { margin: "6px 0" } }, (SKILLS[g.mod] || []).map((s2) => h("span.tag", LL(s2)))),
+        h(
+          "div.kv",
+          h("span", L("Category", "Kategori")),
+          h("span", modName(g.mod)),
+          h("span", L("Difficulty", "Zorluk")),
+          h("span", PL[cfg.preset] || "–"),
+          h("span", L("Scoring", "Puanlama")),
+          h("span", LL(g.scoreLabel || ["Score", "Puan"])),
+          h("span", L("Settings", "Ayarlar")),
+          h("span", { style: { whiteSpace: "normal", fontSize: "11px" } }, (g.settings || []).filter((s2) => !s2.show || s2.show(cfg)).map((s2) => `${LL(s2.l)}: ${Array.isArray(cfg[s2.k]) ? cfg[s2.k].join("/") : cfg[s2.k]}`).join(" · ")),
+          h("span", L("Sessions", "Oturum")),
+          h("span", String(st.n)),
+          h("span", L("Best / avg", "En iyi / ort.")),
+          h("span", `${D6.fmtScore(g, st.best)} / ${D6.fmtScore(g, st.avg)}`)
+        ),
+        h("div", { style: { margin: "6px 0" } }, mini(st.spark)),
+        hst.length ? table([L("When", "Ne zaman"), L("Score", "Puan"), L("Set", "Ayar")], hst.slice(-5).reverse().map((r) => [ago(r.t), D6.fmtScore(g, r.score), r.tag || ""])) : null,
+        h("div.note", { style: { margin: "6px 0" } }, h("b", L("Recommended: ", "Öneri: ")), rec),
+        h("div.row", btn(L("Start ▶", "Başla ▶"), () => D6.play(g, cfg), "pri"), btn(L("Settings & rules", "Ayarlar & kurallar"), () => D6.go("#/g/" + g.id), "sm"), btn(L("Ask AI", "AI'a sor"), () => D6.aiOpen("coach"), "sm"))
+      ));
+    }
+    const bt = store.get("ws.btab", "recent");
+    const bottom = h("section.wb", h("div.wh", ...[["recent", L("Recent sessions", "Son oturumlar")], ["activity", L("Activity", "Aktivite")], ["recs", L("Recommendations", "Öneriler")]].map(([k, n]) => h("button", { style: { color: bt === k ? "var(--acc)" : "" }, onclick: () => {
+      store.set("ws.btab", k);
+      D6.render();
+    } }, n)), h("span.sp"), h("button", { onclick: () => tog("B") }, "▾")));
+    const all = allHist().sort((a, b) => b.t - a.t);
+    if (bt === "recent") bottom.appendChild(all.length ? h("table.grid2", h("tbody", all.slice(0, 20).map((r) => h("tr", { onclick: () => {
+      selId = r.g.id;
+      D6.render();
+    } }, h("td.nm", LL(r.g.name)), h("td", ago(r.t)), h("td", D6.fmtScore(r.g, r.score)), h("td", r.tag || ""), h("td", r.dur ? durTxt(r.dur) : ""))))) : h("div.note", { style: { padding: "8px" } }, L("No sessions yet.", "Henüz oturum yok.")));
+    else if (bt === "activity") {
+      const days2 = 60;
+      const cnt = Array(days2).fill(0);
+      const now3 = Date.now();
+      for (const r of all) {
+        const d = Math.floor((now3 - r.t) / DAY2);
+        if (d < days2) cnt[days2 - 1 - d]++;
+      }
+      const mx = Math.max(1, ...cnt);
+      bottom.appendChild(h("div", { style: { padding: "8px" } }, h("div.bars", cnt.map((c) => h("div", { title: String(c), style: { height: 100 * c / mx + "%" } }))), h("div.note", L(`Sessions per day, last ${days2} days · total ${all.length}`, `Gün başı oturum, son ${days2} gün · toplam ${all.length}`))));
+    } else bottom.appendChild(h("div", { style: { padding: "8px" } }, plan(15).map((p) => h("div", { style: { fontSize: "12px", margin: "2px 0" } }, h("b", LL(p.g.name)), " — ", h("span.dimc", p.why)))));
+    ws.append(left, center, right, bottom);
+    const mk = (side) => {
+      const sp = h("div.splitter", { style: side === "L" ? { left: 0, top: 0, bottom: 0, width: "4px", cursor: "col-resize" } : side === "R" ? { left: 0, top: 0, bottom: 0, width: "4px", cursor: "col-resize" } : { left: 0, right: 0, top: 0, height: "4px", cursor: "row-resize" } });
+      sp.onpointerdown = (e) => {
+        e.preventDefault();
+        const x0 = e.clientX, y0 = e.clientY, w0 = lay.lw, r0 = lay.rw, b0 = lay.bh;
+        const mv = (ev) => {
+          if (side === "L") {
+            lay.lw = Math.max(140, Math.min(360, w0 + ev.clientX - x0));
+            ws.style.setProperty("--lw", lay.lw + "px");
+          } else if (side === "R") {
+            lay.rw = Math.max(240, Math.min(620, r0 - (ev.clientX - x0)));
+            ws.style.setProperty("--rw", lay.rw + "px");
+          } else {
+            lay.bh = Math.max(80, Math.min(500, b0 - (ev.clientY - y0)));
+            ws.style.setProperty("--bh", lay.bh + "px");
+          }
+        };
+        const up = () => {
+          window.removeEventListener("pointermove", mv);
+          window.removeEventListener("pointerup", up);
+          saveLay();
+        };
+        window.addEventListener("pointermove", mv);
+        window.addEventListener("pointerup", up);
+      };
+      return sp;
+    };
+    center.appendChild(Object.assign(mk("L"), {}));
+    right.appendChild(mk("R"));
+    bottom.appendChild(mk("B"));
+    center.querySelector(".splitter").style.left = "0";
+    ws.tabIndex = 0;
+    ws.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "INPUT") return;
+      const i = rows.findIndex((r) => r.g.id === selId);
+      if (e.key === "ArrowDown" && i < rows.length - 1) {
+        selId = rows[i + 1].g.id;
+        D6.render();
+      } else if (e.key === "ArrowUp" && i > 0) {
+        selId = rows[i - 1].g.id;
+        D6.render();
+      } else if (e.key === "Enter" && g) D6.play(g, D6.cfgOf(g));
+      else if (e.key.toLowerCase() === "f" && g) {
+        favs.toggle(g.id);
+        D6.render();
+      }
+    });
+    setTimeout(() => {
+      if (!document.activeElement || document.activeElement === document.body) ws.focus({ preventScroll: true });
+    }, 0);
+    return ws;
+  }
+  function plan(minutes) {
+    const st = D6.GAMES.map((g) => ({ g, s: gameStats(g) }));
+    const out = [];
+    let left = minutes;
+    const used = /* @__PURE__ */ new Set();
+    const take = (arr, why2) => {
+      for (const x of arr) {
+        if (left <= 0) return;
+        if (used.has(x.g.id)) continue;
+        const m = Math.min(EST_MIN[x.g.id] || 3, Math.max(2, left));
+        out.push({ g: x.g, min: m, why: why2(x) });
+        used.add(x.g.id);
+        left -= m;
+      }
+    };
+    take(st.filter((x) => x.s.trend != null && x.s.trend < -0.05).sort((a, b) => a.s.trend - b.s.trend), (x) => L(`declining ${Math.round(x.s.trend * 100)}% over the last 5 sessions`, `son 5 oturumda %${Math.round(-x.s.trend * 100)} düşüş`));
+    const mist = store.get("mistakes", []);
+    const mc = {};
+    mist.slice(-200).forEach((m) => mc[m.g] = (mc[m.g] || 0) + 1);
+    take(st.filter((x) => mc[x.g.id]).sort((a, b) => mc[b.g.id] - mc[a.g.id]), (x) => L(`${mc[x.g.id]} recent mistakes to revisit`, `tekrar edilecek ${mc[x.g.id]} yeni hata`));
+    take(st.filter((x) => x.s.n && x.s.next <= Date.now()).sort((a, b) => a.s.next - b.s.next), () => L("due for spaced review", "aralıklı tekrar zamanı geldi"));
+    take(st.filter((x) => x.s.form != null && x.s.form < 0.5).sort((a, b) => a.s.form - b.s.form), (x) => L(`weak recent form (${Math.round(x.s.form * 100)}% of your range)`, `son form zayıf (aralığının %${Math.round(x.s.form * 100)}'i)`));
+    take(R_shuffle(st.filter((x) => !x.s.n)), () => L("not played yet: build a baseline", "henüz oynanmadı: temel seviye oluştur"));
+    take(st.slice().sort((a, b) => (a.s.last || 0) - (b.s.last || 0)), () => L("longest since last played", "en uzun süredir oynanmayan"));
+    return out;
+  }
+  function R_shuffle(a) {
+    return a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
+  }
+  function dailyPage() {
+    const w = h("div.wrap");
+    const mins = store.get("plan.min", 15);
+    const draw2 = (m) => {
+      store.set("plan.min", m);
+      clear(w);
+      w.append(
+        h("h1", L("Daily Training", "Günlük antrenman")),
+        h("div.sub", L("A personalised session built from your declining skills, recent mistakes, due reviews, weak form and unplayed games. Each item says why it was chosen.", "Düşen becerilerinden, son hatalarından, zamanı gelen tekrarlardan, zayıf formdan ve oynanmamış oyunlardan kişisel bir seans. Her maddenin neden seçildiği yazar.")),
+        h("div.row", { style: { margin: "10px 0" } }, seg([5, 10, 15, 30, 60].map((v) => ({ v, l: [v + " min", v + " dk"] })), m, draw2), h("input.inp", { type: "number", min: 3, max: 240, value: m, style: { width: "80px" }, onchange: (e) => draw2(Math.max(3, +e.target.value || 15)) }), h("span.dimc", L("custom minutes", "özel dakika")))
+      );
+      const p = plan(m);
+      w.appendChild(h(
+        "table.grid2",
+        h("thead", h("tr", h("th", "#"), h("th", L("Game", "Oyun")), h("th", L("Minutes", "Dakika")), h("th", L("Why", "Neden")), h("th", ""))),
+        h("tbody", p.map((x, i) => h("tr", h("td", String(i + 1)), h("td.nm", LL(x.g.name)), h("td", String(x.min)), h("td", { style: { fontFamily: "var(--sans)", textAlign: "left" } }, x.why), h("td", h("button.btn.sm.pri", { onclick: () => D6.play(x.g, D6.cfgOf(x.g)) }, "▶")))))
+      ));
+    };
+    draw2(mins);
+    return w;
+  }
+  function analyticsPage() {
+    const w = h("div.wrap");
+    const all = allHist();
+    const now3 = Date.now();
+    const inP = (d) => all.filter((r) => now3 - r.t < d * DAY2).length;
+    w.append(h("h1", L("Performance Analytics", "Performans analizi")), h("div.sub", L("All data stays on this device.", "Tüm veriler bu cihazda kalır.")));
+    w.appendChild(h("div.row", { style: { gap: "22px", margin: "10px 0" } }, ...[[L("Today", "Bugün"), inP(1)], [L("7 days", "7 gün"), inP(7)], [L("30 days", "30 gün"), inP(30)], [L("All time", "Tümü"), all.length], [L("Games played", "Oynanan oyun"), new Set(all.map((r) => r.g.id)).size + "/" + D6.GAMES.length], [L("Training time", "Antrenman süresi"), fmt(all.reduce((a, r) => a + (r.dur || 0), 0) / 36e5, 1) + L("h", "s")]].map(([k, v]) => h("div.stat", h("div.stat-v", String(v)), h("div.stat-l", k)))));
+    w.append(h("h2", L("Skills", "Beceriler")), skillsDashboard(D6.GAMES, D6.go));
+    const cat = D6.MODULES.map((m) => {
+      const gs = D6.GAMES.filter((g) => g.mod === m.id).map((g) => gameStats(g));
+      const f = gs.filter((s2) => s2.form != null).map((s2) => s2.form);
+      return [LL(m.name), String(gs.reduce((a, s2) => a + s2.n, 0)), f.length ? Math.round(100 * f.reduce((a, b) => a + b, 0) / f.length) + "%" : "–", String(gs.filter((s2) => s2.n).length) + "/" + gs.length];
+    });
+    w.append(h("h2", L("By category", "Kategoriye göre")), table([L("Category", "Kategori"), L("Sessions", "Oturum"), L("Recent form", "Son form"), L("Games tried", "Denenen oyun")], cat, "nums"));
+    const st = D6.GAMES.map((g) => ({ g, s: gameStats(g) })).filter((x) => x.s.n);
+    const weak = st.filter((x) => x.s.form != null).sort((a, b) => a.s.form - b.s.form).slice(0, 8), up = st.filter((x) => x.s.trend > 0.05).sort((a, b) => b.s.trend - a.s.trend), down = st.filter((x) => x.s.trend < -0.05).sort((a, b) => a.s.trend - b.s.trend);
+    const slow = st.filter((x) => x.s.rt != null && x.s.acc != null && x.s.acc > 0.8).sort((a, b) => b.s.rt - a.s.rt).slice(0, 5);
+    w.append(
+      h("h2", L("Weakness ranking", "Zayıflık sıralaması")),
+      weak.length ? table([L("Game", "Oyun"), L("Recent form (0–100% of your own range)", "Son form (kendi aralığının %0–100'ü)"), L("Sessions", "Oturum")], weak.map((x) => [LL(x.g.name), Math.round(x.s.form * 100) + "%", String(x.s.n)]), "nums") : h("div.note", L("Needs at least 3 sessions per game.", "Oyun başına en az 3 oturum gerekir.")),
+      h("div.lobby", { style: { marginTop: "10px" } }, h("div", h("h3.good", L("Improving", "Gelişen")), up.length ? table(null, up.map((x) => [LL(x.g.name), "▲" + Math.round(x.s.trend * 100) + "%"])) : h("div.note", "–")), h("div", h("h3.bad", L("Deteriorating", "Gerileyen")), down.length ? table(null, down.map((x) => [LL(x.g.name), "▼" + Math.round(-x.s.trend * 100) + "%"])) : h("div.note", "–"))),
+      h("h3", L("Correct but slow", "Doğru ama yavaş")),
+      slow.length ? table(null, slow.map((x) => [LL(x.g.name), fmt(x.s.rt / 1e3, 2) + "s", Math.round(x.s.acc * 100) + "%"])) : h("div.note", L("Recorded for games that report response times.", "Tepki süresi raporlayan oyunlar için kaydedilir."))
+    );
+    w.append(h("h2", L("By game", "Oyuna göre")), table([L("Game", "Oyun"), L("Sessions", "Oturum"), L("Best", "En iyi"), L("Average", "Ortalama"), L("Trend", "Trend"), L("Last", "Son")], st.sort((a, b) => b.s.n - a.s.n).map((x) => [LL(x.g.name), String(x.s.n), D6.fmtScore(x.g, x.s.best), D6.fmtScore(x.g, x.s.avg), x.s.trend != null ? (x.s.trend >= 0 ? "▲" : "▼") + Math.round(Math.abs(x.s.trend) * 100) + "%" : "–", ago(x.s.last)]), "nums"));
+    const mist = store.get("mistakes", []);
+    if (mist.length) {
+      const c = {};
+      mist.forEach((m) => c[m.g] = (c[m.g] || 0) + 1);
+      w.append(h("h2", L("Error heatmap (mistakes by game)", "Hata ısı haritası (oyuna göre hata)")), h("div.chips", Object.entries(c).sort((a, b) => b[1] - a[1]).map(([gid, n]) => {
+        const g = D6.GAMES.find((x) => x.id === gid);
+        const a = Math.min(1, n / 20);
+        return h("span.chip", { style: { background: `rgba(255,82,99,${0.1 + a * 0.6})`, color: "var(--tx)" } }, `${g ? LL(g.name) : gid} ${n}`);
+      })));
+    }
+    return w;
+  }
+  var SCHEMA = 2;
+  function snapshot() {
+    const data = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k.startsWith("tdk.") && !k.startsWith("tdk.ai.key")) data[k] = localStorage.getItem(k);
+    }
+    return { app: "spread-desk", schema: SCHEMA, at: (/* @__PURE__ */ new Date()).toISOString(), data };
+  }
+  function integrity() {
+    let sessions = 0, bad = 0, dups = 0;
+    for (const g of D6.GAMES) {
+      const hst = history(g.id);
+      const seen = /* @__PURE__ */ new Set();
+      for (const r of hst) {
+        sessions++;
+        if (!isFinite(r.t)) bad++;
+        const k = r.t + "|" + r.score;
+        if (seen.has(k)) dups++;
+        seen.add(k);
+      }
+    }
+    return { sessions, bad, dups };
+  }
+  function dataTools() {
+    const msg = h("div.note");
+    const exp = () => {
+      const txt = JSON.stringify(snapshot(), null, 1);
+      const name = `TraderMathGames-backup-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json`;
+      if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
+        const ta = h("textarea.inp", { readOnly: true, style: { width: "100%", height: "160px", fontFamily: "var(--mono)", fontSize: "11px" } }, txt);
+        dialog(
+          L("Backup (copy and keep it safe)", "Yedek (kopyala ve güvenli bir yerde sakla)"),
+          h("div", h("div.note", L(`${(txt.length / 1024).toFixed(0)} KB · API key excluded. Copy, then paste it into a file (e.g. Google Drive, Files) named ${name}. Import accepts the pasted text too.`, `${(txt.length / 1024).toFixed(0)} KB · API anahtarı hariç. Kopyala, sonra ${name} adlı bir dosyaya yapıştır (Drive, Dosyalar vb.). İçe aktarma yapıştırılan metni de kabul eder.`)), ta),
+          [[L("Copy", "Kopyala"), () => {
+            (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast(L("Copied.", "Kopyalandı.")), () => {
+              ta.select();
+              document.execCommand("copy");
+              toast(L("Copied.", "Kopyalandı."));
+            });
+          }, "pri"]]
+        );
+        msg.textContent = L("Backup ready to copy (API key excluded).", "Yedek kopyalanmaya hazır (API anahtarı hariç).");
+        return;
+      }
+      const blob = new Blob([txt], { type: "application/json" });
+      const a = h("a", { href: URL.createObjectURL(blob), download: name });
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      msg.textContent = L("Backup exported (API key excluded).", "Yedek dışa aktarıldı (API anahtarı hariç).");
+    };
+    const auto = () => {
+      store.set("autobackup", snapshot());
+      msg.textContent = L("Local restore point saved.", "Yerel geri yükleme noktası kaydedildi.");
+    };
+    const file = h("input", { type: "file", accept: ".json,application/json,text/plain", style: { display: "none" }, onchange: (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const fr = new FileReader();
+      fr.onload = () => {
+        importFlow(fr.result, msg);
+        e.target.value = "";
+      };
+      fr.readAsText(f);
+    } });
+    const paste = () => {
+      const ta = h("textarea.inp", { style: { width: "100%", height: "140px" }, placeholder: L("Paste the backup text here", "Yedek metnini buraya yapıştır") });
+      dialog(L("Import from text", "Metinden içe aktar"), ta, [[L("Continue", "Devam"), () => importFlow(ta.value, msg), "pri"]]);
+      setTimeout(() => ta.focus(), 0);
+    };
+    const chk = () => {
+      const r = integrity();
+      msg.textContent = L(`Integrity: ${r.sessions} sessions, ${r.bad} invalid, ${r.dups} duplicates.`, `Bütünlük: ${r.sessions} oturum, ${r.bad} geçersiz, ${r.dups} tekrar.`);
+    };
+    const dedupe = () => {
+      let n = 0;
+      for (const g of D6.GAMES) {
+        const hst = history(g.id);
+        const seen = /* @__PURE__ */ new Set();
+        const keep = hst.filter((r) => {
+          const k = r.t + "|" + r.score;
+          if (seen.has(k)) {
+            n++;
+            return false;
+          }
+          seen.add(k);
+          return isFinite(r.t);
+        });
+        store.set("hist." + g.id, keep);
+      }
+      msg.textContent = L(`Removed ${n} duplicates.`, `${n} tekrar kaldırıldı.`);
+    };
+    const restoreAuto = () => {
+      const s2 = store.get("autobackup", null);
+      if (!s2) {
+        msg.textContent = L("No restore point yet.", "Henüz geri yükleme noktası yok.");
+        return;
+      }
+      const r = importData(s2);
+      msg.textContent = L(`Restore point merged: ${r.added} sessions added.`, `Geri yükleme noktası birleştirildi: ${r.added} oturum eklendi.`);
+    };
+    return h("div", h("div.row", btn(L("Export backup", "Yedeği dışa aktar"), exp, "sm pri"), btn(L("Import / restore", "İçe aktar / geri yükle"), () => file.click(), "sm"), btn(L("Import from text", "Metinden içe aktar"), paste, "sm"), btn(L("Save restore point", "Geri yükleme noktası kaydet"), auto, "sm"), btn(L("Restore point", "Geri yükleme noktası"), restoreAuto, "sm"), btn(L("Integrity check", "Bütünlük kontrolü"), chk, "sm"), btn(L("Remove duplicates", "Tekrarları kaldır"), dedupe, "sm")), file, msg);
+  }
+  function previewImport(snap) {
+    if (!snap || snap.app !== "spread-desk" || typeof snap.data !== "object") throw new Error(L("Not a Trader Math Games backup.", "Trader Math Games yedeği değil."));
+    let sess = 0, dup = 0, mist = 0, cardsN = 0, keysNew = 0, keysKept = 0;
+    for (const [k, v] of Object.entries(snap.data)) {
+      if (k.startsWith("tdk.ai.key")) continue;
+      if (typeof v !== "string") throw new Error(L(`Damaged entry: ${k}`, `Bozuk kayıt: ${k}`));
+      if (k.startsWith("tdk.hist.")) {
+        let arr;
+        try {
+          arr = JSON.parse(v);
+        } catch {
+          throw new Error(L(`Damaged history: ${k}`, `Bozuk geçmiş: ${k}`));
+        }
+        if (!Array.isArray(arr)) throw new Error(L(`Damaged history: ${k}`, `Bozuk geçmiş: ${k}`));
+        const seen = new Set(JSON.parse(localStorage.getItem(k) || "[]").map((r) => r.t + "|" + r.score));
+        for (const r of arr) {
+          if (!r || !isFinite(r.t)) throw new Error(L(`Damaged session in ${k}`, `${k} içinde bozuk oturum`));
+          if (seen.has(r.t + "|" + r.score)) dup++;
+          else {
+            sess++;
+            seen.add(r.t + "|" + r.score);
+          }
+        }
+      } else if (k === "tdk.mistakes") {
+        const cur = new Set(JSON.parse(localStorage.getItem(k) || "[]").map((m) => m.id || m.t + m.q));
+        for (const m of JSON.parse(v)) if (!cur.has(m.id || m.t + m.q)) mist++;
+      } else if (k === "tdk.cards") {
+        const cur = new Set(JSON.parse(localStorage.getItem(k) || "[]").map((c) => c.id));
+        for (const c of JSON.parse(v)) if (!cur.has(c.id)) cardsN++;
+      } else if (localStorage.getItem(k) == null) keysNew++;
+      else keysKept++;
+    }
+    return { sess, dup, mist, cards: cardsN, keysNew, keysKept, at: snap.at };
+  }
+  function importFlow(text2, msg) {
+    let snap, pv;
+    try {
+      snap = JSON.parse(String(text2).trim());
+      pv = previewImport(snap);
+    } catch (er) {
+      msg.textContent = "⚠ " + (er.message || er) + " " + L("Nothing was changed.", "Hiçbir şey değiştirilmedi.");
+      return;
+    }
+    dialog(
+      L("Import backup", "Yedeği içe aktar"),
+      h(
+        "div",
+        h("div.note", L(`Backup from ${pv.at ? new Date(pv.at).toLocaleString(window.__loc && window.__loc()) : "?"}.`, `${pv.at ? new Date(pv.at).toLocaleString(window.__loc && window.__loc()) : "?"} tarihli yedek.`)),
+        h("ul", h("li", L(`${pv.sess} new sessions (${pv.dup} already here, skipped)`, `${pv.sess} yeni oturum (${pv.dup} tanesi zaten var, atlanır)`)), h("li", L(`${pv.mist} new mistakes, ${pv.cards} new flashcards`, `${pv.mist} yeni hata, ${pv.cards} yeni kart`)), h("li", L(`${pv.keysNew} settings added; ${pv.keysKept} of your current settings kept`, `${pv.keysNew} ayar eklenir; mevcut ${pv.keysKept} ayarın korunur`))),
+        h("div.note", L("Merge keeps everything you have and adds what is missing. Replace first saves a restore point, then makes this device match the backup.", "Birleştir, sende olan her şeyi korur ve eksikleri ekler. Değiştir, önce bir geri yükleme noktası kaydeder, sonra bu cihazı yedekle aynı yapar."))
+      ),
+      [
+        [L("Merge (safe)", "Birleştir (güvenli)"), () => {
+          const r = importData(snap);
+          msg.textContent = L(`Merged: ${r.added} sessions added, ${r.skipped} duplicates skipped, ${r.keys} settings.`, `Birleştirildi: ${r.added} oturum eklendi, ${r.skipped} tekrar atlandı, ${r.keys} ayar.`);
+        }, "pri"],
+        [L("Replace…", "Değiştir…"), () => {
+          store.set("autobackup", snapshot());
+          const keep = localStorage.getItem("tdk.ai.key");
+          const ks = [];
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k.startsWith("tdk.") && k !== "tdk.autobackup" && !k.startsWith("tdk.ai.key")) ks.push(k);
+          }
+          ks.forEach((k) => localStorage.removeItem(k));
+          for (const [k, v] of Object.entries(snap.data)) if (!k.startsWith("tdk.ai.key") && k !== "tdk.autobackup") localStorage.setItem(k, v);
+          if (keep != null) localStorage.setItem("tdk.ai.key", keep);
+          msg.textContent = L("Replaced. Your previous data is kept as a restore point.", "Değiştirildi. Önceki verin geri yükleme noktası olarak duruyor.");
+        }]
+      ]
+    );
+  }
+  function importData(snap) {
+    previewImport(snap);
+    if (!snap || snap.app !== "spread-desk" || typeof snap.data !== "object") throw new Error(L("Not a Trader Math Games backup.", "Trader Math Games yedeği değil."));
+    let added = 0, skipped = 0, keys = 0;
+    for (const [k, v] of Object.entries(snap.data)) {
+      if (k.startsWith("tdk.ai.key")) continue;
+      if (k.startsWith("tdk.hist.")) {
+        const cur = JSON.parse(localStorage.getItem(k) || "[]");
+        const seen = new Set(cur.map((r) => r.t + "|" + r.score));
+        for (const r of JSON.parse(v)) {
+          const kk = r.t + "|" + r.score;
+          if (seen.has(kk)) {
+            skipped++;
+            continue;
+          }
+          seen.add(kk);
+          cur.push(r);
+          added++;
+        }
+        cur.sort((a, b) => a.t - b.t);
+        localStorage.setItem(k, JSON.stringify(cur));
+      } else if (k === "tdk.mistakes") {
+        const cur = JSON.parse(localStorage.getItem(k) || "[]");
+        const seen = new Set(cur.map((m) => m.id || m.t + m.q));
+        for (const m of JSON.parse(v)) if (!seen.has(m.id || m.t + m.q)) {
+          cur.push(m);
+          seen.add(m.id || m.t + m.q);
+        }
+        localStorage.setItem(k, JSON.stringify(cur.slice(-500)));
+      } else if (k === "tdk.cards") {
+        const cur = JSON.parse(localStorage.getItem(k) || "[]");
+        const seen = new Set(cur.map((c) => c.id));
+        for (const c of JSON.parse(v)) if (!seen.has(c.id)) {
+          cur.push(c);
+          seen.add(c.id);
+        }
+        localStorage.setItem(k, JSON.stringify(cur));
+      } else {
+        if (localStorage.getItem(k) == null) {
+          localStorage.setItem(k, v);
+          keys++;
+        }
+      }
+    }
+    return { added, skipped, keys };
+  }
+  function migrate() {
+    const v = store.get("schema", 1);
+    if (v < 2) {
+      try {
+        store.set("autobackup", snapshot());
+      } catch {
+      }
+      store.set("schema", 2);
+    }
+  }
+
   // src/nav.js
   var NAV = [
     { id: "ws", t: ["Workspace", "Çalışma alanı"], items: [
@@ -27338,7 +27594,8 @@ ${ctx2}`;
     const redraw = () => {
       clear(body);
       const m = NS2();
-      const qq = q.toLowerCase();
+      const fd = (t) => String(t).replace(/[İIı]/g, "i").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const qq = fd(q);
       const pp = pins().map(findItem).filter(Boolean);
       if (pp.length && !qq) body.appendChild(h("div.grp", h("div.gh", h("span", L("Pinned", "Sabitlenenler"))), pp.map((it, i) => itemEl2(it, null, { key: "Ctrl+" + (i + 1) }))));
       const rc = store.get("nav.recent", []).filter((x) => x !== cur).slice(0, 4);
@@ -27347,7 +27604,7 @@ ${ctx2}`;
         let items = g.items.slice();
         const ord = m.itemOrder[g.id];
         if (ord) items.sort((a, b) => ord.indexOf(a[0]) - ord.indexOf(b[0]));
-        if (qq) items = items.filter((it) => (LL(it[3]) + " " + it[3].join(" ")).toLowerCase().includes(qq));
+        if (qq) items = items.filter((it) => fd(LL(it[3]) + " " + it[3].join(" ")).includes(qq));
         if (!items.length) continue;
         const closed = !qq && m.closed.includes(g.id);
         const gh = h("div.gh", { draggable: "true", title: L("Drag to reorder · click to fold", "Sıralamak için sürükle · katlamak için tıkla"), onclick: () => toggle(g.id) }, h("span", LL(g.t)), h("span.car", closed ? "▸" : "▾"));
@@ -27495,6 +27752,9 @@ ${ctx2}`;
     const ok = (m.tries || []).filter((t) => t.ok);
     return ok.length >= 3 && new Set(ok.map((t) => new Date(t.t).toDateString())).size >= 2;
   };
+  function drillDue() {
+    drill(mistakesDue());
+  }
   function mistakeNotebook(q) {
     const w = h("div.wrap");
     let all = store.get("mistakes", []);
@@ -27532,55 +27792,52 @@ ${ctx2}`;
       w.appendChild(h("div.note", L("No mistakes here.", "Burada hata yok.")));
       return w;
     }
+    const setM = (id, how) => {
+      saveM((a) => {
+        const x = a.find((y) => y.id === id);
+        x.mastered = !!how;
+        x.masteredBy = how || void 0;
+      });
+      D7.render();
+    };
+    const tbl = h("div.mk-list");
     for (const m of list.slice(0, 150)) {
       const g = D7.GAMES.find((x) => x.id === m.g);
-      const ok = (m.tries || []).filter((t) => t.ok).length;
-      const row = h(
-        "div.panel",
-        h("div.row", h("b", g ? LL(g.name) : m.g), m.topic ? h("span.chip", m.topic) : null, m.lvl ? h("span.chip", String(m.lvl)) : null, h("span.dimc", new Date(m.t).toLocaleString(S.lang === "tr" ? "tr-TR" : "en-GB")), m.rt ? h("span.dimc", "RT " + fmt(m.rt / 1e3, 1) + "s") : null, m.hint ? h("span.chip", L("hint used", "ipucu")) : null, h("span", { style: { flex: 1 } }), h("span.dimc", L(`repeats: ${ok} correct / ${(m.tries || []).length}`, `tekrar: ${ok} doğru / ${(m.tries || []).length}`))),
-        h("div", { style: { margin: "6px 0", fontFamily: "var(--edu)", fontSize: "var(--edu-fs)" } }, m.q),
-        h("div", L("You: ", "Sen: "), h("b.bad", m.y), "   ", L("Correct: ", "Doğru: "), h("b.good", m.a)),
+      const okT = (m.tries || []).filter((t) => t.ok);
+      const days2 = new Set(okT.map((t) => new Date(t.t).toDateString())).size;
+      const status = m.mastered ? m.masteredBy === "manual" ? L("Closed by you", "Elle kapatıldı") : L("Mastered: 3 correct on 2+ days", "Ustalaşıldı: 2+ günde 3 doğru") : L(`Open · ${okT.length}/3 correct · ${days2}/2 days`, `Açık · ${okT.length}/3 doğru · ${days2}/2 gün`);
+      const det = h("details.fold.mk-det", h("summary", L("Details", "Ayrıntılar")), h(
+        "div",
+        h("div.dimc", { style: { fontSize: "12px" } }, [new Date(m.t).toLocaleString(S.lang === "tr" ? "tr-TR" : "en-GB"), m.rt ? "RT " + fmt(m.rt / 1e3, 1) + (S.lang === "tr" ? " sn" : " s") : null, m.topic ? String(m.topic) : null, m.lvl ? String(m.lvl) : null, m.hint ? L("hint used", "ipucu kullanıldı") : null, L(`repeats: ${okT.length} correct / ${(m.tries || []).length}`, `tekrar: ${okT.length} doğru / ${(m.tries || []).length}`)].filter(Boolean).join(" · ")),
         m.rule ? h("div.note", L("Rule: ", "Kural: ") + m.rule) : null,
-        m.expl ? h("details.fold", h("summary", L("Explanation", "Açıklama")), h("div", m.expl)) : null,
-        h("div", { style: { margin: "6px 0" } }, CATS2.map(([k, n]) => h("span.mtag" + (m.cat === k ? ".on" : ""), { title: (m.inf || []).includes(k) && !m.cat ? L("inferred", "tahmini") : "", onclick: () => {
+        m.expl ? h("div", { style: { margin: "4px 0", fontSize: "13px" } }, m.expl) : null,
+        h("div", { style: { margin: "6px 0" } }, h("span.dimc", { style: { fontSize: "12px", marginRight: "6px" } }, L("Error type (your choice wins over a guess):", "Hata türü (senin seçimin tahminden önce gelir):")), CATS2.map(([k, n]) => h("span.mtag" + (m.cat === k ? ".on" : ""), { title: (m.inf || []).includes(k) && !m.cat ? L("inferred", "tahmini") : "", onclick: () => {
           saveM((a) => {
             const x = a.find((y) => y.id === m.id);
             x.cat = x.cat === k ? void 0 : k;
           });
           D7.render();
-        } }, LL(n) + ((m.inf || []).includes(k) && !m.cat ? " · " + L("inferred", "tahmini") : "")))),
+        } }, LL(n) + ((m.inf || []).includes(k) && !m.cat ? " · " + L("guess", "tahmin") : "")))),
         h(
           "div.row",
-          btn(L("Repeat this question", "Bu soruyu tekrarla"), () => drill([m]), "sm pri"),
-          btn(L("Generate similar questions", "Benzer sorular üret"), () => similar(m), "sm"),
-          btn(L("Explain this mistake", "Bu hatayı açıkla"), () => D7.askAi(L(`Explain my mistake. Question: ${m.q}. My answer: ${m.y}. Correct: ${m.a}. ${m.rule ? "Rule: " + m.rule : ""} Show the fastest method and one similar question.`, `Hatamı açıkla. Soru: ${m.q}. Cevabım: ${m.y}. Doğrusu: ${m.a}. ${m.rule ? "Kural: " + m.rule : ""} En hızlı yöntemi ve benzer bir soruyu göster.`)), "sm"),
-          btn(L("Show relevant shortcut", "İlgili kısayolu göster"), () => D7.go("#/learn/shortcuts?id=" + shortcutFor(m)), "sm"),
+          { style: { flexWrap: "wrap", gap: "6px" } },
+          btn(L("Solve a similar one", "Benzerini çöz"), () => similar(m), "sm"),
+          btn(L("Explain (AI)", "Açıkla (AI)"), () => D7.askAi(L(`Explain my mistake. Question: ${m.q}. My answer: ${m.y}. Correct: ${m.a}. ${m.rule ? "Rule: " + m.rule : ""} Show the fastest method and one similar question.`, `Hatamı açıkla. Soru: ${m.q}. Cevabım: ${m.y}. Doğrusu: ${m.a}. ${m.rule ? "Kural: " + m.rule : ""} En hızlı yöntemi ve benzer bir soruyu göster.`)), "sm"),
+          btn(L("Shortcut", "Kısayol"), () => D7.go("#/learn/shortcuts?id=" + shortcutFor(m)), "sm"),
           btn(L("Create flashcard", "Kart oluştur"), () => {
             const ok2 = addCard({ deck: "mistakes", type: Number.isFinite(parseNum(m.a)) ? "num" : "open", front: m.q, back: m.a, ans: parseNum(m.a), src: "mistake:" + m.id });
             toast(ok2 ? L("Flashcard added.", "Kart eklendi.") : L("Already in your deck.", "Zaten destende."));
           }, "sm"),
-          m.mastered ? btn(L("Reopen", "Yeniden aç"), () => {
-            saveM((a) => {
-              a.find((y) => y.id === m.id).mastered = false;
-            });
-            D7.render();
-          }, "sm") : btn(L("Mark as mastered", "Ustalaşıldı işaretle"), () => {
-            if (masteredReady(m)) {
-              saveM((a) => {
-                a.find((y) => y.id === m.id).mastered = true;
-              });
-              D7.render();
-            } else confirmDlg(L("Not enough evidence yet", "Henüz yeterli kanıt yok"), L("Mastery is suggested after 3 correct repeats on at least 2 different days. Mark it anyway?", "Ustalık, en az 2 farklı günde 3 doğru tekrardan sonra önerilir. Yine de işaretlensin mi?"), L("Mark anyway", "Yine de işaretle"), () => {
-              saveM((a) => {
-                a.find((y) => y.id === m.id).mastered = true;
-              });
-              D7.render();
-            });
+          m.mastered ? btn(L("Reopen", "Yeniden aç"), () => setM(m.id, null), "sm") : btn(L("Close it myself", "Elle kapat"), () => {
+            if (masteredReady(m)) setM(m.id, "evidence");
+            else confirmDlg(L("Not enough evidence yet", "Henüz yeterli kanıt yok"), L(`Mastery needs 3 correct repeats on at least 2 different days (now ${okT.length} correct, ${days2} day). Close it anyway? It will show as "closed by you", not as mastered.`, `Ustalık için en az 2 farklı günde 3 doğru tekrar gerekir (şu an ${okT.length} doğru, ${days2} gün). Yine de kapatılsın mı? "Elle kapatıldı" olarak görünür, ustalaşıldı olarak değil.`), L("Close anyway", "Yine de kapat"), () => setM(m.id, "manual"));
           }, "sm")
         )
-      );
-      w.appendChild(row);
+      ));
+      const row = h("div.mk-row", h("div.mk-main", h("div.dimc", { style: { fontSize: "11.5px" } }, g ? LL(g.name) : m.g), h("div.mk-q", m.q)), h("div.mk-v", h("i", L("You", "Sen")), h("b.bad", m.y)), h("div.mk-v", h("i", L("Answer", "Doğru")), h("b.good", m.a)), h("div.mk-st", status), h("div", btn(L("Solve again", "Tekrar çöz"), () => drill([m]), "sm pri")), det);
+      tbl.appendChild(row);
     }
+    w.appendChild(tbl);
     return w;
   }
   function shortcutFor(m) {
@@ -27658,7 +27915,7 @@ ${ctx2}`;
             window.removeEventListener("keydown", nx, true);
             return;
           }
-          if (e.key === "Enter") {
+          if (e.key === "Enter" && !e.repeat) {
             window.removeEventListener("keydown", nx, true);
             e.preventDefault();
             i++;
@@ -27692,6 +27949,9 @@ ${ctx2}`;
     store.set("cards.seeded", 1);
   }
   var gcdN = (a, b) => b ? gcdN(b, a % b) : a;
+  var DECK_L = { decimals: ["Decimals", "Ondalıklar"], squares: ["Squares", "Kareler"], divisibility: ["Divisibility", "Bölünebilme"], formulas: ["Formulas", "Formüller"], concepts: ["Concepts", "Kavramlar"], mistakes: ["Mistakes", "Hatalar"], "my-cards": ["My cards", "Kartlarım"] };
+  var TYPE_L = { num: ["Numeric", "Sayısal"], open: ["Open", "Açık uçlu"], cloze: ["Fill-in", "Boşluk doldurma"] };
+  var deckN = (d) => LL(DECK_L[d] || [d, d]);
   function flashcardsPage(q) {
     const w = h("div.wrap");
     const all = cards();
@@ -27701,13 +27961,25 @@ ${ctx2}`;
     w.append(
       h("h1", L("Flashcards", "Kartlar")),
       h("div.sub", L("Spaced repetition with a transparent schedule: wrong → again in 10 minutes; correct → 1 day, then 3 days, then interval × ease (ease starts at 2.5); correct but slow → interval × 1.2. Numeric cards submit with Enter and advance by themselves. New cards are introduced 15 a day (Settings → Learning).", "Açık bir takvimle aralıklı tekrar: yanlış → 10 dakika sonra; doğru → 1 gün, sonra 3 gün, sonra aralık × kolaylık (kolaylık 2.5 ile başlar); doğru ama yavaş → aralık × 1.2. Sayısal kartlar Enter ile gönderilir ve kendiliğinden ilerler. Yeni kartlar günde 15 tane eklenir (Ayarlar → Öğrenme).")),
-      h("div.row", { style: { margin: "8px 0" } }, seg([{ v: "", l: [L("All decks", "Tüm desteler") + ` (${dueN()})`, L("All decks", "Tüm desteler") + ` (${dueN()})`] }, ...decks.map((d) => ({ v: d, l: [`${d} (${dueN(d)})`, `${d} (${dueN(d)})`] }))], deck, (v) => D7.go("#/flashcards" + (v ? "?deck=" + v : ""))), btn(L("Review due ▶", "Zamanı gelenleri çalış ▶"), () => review(deck), "pri sm"), btn(L("Add card", "Kart ekle"), () => newCard(), "sm"))
+      // v1.8: counts with explicit names: cards in deck vs due reviews vs today's new-card allowance (shared by all decks)
+      (() => {
+        const sel2 = all.filter((c) => !deck || c.deck === deck);
+        const now3 = Date.now();
+        const rev = sel2.filter((c) => c.hist.length && c.due <= now3 && !c.suspended).length;
+        const nw = dueCards(deck).length - rev;
+        const per = store.get("cards.newPerDay", 15);
+        return h("div.note", L(`${deck ? deckN(deck) : "All decks"}: ${sel2.length} cards · ${rev} reviews due now · ${nw} new cards available today (daily limit ${per}, shared by all decks).`, `${deck ? deckN(deck) : "Tüm desteler"}: ${sel2.length} kart · şimdi zamanı gelen ${rev} tekrar · bugün eklenebilecek ${nw} yeni kart (günlük sınır ${per}, tüm destelerde ortak).`));
+      })(),
+      h("div.row", { style: { margin: "8px 0" } }, seg([{ v: "", l: [L("All decks", "Tüm desteler") + ` · ${all.length}`, L("All decks", "Tüm desteler") + ` · ${all.length}`] }, ...decks.map((d) => {
+        const n = all.filter((c) => c.deck === d).length;
+        return { v: d, l: [`${deckN(d)} · ${n}`, `${deckN(d)} · ${n}`] };
+      })], deck, (v) => D7.go("#/flashcards" + (v ? "?deck=" + v : ""))), btn(L("Review due ▶", "Zamanı gelenleri çalış ▶"), () => review(deck), "pri sm"), btn(L("Add card", "Kart ekle"), () => newCard(), "sm"))
     );
     const list = all.filter((c) => !deck || c.deck === deck).sort((a, b) => a.due - b.due);
     w.appendChild(table([L("Card", "Kart"), L("Deck", "Deste"), L("Type", "Tip"), L("Due", "Zamanı"), L("Interval", "Aralık"), L("Ease", "Kolaylık"), L("Recall", "Hatırlama"), L("Median speed", "Medyan hız"), L("Lapses", "Unutma"), ""], list.slice(0, 300).map((c) => {
       const r = retention(c);
       const sp = rtStats(c.hist.filter((x) => x.ok).map((x) => x.rt));
-      return [c.front.slice(0, 60), c.deck, c.type, !c.hist.length ? L("new", "yeni") : c.due <= Date.now() ? L("now", "şimdi") : new Date(c.due).toLocaleDateString(), c.ivl ? c.ivl + L("d", "g") : "–", fmt(c.ease, 2), r == null ? "–" : Math.round(r * 100) + "%", sp ? fmt(sp.median / 1e3, 1) + "s" : "–", String(c.lapses), h("button.btn.sm", { onclick: () => {
+      return [c.front.slice(0, 60), deckN(c.deck), LL(TYPE_L[c.type] || [c.type, c.type]), !c.hist.length ? L("new", "yeni") : c.due <= Date.now() ? L("now", "şimdi") : new Date(c.due).toLocaleDateString(window.__loc ? window.__loc() : void 0), c.ivl ? c.ivl + L("d", "g") : "–", fmt(c.ease, 2), r == null ? "–" : Math.round(r * 100) + "%", sp ? fmt(sp.median / 1e3, 1) + "s" : "–", String(c.lapses), h("button.btn.sm", { onclick: () => {
         removeCard(c.id);
         D7.render();
       } }, "✕")];
@@ -28036,7 +28308,7 @@ ${ctx2}`;
     w.appendChild(h("h2", L("History and comparison", "Geçmiş ve karşılaştırma")));
     if (!ih.length) w.appendChild(h("div.note", L("No simulations yet.", "Henüz simülasyon yok.")));
     else {
-      w.appendChild(table([L("When", "Ne zaman"), L("Format", "Format"), L("Sections", "Bölümler")], ih.slice().reverse().slice(0, 30).map((x) => [new Date(x.t).toLocaleString(), x.name, x.res.map((r) => {
+      w.appendChild(table([L("When", "Ne zaman"), L("Format", "Format"), L("Sections", "Bölümler")], ih.slice().reverse().slice(0, 30).map((x) => [new Date(x.t).toLocaleString(window.__loc ? window.__loc() : void 0), x.name, x.res.map((r) => {
         const g = D7.GAMES.find((y) => y.id === r.g);
         const prev = ih.filter((z) => z.f === x.f && z.t < x.t).flatMap((z) => z.res.filter((s2) => s2.g === r.g).map((s2) => s2.score)).filter(Number.isFinite);
         const better = prev.filter((p) => g.lowerBetter ? r.score < p : r.score > p).length;
@@ -28082,11 +28354,12 @@ ${ctx2}`;
     return h("span.lvl.l" + M.lvl, M.name);
   };
   var SYN = { mm: "market making piyasa yapıcı", mental: "math matematik arithmetic aritmetik", prob: "probability olasılık", est: "estimation tahmin fermi", rt: "reaction tepki", wm: "working memory bellek hafıza", ev: "expected value beklenen değer" };
+  var fold2 = (t) => String(t).replace(/[İIı]/g, "i").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ş/g, "s").replace(/ğ/g, "g").replace(/ç/g, "c").replace(/ö/g, "o").replace(/ü/g, "u");
   function fuzzy(q, text2) {
-    q = q.toLowerCase().trim();
+    q = fold2(q).trim();
     if (!q) return 1;
-    text2 = text2.toLowerCase();
-    const ex = Object.entries(SYN).filter(([k]) => q === k).map(([, v]) => v).join(" ");
+    text2 = fold2(text2);
+    const ex = Object.entries(SYN).filter(([k]) => q === k).map(([, v]) => fold2(v)).join(" ");
     if (ex && ex.split(" ").some((w) => text2.includes(w))) return 3;
     if (text2.includes(q)) return 4 - Math.min(2, text2.indexOf(q) / 20);
     const ws = q.split(/\s+/);
@@ -28119,8 +28392,17 @@ ${ctx2}`;
     d.size = d.size || {};
     return d;
   };
+  var DEDIT = false;
+  var DUNDO = [];
+  var dashSave = (c) => {
+    DUNDO.push(JSON.stringify(dashCfg()));
+    if (DUNDO.length > 20) DUNDO.shift();
+    store.set("dash", c);
+    D8.render();
+  };
   function dashboard() {
     const cfg = dashCfg();
+    const fresh = !allSessions().length && !store.get("dash", null);
     for (const k of Object.keys(WIDGETS)) if (!cfg.order.includes(k)) cfg.order.push(k);
     const wrap2 = h("div");
     const grid = h("div.dash");
@@ -28136,13 +28418,25 @@ ${ctx2}`;
         store.set("dash", c);
         D8.render();
       } }, h("option", { value: "" }, L("+ Show widget…", "+ Bileşen göster…")), cfg.hidden.map((k) => h("option", { value: k }, LL(WIDGETS[k][0])))) : null,
-      btn(L("Reset layout", "Düzeni sıfırla"), () => {
-        store.set("dash", null);
+      DEDIT ? h("span.row", { style: { gap: "6px" } }, btn(L("Undo", "Geri al"), () => {
+        const u = DUNDO.pop();
+        if (u) {
+          store.set("dash", JSON.parse(u));
+          D8.render();
+        }
+      }, "sm" + (DUNDO.length ? "" : " dis")), btn(L("Reset layout", "Düzeni sıfırla"), () => dashSave(null), "sm"), btn(L("Done", "Bitti"), () => {
+        DEDIT = false;
+        DUNDO = [];
+        D8.render();
+      }, "pri sm")) : btn(L("Edit layout", "Düzeni düzenle"), () => {
+        DEDIT = true;
         D8.render();
       }, "sm")
     );
+    const FIRST2 = ["continue", "quick", "next"];
     for (const k of cfg.order) {
       if (cfg.hidden.includes(k) || !WIDGETS[k]) continue;
+      if (fresh && !DEDIT && !FIRST2.includes(k)) continue;
       const size = cfg.size[k] || WIDGETS[k][1];
       let body;
       try {
@@ -28150,21 +28444,27 @@ ${ctx2}`;
       } catch (e) {
         body = h("pre", String(e));
       }
+      const mv = (d) => {
+        const c = dashCfg();
+        const i = c.order.indexOf(k);
+        const j = i + d;
+        if (j < 0 || j >= c.order.length) return;
+        [c.order[i], c.order[j]] = [c.order[j], c.order[i]];
+        dashSave(c);
+      };
       const box2 = h(
-        "section.wdg.w" + size,
-        { draggable: "true", "data-k": k },
-        h("div.wh2", h("span", LL(WIDGETS[k][0])), h("span.sp"), h("button", { title: L("Resize", "Boyutlandır"), onclick: () => {
+        "section.wdg.w" + size + (DEDIT ? ".editing" : ""),
+        { draggable: DEDIT ? "true" : "false", "data-k": k },
+        h("div.wh2", h("span", LL(WIDGETS[k][0])), h("span.sp"), DEDIT ? [h("button", { title: L("Move earlier", "Öne al"), "aria-label": L("Move earlier", "Öne al"), onclick: () => mv(-1) }, "←"), h("button", { title: L("Move later", "Sona al"), "aria-label": L("Move later", "Sona al"), onclick: () => mv(1) }, "→"), h("button", { title: L("Resize", "Boyutlandır"), "aria-label": L("Resize", "Boyutlandır"), onclick: () => {
           const c = dashCfg();
           const seq = [3, 4, 6, 8, 12];
           c.size[k] = seq[(seq.indexOf(size) + 1) % seq.length];
-          store.set("dash", c);
-          D8.render();
-        } }, "⇔"), h("button", { title: L("Hide", "Gizle"), onclick: () => {
+          dashSave(c);
+        } }, "⇔"), h("button", { title: L("Hide", "Gizle"), "aria-label": L("Hide", "Gizle"), onclick: () => {
           const c = dashCfg();
           c.hidden.push(k);
-          store.set("dash", c);
-          D8.render();
-        } }, "✕")),
+          dashSave(c);
+        } }, "✕")] : null),
         h("div.wb", body)
       );
       box2.addEventListener("dragstart", (e) => {
@@ -28185,12 +28485,11 @@ ${ctx2}`;
         const o = c.order.filter((x) => x !== src);
         o.splice(o.indexOf(k), 0, src);
         c.order = o;
-        store.set("dash", c);
-        D8.render();
+        dashSave(c);
       });
       grid.appendChild(box2);
     }
-    wrap2.append(head, h("div.note", { style: { padding: "2px 14px" } }, L("Drag widgets to reorder, ⇔ to resize, ✕ to hide. The layout is saved.", "Sıralamak için sürükle, boyut için ⇔, gizlemek için ✕. Düzen kaydedilir.")), grid);
+    wrap2.append(...[head, DEDIT ? h("div.note", { style: { padding: "2px 14px" } }, L("Editing: drag a widget or use ← → to move, ⇔ to resize, ✕ to hide. Undo reverts the last change.", "Düzenleme: bileşeni sürükle ya da ← → ile taşı, boyut için ⇔, gizlemek için ✕. Geri al son değişikliği geri alır.")) : fresh ? h("div.note", { style: { padding: "2px 14px" } }, L("More widgets (plan, reviews, skills, records) appear after your first sessions.", "Diğer bileşenler (plan, tekrarlar, beceriler, rekorlar) ilk oturumlarından sonra görünür.")) : null, grid].filter(Boolean));
     return wrap2;
   }
   var li = (name, val, on) => h("div.li", { onclick: on, tabIndex: 0, onkeydown: (e) => {
@@ -28200,17 +28499,35 @@ ${ctx2}`;
     continue() {
       const rs = D8.GAMES.map((g) => ({ g, r: store.get("resume." + g.id, null) })).filter((x) => x.r).sort((a, b) => b.r.t - a.r.t);
       const last = allSessions().sort((a, b) => b.t - a.t)[0];
-      return h(
-        "div",
-        rs.length ? rs.slice(0, 4).map((x) => li(LL(x.g.name) + " · " + L("Q", "S") + x.r.k + (x.r.cfg.n ? "/" + x.r.cfg.n : ""), ago2(x.r.t), () => D8.resume(x.g))) : h("div.note", L("No unfinished session.", "Yarım kalan oturum yok.")),
-        last ? h("div", { style: { marginTop: "6px" } }, btn(L("Play again: ", "Tekrar oyna: ") + LL(last.g.name) + " ▶", () => D8.play(last.g, D8.cfgOf(last.g)), "pri sm")) : null
-      );
+      const left = (r) => {
+        const m = +r.cfg.min;
+        if (!m) return "";
+        const ms3 = Math.max(0, m * 6e4 - (r.el || 0));
+        const sec2 = Math.ceil(ms3 / 1e3);
+        return " · " + Math.floor(sec2 / 60) + ":" + String(sec2 % 60).padStart(2, "0") + L(" left", " kaldı");
+      };
+      if (rs.length) return h("div", rs.slice(0, 3).map((x) => h(
+        "div.resume-row",
+        h("div", h("b", LL(x.g.name)), h("div.dimc", L("Question ", "Soru ") + x.r.k + (x.r.cfg.n ? "/" + x.r.cfg.n : "") + left(x.r) + " · " + ago2(x.r.t))),
+        h("div.row", { style: { gap: "6px" } }, h("button.btn.pri.sm", { onclick: () => D8.resume(x.g) }, L("Continue ▶", "Devam et ▶")), h("button.btn.sm", { onclick: () => {
+          store.set("resume." + x.g.id, null);
+          D8.play(x.g, D8.cfgOf(x.g));
+        } }, L("New round", "Yeni tur")))
+      )));
+      if (last) return h("div", h("div.note", L("No unfinished session.", "Yarım kalan oturum yok.")), h("div.row", { style: { marginTop: "6px", gap: "6px" } }, h("button.btn.pri.sm", { onclick: () => D8.play(last.g, D8.cfgOf(last.g)) }, L("Start with last settings: ", "Son ayarla başla: ") + LL(last.g.name) + " ▶"), h("button.btn.sm", { onclick: () => D8.go("#/g/" + last.g.id) }, L("Lobby", "Lobi"))));
+      const p = plan(10)[0];
+      return h("div", h("div.note", L("Nothing played yet. A good first exercise:", "Henüz oynanmadı. İyi bir ilk alıştırma:")), p ? h("div.row", { style: { marginTop: "6px", gap: "6px" } }, h("button.btn.pri.sm", { onclick: () => D8.play(p.g, D8.cfgOf(p.g)) }, LL(p.g.name) + " ▶")) : null);
     },
     quick() {
+      const m0 = store.get("quick.min", 15);
       return h(
         "div",
         h("div.note", L("A session built from declining skills, mistakes, due reviews and unplayed games, played back to back.", "Düşen becerilerden, hatalardan, zamanı gelen tekrarlardan ve oynanmamış oyunlardan oluşan, arka arkaya oynanan bir seans.")),
-        h("div.qs", { style: { marginTop: "6px" } }, [5, 10, 15, 20, 30, 60].map((m) => h("button.btn.sm" + (m === 15 ? ".pri" : ""), { onclick: () => runPlan(m) }, m + L(" min", " dk"))))
+        h("div.qs", { style: { marginTop: "6px" }, role: "radiogroup", "aria-label": L("Duration", "Süre") }, [5, 10, 15, 20, 30, 60].map((m) => h("button.btn.sm" + (m === m0 ? ".sel" : ""), { role: "radio", "aria-checked": String(m === m0), onclick: () => {
+          store.set("quick.min", m);
+          D8.render();
+        } }, m + L(" min", " dk")))),
+        h("div", { style: { marginTop: "8px" } }, h("button.btn.pri.sm", { onclick: () => runPlan(m0) }, L(`Start ${m0}-minute session ▶`, `${m0} dakikalık seansı başlat ▶`)))
       );
     },
     today() {
@@ -28236,15 +28553,13 @@ ${ctx2}`;
     reviews() {
       const c = dueCards2().length, m = mistakesDue().length;
       const gd = D8.GAMES.map((g) => ({ g, s: gameStats(g) })).filter((x) => x.s.n && x.s.next <= Date.now());
-      return h("div", li(L("Flashcards due", "Zamanı gelen kartlar"), String(c), () => D8.go("#/flashcards")), li(L("Mistakes to repeat", "Tekrarlanacak hatalar"), String(m), () => D8.go("#/mistakes?due=1")), li(L("Games due for spaced review", "Aralıklı tekrar zamanı gelen oyunlar"), String(gd.length), () => D8.go("#/library?f=due")));
+      return h("div", li(L("Flashcards due now (incl. today's new cards)", "Şimdi zamanı gelen kartlar (bugünkü yeniler dahil)"), String(c), () => D8.go("#/flashcards")), li(L("Mistakes due to repeat now (of all open mistakes)", "Şimdi tekrar zamanı gelen hatalar (tüm açık hatalardan)"), `${m} / ${store.get("mistakes", []).filter((x) => !x.mastered).length}`, () => D8.go("#/mistakes?due=1")), m ? h("div", { style: { margin: "4px 0 6px" } }, btn(L("Practise my due mistakes (unscored) ▶", "Hatalarımı çalış (puansız) ▶"), () => drillDue(), "sm")) : null, li(L("Games due for spaced review", "Aralıklı tekrar zamanı gelen oyunlar"), String(gd.length), () => D8.go("#/library?f=due")));
     },
     weak() {
-      const sk2 = skillRows().filter((x) => x.n).sort((a, b) => a.v - b.v).slice(0, 5);
-      return sk2.length ? h("div", sk2.map((x) => li(x.name, Math.round(x.v * 100) + "%", () => D8.go("#/skills?s=" + x.id)))) : h("div.note", L("Play a few sessions: skills need data first.", "Birkaç oturum oyna: beceriler önce veri ister."));
+      return skillRank("weak");
     },
     strong() {
-      const sk2 = skillRows().filter((x) => x.n).sort((a, b) => b.v - a.v).slice(0, 5);
-      return sk2.length ? h("div", sk2.map((x) => li(x.name, Math.round(x.v * 100) + "%", () => D8.go("#/skills?s=" + x.id)))) : h("div.note", "–");
+      return skillRank("strong");
     },
     mastery() {
       const cnt = LEVELS.map(() => 0);
@@ -28292,7 +28607,8 @@ ${ctx2}`;
     if (spec.g && (spec.re || spec.topic)) {
       const tr = history(spec.g).slice(-25).flatMap((r) => r.trials || []).filter((x) => spec.re ? spec.re.test(x.q || "") : x.t === spec.topic);
       const n = tr.length;
-      return { n, v: n ? tr.filter((x) => x.ok).length / n : 0, kind: "acc" };
+      const c = tr.filter((x) => x.ok).length;
+      return { n, c, v: n ? c / n : 0, kind: "acc" };
     }
     const ids = spec.games || [spec.g];
     const gs = ids.map((id) => D8.GAMES.find((x) => x.id === id)).filter(Boolean);
@@ -28301,10 +28617,35 @@ ${ctx2}`;
     return { n: played.reduce((a, g) => a + history(g.id).length, 0), v: played.reduce((a, g) => a + mastery(g).lvl, 0) / played.length / 6, kind: "mastery", gs };
   }
   var gamesOf = (spec) => (spec.games || [spec.g]).map((id) => D8.GAMES.find((x) => x.id === id)).filter(Boolean);
+  function skillLabel(x) {
+    if (!x.n) return L("no data", "veri yok");
+    if (x.kind === "acc") return `${fmt(x.v * 100, 0)}% · ${x.c}/${x.n}`;
+    return `${LL(LEVELS[Math.round(x.v * 6)] || LEVELS[0])} · ${Math.round(x.v * 6)}/6 · ${x.n} ${L(x.n === 1 ? "session" : "sessions", "oturum")}`;
+  }
+  var RANK_MIN = 10;
+  function skillRank(which) {
+    const rows = skillRows();
+    const q = rows.filter((x) => x.kind === "acc" && x.n >= RANK_MIN).sort((a, b) => a.v - b.v);
+    const tie = q.length >= 2 && q[q.length - 1].v - q[0].v < 0.02;
+    if (q.length < 2 || tie) {
+      const close2 = rows.filter((x) => x.kind === "acc" && x.n && x.n < RANK_MIN).sort((a, b) => b.n - a.n).slice(0, 2);
+      if (which === "strong") return h("div.note", L("Shown once at least two skills can be compared.", "En az iki beceri karşılaştırılabilince gösterilir."));
+      return h(
+        "div",
+        h("div.note", tie ? L(`All ${q.length} measured skills are level (within 2 points): no weakest skill yet.`, `Ölçülen ${q.length} becerinin hepsi aynı düzeyde (2 puan içinde): henüz en zayıf beceri yok.`) : L(`Not enough evidence to rank skills yet: each needs at least ${RANK_MIN} recorded answers.`, `Becerileri sıralamak için henüz yeterli veri yok: her biri en az ${RANK_MIN} kayıtlı cevap ister.`)),
+        close2.map((x) => li(x.name, `${x.n}/${RANK_MIN} ${L("answers", "cevap")}`, () => D8.go("#/skills?s=" + x.id)))
+      );
+    }
+    const half = Math.ceil(q.length / 2);
+    const strong = q.slice(-Math.min(3, half)).reverse();
+    const weak = q.slice(0, Math.min(3, q.length - strong.length));
+    const list = which === "strong" ? strong : weak;
+    return h("div", list.map((x) => li(x.name, skillLabel(x), () => D8.go("#/skills?s=" + x.id))));
+  }
   function skillRows() {
     return SKILLS2.flatMap((s2) => s2.subs.map(([id, n, spec]) => {
       const r = subValue(spec);
-      return { id, name: LL(n), v: r.v, n: r.n, spec, parent: s2 };
+      return { id, name: LL(n), v: r.v, n: r.n, c: r.c, kind: r.kind, spec, parent: s2 };
     }));
   }
   function skillMapPage(q) {
@@ -28324,7 +28665,7 @@ ${ctx2}`;
           } },
           h("span", { style: { flex: 1 } }, LL(n)),
           h("div.bar" + (r.n ? "" : ".na"), h("i", { style: { width: (r.n ? Math.round(r.v * 100) : 100) + "%" } })),
-          h("span.mono", { style: { width: "92px", textAlign: "right", fontSize: "11px" } }, r.n ? `${Math.round(r.v * 100)}% · n=${r.n}` : L("insufficient", "yetersiz"))
+          h("span.mono", { style: { minWidth: "92px", textAlign: "right", fontSize: "11px" } }, r.n ? skillLabel({ ...r, n: r.n }) : L("insufficient", "yetersiz"))
         ))
       ));
     }
@@ -28563,7 +28904,7 @@ ${ctx2}`;
       D8.fmtScore(r.g, r.score),
       r.acc != null ? Math.round(r.acc * 100) + "%" : "–",
       r.rt ? fmt(r.rt / 1e3, 2) + "s" : "–",
-      r.dur ? fmt(r.dur / 6e4, 1) + L("m", "dk") : "–",
+      r.dur ? durTxt(r.dur) : "–",
       r.trials ? String(r.trials.length) : "–",
       r.trials || r.rounds ? h("button.btn.sm", { onclick: () => replay(r) }, "⏵ " + L("Replay", "Tekrar")) : h("span.dimc", L("summary only", "sadece özet"))
     ]), "nums"));
@@ -28640,7 +28981,7 @@ ${ctx2}`;
     };
     box2.appendChild(h(
       "div",
-      h("h3", LL(rec.g.name) + " · " + new Date(rec.t).toLocaleString()),
+      h("h3", LL(rec.g.name) + " · " + new Date(rec.t).toLocaleString(window.__loc ? window.__loc() : void 0)),
       view,
       pos,
       h("div.row", { style: { marginTop: "8px" } }, btn("⏮", () => {
@@ -28688,7 +29029,7 @@ ${ctx2}`;
       h("h1", L("Personal records", "Kişisel rekorlar")),
       h("div.sub", L("Best score per game and per setting (easy, medium, hard, custom, adaptive and exam are kept apart).", "Oyun ve ayar başına en iyi skor (kolay, orta, zor, özel, uyarlanır ve sınav ayrı tutulur).")),
       h("div.kpi", { style: { margin: "10px 0" } }, h("div", h("b", String(rec.length)), h("i", L("records", "rekor"))), streak ? h("div", h("b", String(streak.meta.best)), h("i", L("longest streak · ", "en uzun seri · ") + LL(streak.g.name))) : null, fast ? h("div", h("b", fmt(fast.rt / 1e3, 2) + "s"), h("i", L("fastest median (≥80% acc.) · ", "en hızlı medyan (≥%80 isabet) · ") + LL(fast.g.name))) : null),
-      rec.length ? table([L("Game", "Oyun"), L("Setting", "Ayar"), L("Best", "En iyi"), L("Accuracy", "İsabet"), L("Date", "Tarih")], rec.map((r) => [LL(r.g.name), r.tag, D8.fmtScore(r.g, r.score), r.acc != null ? Math.round(r.acc * 100) + "%" : "–", new Date(r.t).toLocaleDateString()]), "nums") : h("div.note", L("No sessions yet.", "Henüz oturum yok."))
+      rec.length ? table([L("Game", "Oyun"), L("Setting", "Ayar"), L("Best", "En iyi"), L("Accuracy", "İsabet"), L("Date", "Tarih")], rec.map((r) => [LL(r.g.name), r.tag, D8.fmtScore(r.g, r.score), r.acc != null ? Math.round(r.acc * 100) + "%" : "–", new Date(r.t).toLocaleDateString(window.__loc ? window.__loc() : void 0)]), "nums") : h("div.note", L("No sessions yet.", "Henüz oturum yok."))
     );
   }
   function masteryPage() {
@@ -28791,7 +29132,7 @@ ${ctx2}`;
     for (const g of D8.GAMES) {
       out.push(it(LL(g.name), modName2(g.mod), () => A.play(g, A.cfgOf(g)), g.name.join(" ") + " " + g.id));
       out.push(it(LL(g.name) + " · " + L("lobby", "lobi"), L("settings, rules, tutorial", "ayarlar, kurallar, eğitim"), () => D8.go("#/g/" + g.id), g.name.join(" ")));
-      if (g.presets) for (const p of Object.keys(g.presets)) out.push(it(LL(g.name) + " · " + p, L("game mode", "oyun modu"), () => A.play(g, { ...A.cfgOf(g), ...g.presets[p], preset: p }), g.name.join(" ")));
+      if (g.presets) for (const p of Object.keys(g.presets)) out.push(it(LL(g.name) + " · " + LL({ easy: ["Easy", "Kolay"], medium: ["Medium", "Orta"], hard: ["Hard", "Zor"] }[p] || [p, p]), L("game mode", "oyun modu"), () => A.play(g, { ...A.cfgOf(g), ...g.presets[p], preset: p }), g.name.join(" ")));
     }
     for (const grp of NAV) for (const [, target, , lab2] of grp.items) out.push(it(LL(lab2), LL(grp.t), () => target.startsWith("#") ? D8.go(target) : target === "act:continue" ? A.continueTraining() : A.openAi(target.slice(3)), lab2.join(" ")));
     for (const x of LIB_INDEX || []) out.push(it(x.t, x.s, () => D8.go(x.href), x.k || ""));
@@ -28808,7 +29149,7 @@ ${ctx2}`;
     }));
     for (const [id, [, lab2]] of Object.entries(ACTIONS)) out.push(it(LL(lab2), binding(id) || "", () => document.dispatchEvent(new CustomEvent("tm-act", { detail: id })), "shortcut kısayol"));
     out.push(it("AI Coach / AI Koç", "AI", () => A.openAi("coach")), it("AI Interviewer / AI Mülakatçı", "AI", () => A.openAi("interview")));
-    for (const r of allSessions().sort((a, b) => b.t - a.t).slice(0, 15)) out.push(it(`${LL(r.g.name)} · ${new Date(r.t).toLocaleString()} · ${D8.fmtScore(r.g, r.score)}`, L("previous session", "önceki oturum"), () => replay(r)));
+    for (const r of allSessions().sort((a, b) => b.t - a.t).slice(0, 15)) out.push(it(`${LL(r.g.name)} · ${new Date(r.t).toLocaleString(window.__loc ? window.__loc() : void 0)} · ${D8.fmtScore(r.g, r.score)}`, L("previous session", "önceki oturum"), () => replay(r)));
     for (const r of records().slice(0, 40)) out.push(it(`${LL(r.g.name)} · ${L("record", "rekor")} ${D8.fmtScore(r.g, r.score)} (${r.tag})`, L("personal record", "kişisel rekor"), () => D8.go("#/records")));
     return out;
   }
@@ -29081,15 +29422,6 @@ ${ctx2}`;
       }, onkeydown: (e) => {
         if (e.key === "Enter") e.target.click();
       } }, LL(c.n))));
-      side.appendChild(h("div", { style: { marginTop: "12px" } }, btn(L("Reset everything", "Her şeyi sıfırla"), () => confirmDlg(L("Reset all settings?", "Tüm ayarlar sıfırlansın mı?"), L("Appearance, typography, keyboard, answer engine, sidebar and dashboard return to defaults. Results, history, mistakes and flashcards are kept.", "Görünüm, tipografi, klavye, cevap motoru, kenar çubuğu ve panel varsayılana döner. Sonuçlar, geçmiş, hatalar ve kartlar korunur."), L("Reset", "Sıfırla"), () => {
-        resetPrefs();
-        resetBindings();
-        store.set("answer", {});
-        store.set("nav", {});
-        store.set("dash", null);
-        useTheme("tradermath");
-        D9.render();
-      }), "sm")));
       const list = filt ? C2.flatMap((c) => c.items.filter((it) => (LL(it[1]) + " " + LL(it[2]) + " " + it[1].join(" ")).toLowerCase().includes(filt)).map((it) => [c, it])) : cur.items.map((it) => [cur, it]);
       body.appendChild(h("div.row", h("h2", { style: { margin: 0 } }, filt ? L(`Results for "${filt}"`, `"${filt}" sonuçları`) : LL(cur.n)), h("span", { style: { flex: 1 } }), !filt ? btn(L("Reset this category", "Bu kategoriyi sıfırla"), () => {
         cur.items.forEach((it) => it[4] && it[4]());
@@ -29104,6 +29436,21 @@ ${ctx2}`;
         D9.render();
       } }, "↺") : null)));
     };
+    if (!filt && cur.id === "data") body.appendChild(h(
+      "div.panel.danger-zone",
+      { style: { marginTop: "18px" } },
+      h("b", L("Reset all preferences", "Tüm tercihleri sıfırla")),
+      h("div.note", L("Affects only preferences: appearance, typography, keyboard bindings, answer engine, sidebar and dashboard layout go back to defaults. Kept: results, history, personal records, mistakes, flashcards and review schedule, saved game settings. To delete history use the data tools above.", "Sadece tercihleri etkiler: görünüm, tipografi, tuş atamaları, cevap motoru, kenar çubuğu ve panel düzeni varsayılana döner. Korunur: sonuçlar, geçmiş, kişisel rekorlar, hatalar, kartlar ve tekrar takvimi, kayıtlı oyun ayarları. Geçmişi silmek için yukarıdaki veri araçlarını kullan.")),
+      btn(L("Reset preferences…", "Tercihleri sıfırla…"), () => confirmDlg(L("Reset all preferences?", "Tüm tercihler sıfırlansın mı?"), L("Appearance, typography, keyboard, answer engine, sidebar and dashboard return to defaults. Results, history, mistakes and flashcards are kept.", "Görünüm, tipografi, klavye, cevap motoru, kenar çubuğu ve panel varsayılana döner. Sonuçlar, geçmiş, hatalar ve kartlar korunur."), L("Reset preferences", "Tercihleri sıfırla"), () => {
+        resetPrefs();
+        resetBindings();
+        store.set("answer", {});
+        store.set("nav", {});
+        store.set("dash", null);
+        useTheme("tradermath");
+        D9.render();
+      }), "sm")
+    ));
     w.append(h("div.row", h("h1", { style: { margin: 0 } }, L("Settings", "Ayarlar")), h("span", { style: { flex: 1 } }), search), h("div.setc", side, body));
     draw2();
     return w;
@@ -29136,7 +29483,7 @@ ${ctx2}`;
     }
     const sh = document.querySelector(".shell.mob-open");
     if (sh) {
-      sh.classList.remove("mob-open");
+      setDrawer(false);
       return true;
     }
     if (running && curApi && !curApi.finished) {
@@ -29301,7 +29648,7 @@ ${ctx2}`;
         "div.panel",
         { style: { borderColor: "var(--acc)" } },
         h("b", L("Unfinished session", "Yarım kalan oturum")),
-        h("div.note", L(`Question ${rs.k}${rs.cfg.n ? "/" + rs.cfg.n : ""} · ${rs.c} correct · saved ${new Date(rs.t).toLocaleString()}`, `Soru ${rs.k}${rs.cfg.n ? "/" + rs.cfg.n : ""} · ${rs.c} doğru · kayıt ${new Date(rs.t).toLocaleString()}`)),
+        h("div.note", L(`Question ${rs.k}${rs.cfg.n ? "/" + rs.cfg.n : ""} · ${rs.c} correct · saved ${new Date(rs.t).toLocaleString(window.__loc ? window.__loc() : void 0)}`, `Soru ${rs.k}${rs.cfg.n ? "/" + rs.cfg.n : ""} · ${rs.c} doğru · kayıt ${new Date(rs.t).toLocaleString(window.__loc ? window.__loc() : void 0)}`)),
         h("div.row", btn(L("Continue ▶", "Devam et ▶"), () => resume(g), "pri sm"), btn(L("Discard", "Sil"), () => {
           store.set("resume." + g.id, null);
           drawSettings();
@@ -29355,14 +29702,58 @@ ${ctx2}`;
       if (locked) setBox.appendChild(h("div.note", { style: { marginTop: "6px" } }, L("Set by the difficulty level. Pick Custom to change them.", "Zorluk seviyesine göre ayarlı. Değiştirmek için Özel seç.")));
       setBox.appendChild(h("div.note", { style: { marginTop: "6px" } }, h("span.kbd", "Ctrl+Enter"), L(" start · ", " başlat · "), h("span.kbd", "Ctrl+Shift+Enter"), L(" practice · ", " pratik · "), h("span.kbd", "Ctrl+Tab"), L(" next tab", " sonraki sekme")));
     };
-    const persist = () => store.set("cfg." + g.id, { preset, cfg });
+    const hooks = { start: () => {
+    } };
+    const persist = () => {
+      store.set("cfg." + g.id, { preset, cfg });
+      hooks.start();
+    };
     drawSettings();
-    const start = btn(L("Start", "Başla") + " ▶", () => play(g, Object.assign({}, cfg, { preset })), "pri big wide");
+    let lmode = store.get("lobmode." + g.id, "scored");
+    const startBox = h("div.start-box");
+    const drawStart = () => {
+      clear(startBox);
+      const pr = lmode === "practice";
+      startBox.append(
+        seg([{ v: "scored", l: ["Scored", "Puanlı"] }, { v: "practice", l: ["Practice", "Pratik"] }], lmode, (v) => {
+          lmode = v;
+          store.set("lobmode." + g.id, v);
+          drawStart();
+        }),
+        h("div.start-sum", cfgSummary(g, cfg, preset, pr)),
+        h("button.btn.pri.big.wide.start-main", { onclick: () => pr ? curLobby.practice() : curLobby.start() }, pr ? L("Start practice ▶", "Pratiği başlat ▶") : L("Start scored ▶", "Puanlı başlat ▶"))
+      );
+    };
+    drawStart();
+    hooks.start = drawStart;
+    const start = startBox;
     const el2 = academyLobby(g, { settingsEl: setBox, start, cfg });
     curLobby = { start: () => play(g, Object.assign({}, cfg, { preset })), practice: () => play(g, Object.assign({}, cfg, store.get("sand." + g.id, {}), { preset: "practice" }), { mode: "practice" }), cycle: (d) => el2.cycleTab && el2.cycleTab(d) };
     return el2;
   }
   var PRESET_L = { easy: ["Easy", "Kolay"], medium: ["Medium", "Orta"], hard: ["Hard", "Zor"] };
+  function cfgSummary(g, cfg, preset, practice) {
+    const S3 = g.settings || [];
+    const lab2 = (k) => {
+      const s2 = S3.find((x) => x.k === k);
+      return s2 ? LL(s2.l).replace(/\s*\((max|en çok|maks)\)/i, "").toLowerCase() : k;
+    };
+    const parts = [];
+    if (g.presets) parts.push(LL(PRESET_L[preset] || ["Custom", "Özel"]));
+    const min = +(cfg.min || cfg.mins || 0);
+    const sess = +(cfg.sess || 0);
+    const lim = [];
+    if (min) lim.push(min + L(" min", " dk"));
+    else if (sess) lim.push(sess + L(" min session", " dk oturum"));
+    const capK = ["n", "rounds", "matches"].find((k) => S3.some((x) => x.k === k) && +cfg[k] > 0);
+    if (capK) lim.push(`${cfg[capK]} ${lab2(capK)}`);
+    if (lim.length === 2) parts.push(lim.join(L(" or ", " veya ")) + L(" · first limit reached ends it", " · önce dolan bitirir"));
+    else if (lim.length) parts.push(lim[0]);
+    else parts.push(L("no time limit", "süre sınırı yok"));
+    if (+cfg.time && S3.some((x) => x.k === "time")) parts.push(`${lab2("time")} ${cfg.time}${L(" s", " sn")}`);
+    parts.push(practice ? L("practice: not recorded in stats", "pratik: istatistiğe yazılmaz") : L("scored: counts in stats & mastery", "puanlı: istatistik ve ustalığa yazılır"));
+    return parts.join(" · ");
+  }
   function cfgOf(g) {
     const saved = store.get("cfg." + g.id, null);
     const preset = saved?.preset || (g.presets ? g.defaultPreset || "medium" : null);
@@ -29397,6 +29788,7 @@ ${ctx2}`;
     clear(app);
     app.appendChild(topbar());
     document.body.classList.toggle("focus", !!store.get("focus", false));
+    document.body.classList.add("in-game");
     const w = h("div.wrap.layout-" + (cfg.__layout || store.get("answer", {}).layout || "standard"));
     const stage = watchMath(h("div.stage"));
     const quit = () => {
@@ -29449,6 +29841,7 @@ ${ctx2}`;
         clock.kill();
         api.finished = true;
         running = false;
+        document.body.classList.remove("in-game");
         window.__lastResult = { id: g.id, score: res.score };
         store.set("resume." + g.id, null);
         const tag = res.tag || (cfg.preset && cfg.preset !== "custom" ? LL(PRESET_L[cfg.preset] || [cfg.preset]) : L("Custom", "Özel"));
@@ -29579,7 +29972,7 @@ ${ctx2}`;
   }
   function statusbar() {
     const n = GAMES.reduce((a, g) => a + history(g.id).filter((r) => Date.now() - r.t < 864e5).length, 0);
-    return h("div.statusbar", h("span", h("span.dot"), L("LOCAL", "YEREL")), h("span", store.get("offline", false) ? L("OFFLINE MODE", "ÇEVRİMDIŞI MOD") : L("no telemetry", "telemetri yok")), h("span", "AI: " + (store.get("ai.enabled", false) && !store.get("offline", false) ? L("on", "açık") : L("off", "kapalı"))), h("span", L(`today ${n} sessions`, `bugün ${n} oturum`)), h("span", { style: { marginLeft: "auto" } }, "Ctrl+K " + L("command palette", "komut paleti") + " · ? " + L("shortcuts", "kısayollar") + " · v1.7.2"));
+    return h("div.statusbar", h("span", h("span.dot"), L("LOCAL", "YEREL")), h("span", store.get("offline", false) ? L("OFFLINE MODE", "ÇEVRİMDIŞI MOD") : L("no telemetry", "telemetri yok")), h("span", "AI: " + (store.get("ai.enabled", false) && !store.get("offline", false) ? L("on", "açık") : L("off", "kapalı"))), h("span", L(`today ${n} sessions`, `bugün ${n} oturum`)), h("span", { style: { marginLeft: "auto" } }, "Ctrl+K " + L("command palette", "komut paleti") + " · ? " + L("shortcuts", "kısayollar") + " · v1.8.0"));
   }
   var parse = (hs) => {
     const [path2, qs] = hs.split("?");
@@ -29613,13 +30006,34 @@ ${ctx2}`;
     return [[labelFor(hs), null]];
   }
   var narrow = () => window.matchMedia("(max-width: 760px)").matches;
+  function setDrawer(open3) {
+    const sh = document.querySelector(".shell");
+    if (!sh) return;
+    const was = sh.classList.contains("mob-open");
+    if (open3 === was) return;
+    if (open3) {
+      const t = document.querySelector(".top");
+      sh.style.setProperty("--toph", Math.round(t ? t.getBoundingClientRect().bottom : 0) + "px");
+    }
+    sh.classList.toggle("mob-open", open3);
+    document.body.classList.toggle("drawer-open", open3);
+    const main2 = sh.querySelector(".main");
+    if (main2) main2.inert = open3;
+    const fab2 = document.querySelector(".ai-fab");
+    if (fab2) fab2.inert = open3;
+    const mb = document.querySelector(".top .menubtn");
+    if (mb) mb.setAttribute("aria-expanded", String(open3));
+    if (open3) setTimeout(() => {
+      const f = sh.querySelector("nav.sb input, nav.sb .it");
+      if (f) f.focus({ preventScroll: true });
+    }, 0);
+    else if (mb) mb.focus({ preventScroll: true });
+  }
   function menuBtn() {
     const sh = document.querySelector(".shell");
     if (!sh) return;
     if (narrow()) {
-      const t = document.querySelector(".top");
-      sh.style.setProperty("--toph", Math.round(t ? t.getBoundingClientRect().bottom : 0) + "px");
-      sh.classList.toggle("mob-open");
+      setDrawer(!sh.classList.contains("mob-open"));
       return;
     }
     toggleSidebar();
@@ -29666,6 +30080,8 @@ ${ctx2}`;
     go("#/library");
   }
   function render3() {
+    document.body.classList.remove("drawer-open");
+    document.body.classList.remove("in-game");
     document.querySelectorAll(".dlg,.pal,.ctx").forEach((e) => e.remove());
     if (live) {
       live.kill();
@@ -29717,10 +30133,10 @@ ${ctx2}`;
     if (nsv.w && sbMode() === "full") shell.style.setProperty("--sb", nsv.w + "px");
     const counts = { mis: store.get("mistakes", []).filter((x) => !x.mastered).length || null };
     const sb = sidebar({ go, act: actRun, labelFor, counts });
-    const main2 = h("div.main", crumbs(trail(hs), { onMenu: () => shell.classList.toggle("mob-open") }), page);
-    const back = h("div.sb-back", { onclick: () => shell.classList.remove("mob-open") });
+    const main2 = h("div.main", crumbs(trail(hs), { onMenu: () => setDrawer(!shell.classList.contains("mob-open")) }), page);
+    const back = h("div.sb-back", { onclick: () => setDrawer(false) });
     sb.addEventListener("click", (e) => {
-      if (narrow() && e.target.closest(".it")) setTimeout(() => shell.classList.remove("mob-open"), 0);
+      if (narrow() && e.target.closest(".it")) setTimeout(() => setDrawer(false), 0);
     });
     shell.append(sb, back, main2);
     app.append(shell, statusbar());
@@ -29875,6 +30291,7 @@ ${ctx2}`;
   mountAi();
   window.__seed = (n) => R.seed(n);
   window.__gameIds = () => GAMES.map((g) => g.id);
+  window.__games = GAMES;
   render3();
 })();
 </script></body></html>

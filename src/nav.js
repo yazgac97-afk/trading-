@@ -54,13 +54,13 @@ export function sidebar({ go, act, labelFor, counts, gameName }) {
       el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('dragover'); const [g2, src] = e.dataTransfer.getData('text/plain').split('|'); if (g2 !== gid || src === id) return; const m = NS(); const grp = NAV.find((x) => x.id === gid); const ord = m.itemOrder[gid] || grp.items.map((x) => x[0]); const a = ord.filter((x) => x !== src); a.splice(a.indexOf(id), 0, src); m.itemOrder[gid] = a; saveNS(m); redraw(); }); }
     return el; };
   const body = h('div');
-  const redraw = () => { clear(body); const m = NS(); const qq = q.toLowerCase();
+  const redraw = () => { clear(body); const m = NS(); const fd = (t) => String(t).replace(/[İIı]/g, 'i').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); const qq = fd(q);
     // pinned
     const pp = pins().map(findItem).filter(Boolean); if (pp.length && !qq) body.appendChild(h('div.grp', h('div.gh', h('span', L('Pinned', 'Sabitlenenler'))), pp.map((it, i) => itemEl(it, null, { key: 'Ctrl+' + (i + 1) }))));
     // recent pages
     const rc = store.get('nav.recent', []).filter((x) => x !== cur).slice(0, 4); if (rc.length && !qq && m.mode !== 'icons') body.appendChild(h('div.grp', h('div.gh', { onclick: () => toggle('rc') }, h('span', L('Recent', 'Son açılanlar')), h('span.car', m.closed.includes('rc') ? '▸' : '▾')), m.closed.includes('rc') ? null : rc.map((hs) => itemEl(['r:' + hs, hs, '·', [labelFor(hs, 'en'), labelFor(hs, 'tr')]], null))));
     for (const g of groups) { let items = g.items.slice(); const ord = m.itemOrder[g.id]; if (ord) items.sort((a, b) => ord.indexOf(a[0]) - ord.indexOf(b[0]));
-      if (qq) items = items.filter((it) => (LL(it[3]) + ' ' + it[3].join(' ')).toLowerCase().includes(qq)); if (!items.length) continue;
+      if (qq) items = items.filter((it) => fd(LL(it[3]) + ' ' + it[3].join(' ')).includes(qq)); if (!items.length) continue;
       const closed = !qq && m.closed.includes(g.id);
       const gh = h('div.gh', { draggable: 'true', title: L('Drag to reorder · click to fold', 'Sıralamak için sürükle · katlamak için tıkla'), onclick: () => toggle(g.id) }, h('span', LL(g.t)), h('span.car', closed ? '▸' : '▾'));
       gh.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/plain', 'G|' + g.id)); gh.addEventListener('dragover', (e) => e.preventDefault());
