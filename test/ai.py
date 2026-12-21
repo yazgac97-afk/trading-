@@ -1,7 +1,7 @@
 """AI coach end-to-end with a mocked Anthropic API (no real key or network). Writes /tmp/ai.json."""
 import asyncio, json, sys
 from playwright.async_api import async_playwright
-URL = 'file:///home/claude/app/dist/index.html'
+URL = 'file:///home/claude/app/dist/index.html?classic=1'
 results = []
 def rec(n, ok, info=''):
     results.append({'name': n, 'pass': bool(ok), 'info': '' if ok else str(info)[:300]}); print(('PASS ' if ok else 'FAIL ') + n + ('' if ok else '  -> ' + str(info)[:300]), flush=True)

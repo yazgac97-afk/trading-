@@ -115,3 +115,10 @@ See AUDIT.md (39 rows), COVERAGE.md (41 games), DEGISIKLIKLER-1.8.0.md (Turkish 
 - Backup: validate → summary → Merge (safe) / Replace (restore point first); cards merged by id; Android export as copyable text; import from pasted text.
 - Android (local, NOT pushed): keyless builds become a separate "TMG Test" app (applicationIdSuffix .test, pre-release "test"); real releases still need the two secrets.
 - Tests: fixtures 48 (independent oracle), brief 43, backup 12, coverage run (41 games × desktop/phone).
+
+## v1.9.0 (2026-12-21) — simple interface (default)
+- New src/simple.js: Home = searchable grid of the 41 games (Continue row, Recently played, modules); game page = level chips (Easy/Medium/Hard), one summary line, one big Start (Continue + New round when a round is saved), Practice, "How to play" folded, link to the full lobby (?full=1).
+- Navigation: 4 tabs (Games · Mistakes · Progress (old dashboard at #/dashboard) · Settings); desktop top bar, phone bottom tab bar; sidebar/crumbs/status bar hidden. Rounds: tab bar + AI bubble hidden, header keeps only ✕ Quit, ↻ and §.
+- Results (simple): Play again / All games / My mistakes right under the score; response-time analysis folded.
+- Classic shell kept: "Switch to the classic interface" link on Home; "◱ Simple view" in the classic top bar; ?classic=1 forces it (automated suites use it).
+- Tests: test/simple.py 21/21 + all suites green on classic.

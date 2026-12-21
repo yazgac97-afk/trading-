@@ -13,8 +13,9 @@ import { initPages, dashboard, libraryPage, sessionsPage, recordsPage, masteryPa
 import { initLearn, learnPage } from './learn.js';
 import { initTrain, mistakeNotebook, flashcardsPage, customPage, interviewPage, logMistake, playlistNext } from './train.js';
 import { initSettings, settingsCenter } from './settings2.js';
+import { initSimple, simpleOn, simpleBar, simpleHome, simpleGame, SIMPLE_CSS } from './simple.js';
 
-document.head.appendChild(h('style', CSS + CSS2));
+document.head.appendChild(h('style', CSS + CSS2 + SIMPLE_CSS));
 document.documentElement.dataset.theme = S.theme;
 document.documentElement.dataset.density = S.density;
 if (!THEMES.some((t) => t[0] === S.theme)) useTheme('tradermath');
@@ -54,7 +55,8 @@ function topbar() {
     h('div.logo', { onclick: () => go('#/') }, h('img.logo-ic', { src: document.querySelector('link[rel=icon]')?.href || '', alt: '' }), 'TRADER MATH', h('b', ' GAMES')),
     h('button.tbtn.palbtn', { title: 'Ctrl+K', onclick: () => palette() }, '⌕', h('span.pl', '  ' + L('Search games, lessons, formulas, commands…', 'Oyun, ders, formül, komut ara…') + '   Ctrl+K')),
     h('div.sp'),
-    h('button.tbtn', { title: L('Keyboard shortcuts (?)', 'Klavye kısayolları (?)'), onclick: () => showShortcuts() }, '⌨'),
+    h('button.tbtn.kbdbtn', { title: L('Keyboard shortcuts (?)', 'Klavye kısayolları (?)'), onclick: () => showShortcuts() }, '⌨'),
+    h('button.tbtn', { title: L('Simple interface', 'Basit arayüz'), 'aria-label': L('Simple view', 'Basit görünüm'), onclick: () => { store.set('ui.simple', true); go('#/'); render(); } }, '◱', h('span.lbl', ' ' + L('Simple view', 'Basit görünüm'))),
     h('button.tbtn' + (S.lang === 'tr' ? '.on' : ''), { onclick: () => { setLang('tr'); render(); } }, 'TR'),
     h('button.tbtn' + (S.lang === 'en' ? '.on' : ''), { onclick: () => { setLang('en'); render(); } }, 'EN'),
     h('select.inp.thsel', { title: L('Theme', 'Tema'), style: { padding: '3px 6px', fontSize: '12px', fontFamily: 'var(--mono)' }, onchange: (e) => { useTheme(e.target.value); } }, THEMES.map(([v, n]) => h('option', { value: v, selected: S.theme === v }, n))),
@@ -151,9 +153,9 @@ function play(g, cfg, opts = {}) {
   const quit = () => { if (api.finished) return go('#/g/' + g.id); confirmDlg(L('Quit this game?', 'Oyundan çıkılsın mı?'), api.snapshot ? L('Your progress is saved and can be continued later.', 'İlerlemen kaydedilir, sonra devam edebilirsin.') : L('The current session will be discarded.', 'Mevcut oturum silinir.'), L('Quit', 'Çık'), () => { api.snapshot && api.snapshot(); running = false; clock.kill(); go('#/g/' + g.id); }); };
   const restart = (quick) => { const fresh = Object.assign({}, cfg); delete fresh.__resume; const doIt = () => { store.set('resume.' + g.id, null); play(g, fresh, opts); }; if (quick || api.finished) doIt(); else confirmDlg(L('Restart the game?', 'Oyun yeniden başlatılsın mı?'), L('The current session will be discarded.', 'Mevcut oturum silinir.'), L('Restart', 'Yeniden başlat'), doIt); };
   w.appendChild(h('div.gtop', h('span.back-link', { onclick: quit, title: 'Ctrl+Q' }, '✕ ' + L('Quit', 'Çık')), h('span.gt', LL(g.name)), practice ? h('span.badge.a', L('PRACTICE · not counted', 'PRATİK · sayılmaz')) : null, cfg.__exam ? h('span.badge', L('EXAM · strict', 'SINAV · katı')) : null, h('span.sp'),
-    h('button.tbtn', { title: L('Restart (Ctrl+R)', 'Yeniden başlat (Ctrl+R)'), onclick: () => restart(false) }, '↻'),
+    h('button.tbtn.keep', { title: L('Restart (Ctrl+R)', 'Yeniden başlat (Ctrl+R)'), onclick: () => restart(false) }, '↻'),
     h('button.tbtn', { title: L('Focus mode (Ctrl+M)', 'Odak modu (Ctrl+M)'), onclick: () => toggleFocus() }, '◎ ' + L('Focus', 'Odak')),
-    h('button.tbtn', { title: 'F1', onclick: () => rulesModal(g) }, '§ ' + L('Rules', 'Kurallar')),
+    h('button.tbtn.keep', { title: 'F1', onclick: () => rulesModal(g), 'aria-label': L('Rules', 'Kurallar') }, '§', h('span.lbl', ' ' + L('Rules', 'Kurallar'))),
     h('button.tbtn', { title: L('Keyboard shortcuts (?)', 'Klavye kısayolları (?)'), onclick: () => showShortcuts() }, '⌨'),
     h('button.tbtn', { title: 'Ctrl+Shift+F', onclick: () => toggleFull() }, '⛶')));
   w.appendChild(stage); app.appendChild(w);
@@ -201,8 +203,9 @@ function results(g, cfg, res, stage, practice) {
   stage.appendChild(h('div.center', { style: { padding: '10px 0' } }, h('div.dimc', LL(g.scoreLabel || ['Score', 'Puan'])), h('div.res-score', res.scoreText || fmtScore(g, res.score)), isBest ? h('span.badge.g', L('New best!', 'Yeni rekor!')) : null, res.grade ? h('div', res.grade) : null));
   if (res.score != null && hst.length > 1 && !practice) { const prev = hst.slice(0, -1).filter((r) => r.ck === hst.at(-1).ck).map((r) => r.score).filter((x) => isFinite(x)); if (prev.length) { const better = prev.filter((x) => (g.lowerBetter ? res.score < x : res.score > x)).length; const avg = prev.reduce((a, b2) => a + b2, 0) / prev.length;
     stage.appendChild(h('div.center.dimc', { style: { fontSize: '12px' } }, L(`Better than ${better} of your ${prev.length} earlier sessions on the same setting · your average ${fmtScore(g, avg)}`, `Aynı ayardaki önceki ${prev.length} oturumunun ${better} tanesinden iyi · ortalaman ${fmtScore(g, avg)}`))); } }
+  if (simpleOn()) { const misN = store.get('mistakes', []).filter((x) => x.g === g.id && !x.mastered).length; stage.appendChild(h('div.res-actions', btn(L('Play again', 'Tekrar oyna') + ' (R)', () => play(g, Object.assign({}, cfg, { __resume: undefined }), practice ? { mode: 'practice' } : {}), 'pri'), btn(L('All games', 'Tüm oyunlar'), () => go('#/')), misN ? btn(L(`My mistakes here (${misN})`, `Buradaki hatalarım (${misN})`), () => go('#/mistakes?g=' + g.id)) : null)); }
   if (res.summary) stage.appendChild(h('div', { style: { marginTop: '8px' } }, res.summary));
-  if (res.summary2) stage.appendChild(h('details.fold', { open: true }, h('summary', L('Response-time analysis', 'Tepki süresi analizi')), res.summary2));
+  if (res.summary2) stage.appendChild(h('details.fold', { open: !simpleOn() }, h('summary', L('Response-time analysis', 'Tepki süresi analizi')), res.summary2));
   const again = () => play(g, Object.assign({}, cfg, { __resume: undefined }), practice ? { mode: 'practice' } : {});
   stage.appendChild(h('div.row', { style: { justifyContent: 'center', marginTop: '16px' } },
     btn(L('Play again (R)', 'Tekrar oyna (R)'), again, 'pri'), btn(L('Review mistakes (M)', 'Hataları incele (M)'), () => go('#/mistakes?g=' + g.id)), btn(L('Back to lobby (Esc)', 'Lobiye dön (Esc)'), () => go('#/g/' + g.id)), btn(L('Dashboard (D)', 'Kontrol paneli (D)'), () => go('#/')), btn(L('Ask AI to analyse', 'AI analiz etsin'), () => openAi('coach'), 'sm')));
@@ -212,7 +215,7 @@ function results(g, cfg, res, stage, practice) {
 }
 
 function statusbar() { const n = GAMES.reduce((a, g) => a + history(g.id).filter((r) => Date.now() - r.t < 86400000).length, 0);
-  return h('div.statusbar', h('span', h('span.dot'), L('LOCAL', 'YEREL')), h('span', store.get('offline', false) ? L('OFFLINE MODE', 'ÇEVRİMDIŞI MOD') : L('no telemetry', 'telemetri yok')), h('span', 'AI: ' + (store.get('ai.enabled', false) && !store.get('offline', false) ? L('on', 'açık') : L('off', 'kapalı'))), h('span', L(`today ${n} sessions`, `bugün ${n} oturum`)), h('span', { style: { marginLeft: 'auto' } }, 'Ctrl+K ' + L('command palette', 'komut paleti') + ' · ? ' + L('shortcuts', 'kısayollar') + ' · v1.8.0')); }
+  return h('div.statusbar', h('span', h('span.dot'), L('LOCAL', 'YEREL')), h('span', store.get('offline', false) ? L('OFFLINE MODE', 'ÇEVRİMDIŞI MOD') : L('no telemetry', 'telemetri yok')), h('span', 'AI: ' + (store.get('ai.enabled', false) && !store.get('offline', false) ? L('on', 'açık') : L('off', 'kapalı'))), h('span', L(`today ${n} sessions`, `bugün ${n} oturum`)), h('span', { style: { marginLeft: 'auto' } }, 'Ctrl+K ' + L('command palette', 'komut paleti') + ' · ? ' + L('shortcuts', 'kısayollar') + ' · v1.9.0')); }
 
 // ---------- routing ----------
 const parse = (hs) => { const [path, qs] = hs.split('?'); const q = Object.fromEntries(new URLSearchParams(qs || '')); return { path, q }; };
@@ -255,10 +258,14 @@ function render() {
   const g = m && GAMES.find((x) => x.id === m[1]); curGame = g || null;
   if (g && m[2]) { window.history.replaceState(null, '', '#/g/' + g.id); }
   if (g && q.tab) store.set('lob.tab.' + g.id, q.tab);
-  clear(app); app.appendChild(topbar());
+  const simple = simpleOn(); document.body.classList.toggle('simple', simple);
+  clear(app); app.appendChild(topbar()); if (simple) app.appendChild(simpleBar());
   let page;
   try {
-    if (g) page = lobby(g);
+    if (simple && path === '#/') page = simpleHome(q);
+    else if (path === '#/dashboard') page = dashboard();
+    else if (g && simple && !q.full) page = simpleGame(g);
+    else if (g) page = lobby(g);
     else if (path === '#/cards') page = home();
     else if (path === '#/terminal') page = workspace();
     else if (path === '#/library') page = libraryPage(q);
@@ -322,5 +329,6 @@ setAiContext(() => { const g = curGame; const st = document.querySelector('.stag
 mountAi();
 window.__seed = (n) => R.seed(n);
 window.__gameIds = () => GAMES.map((g) => g.id);
-window.__games = GAMES; // test/coverage.py reads the registry (ids, names, settings)
+window.__games = GAMES;
+initSimple({ play, go, resume, defaults, cfgSummary, bestOf, fmtScore, setLang, render: () => render(), PRESET_L, setLobby: (o) => { curLobby = o; } }); // test/coverage.py reads the registry (ids, names, settings)
 render();

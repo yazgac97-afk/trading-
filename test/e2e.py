@@ -3,7 +3,7 @@ usage: python3 test/e2e.py [only-id]   -> writes /tmp/e2e.json, exits 1 on failu
 import asyncio, json, sys
 from playwright.async_api import async_playwright
 
-URL = 'file:///home/claude/app/dist/index.html'
+URL = 'file:///home/claude/app/dist/index.html?classic=1'
 ONLY = sys.argv[1] if len(sys.argv) > 1 else None
 results = []
 def rec(name, ok, info=''):

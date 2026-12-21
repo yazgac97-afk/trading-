@@ -277,4 +277,7 @@ body.in-game .gtop .back-link{min-height:40px;display:inline-flex;align-items:ce
 @media(max-width:760px){body.in-game .gtop .tbtn{width:40px;overflow:hidden;white-space:nowrap}.ibar .ib i{font-size:10px}.ibar .ib b{font-size:15px}.ibar{gap:8px 14px}}
 /* v1.8: narrow lobby (phone, Fold split, 800 px windows): settings + the one launch button come first */
 @media(max-width:900px){.lob,.lob.swap{grid-template-areas:"h" "l" "c" "r" "b"!important}.lob-c{min-height:0!important}}
+@media(max-width:760px){.gtop .tbtn .lbl{display:none}}
+@media(max-width:760px){.top .tbtn .lbl{display:none}}
+@media(max-width:480px){.top .tbtn.kbdbtn{display:none}}
 `;

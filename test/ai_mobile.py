@@ -2,7 +2,7 @@
 above the keyboard, answers are readable and the options bar folds away. Writes nothing; exits 1 on failure."""
 import asyncio, json, sys
 from playwright.async_api import async_playwright
-URL = 'file:///home/claude/app/dist/index.html'
+URL = 'file:///home/claude/app/dist/index.html?classic=1'
 res = []
 def rec(n, ok, info=''):
     res.append(ok); print(('PASS ' if ok else 'FAIL ') + n + ('' if ok else '  -> ' + str(info)[:300]), flush=True)

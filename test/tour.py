@@ -2,7 +2,7 @@
 import asyncio, json, os
 from playwright.async_api import async_playwright
 OUT = '/home/claude/ozet/Ekranlar'; os.makedirs(OUT, exist_ok=True)
-URL = 'file:///home/claude/app/dist/index.html'
+URL = 'file:///home/claude/app/dist/index.html?classic=1'
 
 SHOTS = [  # (file, hash, actions, w, h, theme)
   ('01 Ana sayfa', '#/', [], 1366, 860, 'tt-dark'),

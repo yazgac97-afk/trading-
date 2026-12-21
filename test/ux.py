@@ -3,7 +3,7 @@ usage: python3 test/ux.py -> writes /tmp/ux.json, exits 1 on failure"""
 import asyncio, json, sys, re
 from playwright.async_api import async_playwright
 
-URL = 'file:///home/claude/app/dist/index.html'
+URL = 'file:///home/claude/app/dist/index.html?classic=1'
 results = []
 def rec(name, ok, info=''):
     results.append({'name': name, 'pass': bool(ok), 'info': '' if ok else str(info)[:300]})

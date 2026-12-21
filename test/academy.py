@@ -1,7 +1,7 @@
 # Academy tests: every game has an 8-step tutorial; readiness check scores and stores separately; practice never enters official history
 import asyncio, json
 from playwright.async_api import async_playwright
-U='file:///home/claude/app/dist/index.html'; ok=0; bad=0
+U='file:///home/claude/app/dist/index.html?classic=1'; ok=0; bad=0
 def chk(c, m):
     global ok, bad
     print(('PASS ' if c else 'FAIL ') + m); ok += c; bad += (not c)

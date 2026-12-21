@@ -3,7 +3,7 @@ time/round limits where its settings allow, then results and lobby are checked. 
 Writes /tmp/coverage.json. This is a smoke/robustness probe, not a proof of each game's rules."""
 import asyncio, json, random, sys, time
 from playwright.async_api import async_playwright
-URL = 'file:///home/claude/app/dist/index.html'
+URL = 'file:///home/claude/app/dist/index.html?classic=1'
 TINY = {'min': 0.05, 'mins': 0.05, 'sess': 0.05, 'n': 2, 'rounds': 1, 'matches': 1, 'time': 3, 'trials': 6}
 KEYS = ['Enter', '1', '5', '0', 'b', 's', 'k', 'y', 'n', 'ArrowLeft', 'ArrowRight', ' ', 'Backspace']
 async def run(b, gid, plat):

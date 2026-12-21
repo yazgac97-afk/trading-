@@ -15,7 +15,7 @@ async def main():
         errs = []
         pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
         pg.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
-        await pg.goto('file:///home/claude/app/dist/index.html' + hsh)
+        await pg.goto('file:///home/claude/app/dist/index.html?classic=1' + hsh)
         await pg.wait_for_timeout(300)
         for a in acts:
             k = a[0]
