@@ -12,7 +12,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox', '--no-proxy-server'])
         ctx, pg, errs = await page(b)
-        rec('home lists all 41 games as cards', await pg.locator('.st-card').count() == 41, await pg.locator('.st-card').count())
+        rec('home lists all 57 games as cards', await pg.locator('.st-card').count() == 57, await pg.locator('.st-card').count())
         rec('no sidebar, crumbs or status bar in simple mode', not await pg.locator('nav.sb').is_visible() and not await pg.locator('.statusbar').is_visible())
         await pg.fill('.st-search', 'bolunebilme'); await pg.wait_for_timeout(150)
         rec('search folds Turkish letters', await pg.locator('.st-card').count() == 1 and 'Divisibility' in await pg.inner_text('.st-card'))

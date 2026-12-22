@@ -63,7 +63,7 @@ async def main():
         # catalogue
         ctx, pg, errs = await new_page(b); await pg.goto(URL + '#/terminal'); await pg.wait_for_timeout(300)
         ids = await pg.evaluate("[...document.querySelectorAll('.grid2 tbody tr td.nm')].length")
-        rec('workspace lists 41 games', ids == 41, ids)
+        rec('workspace lists 57 games', ids == 57, ids)
         await ctx.close()
         id_list = json.load(open('/tmp/game_ids.json'))
         for i, gid in enumerate(id_list):

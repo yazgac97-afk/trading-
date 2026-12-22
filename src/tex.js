@@ -166,7 +166,7 @@ export function watchMath(root) {
   let queue = new Set(), pending = false;
   const flush = () => { pending = false; obs.disconnect(); const now = performance.now();
     for (const el of queue) { if (!el.isConnected) continue; const r = rate.get(el) || { n: 0, t: now }; if (now - r.t > 1000) { r.n = 0; r.t = now; } r.n++; rate.set(el, r);
-      if (r.n > 3) { el.setAttribute('data-live', ''); continue; } autoMath(el); }
+      if (r.n > 3 && el !== root && !el.children.length) { el.setAttribute('data-live', ''); continue; } /* v2.0: only a single ticking number is frozen as plain text, never the whole game area */ autoMath(el); }
     queue.clear(); obs.observe(root, OPT); };
   const OPT = { childList: true, subtree: true, characterData: true };
   const obs = new MutationObserver((ms) => { for (const m of ms) { const el = m.type === 'characterData' ? m.target.parentElement : m.target; if (el && !el.closest(SKIP)) queue.add(el); } if (!pending) { pending = true; requestAnimationFrame(flush); } });

@@ -7,6 +7,8 @@ import { intercept, dialLock, sweetSpot, shapeMatch, cubeFolding } from './cog2.
 import { mathTrainer, sequenceTrainer, fractions, scaleWeights, probTrainer, fermiQ, divisibility } from './num.js';
 import { etfMM, optionsMM, futuresBasis, predictionMM } from './trainers.js';
 import { multitasking, trustGame, hiddenRules, buildPattern, targetNumber, pump, skyline, mysteryFigure, inductive } from './cog3.js';
+import { makeMarket, marketOfCards, deckCards, diceCards, fruitMarket, probBetting, nextCard } from './mm1.js';
+import { etfChallenge, basketball, marble, optionsBE, abcGame, orderBooks, akq, hedgeSum, kellyCoin } from './mm2.js';
 export const MODULES = [
   { id: 'market', name: ['Market Games', 'Piyasa Oyunları'], blurb: ['Price a market, weigh risk against reward, know when an edge is worth taking.', 'Piyasa fiyatla, riski ödülle tart, kenarın ne zaman alınmaya değer olduğunu bil.'] },
   { id: 'cognitive', name: ['Cognitive', 'Bilişsel'], blurb: ['Pattern recognition, memory and mental flexibility under time pressure.', 'Zaman baskısı altında örüntü tanıma, hafıza ve zihinsel esneklik.'] },
@@ -15,10 +17,10 @@ export const MODULES = [
   { id: 'estimation', name: ['Estimation', 'Tahmin'], blurb: ['Order-of-magnitude reasoning: break an unknown into parts and defend a number.', 'Büyüklük mertebesi: bilinmeyeni parçalara ayır ve bir sayıyı savun.'] },
   { id: 'trading', name: ['Trading', 'Trading'], blurb: ['Desk skills taught then drilled: fair value, hedging, Greeks, quoting and arbitrage.', 'Masa becerileri: adil değer, hedge, Greek\'ler, kotasyon ve arbitraj; önce ders sonra drill.'] },
 ];
-export const GAMES = [tradingGame, etfArb, cardGame, diceGame, fermiEst, eventContracts, higherLower, bettingBoard,
+export const GAMES = [makeMarket, tradingGame, marketOfCards, hedgeSum, cardGame, deckCards, diceGame, diceCards, fruitMarket, probBetting, nextCard, etfArb, etfChallenge, orderBooks, basketball, marble, bettingBoard, eventContracts, higherLower, fermiEst, kellyCoin, akq, abcGame,
   taskSwitch, responseConflict, pincode, cubeFolding, codeMatch, gridRecall, intercept, holdFire, signalOdds, boxSearch, dialLock, shapeMatch,
   multitasking, trustGame, hiddenRules, buildPattern, targetNumber, pump, skyline, mysteryFigure, sweetSpot, inductive,
-  mathTrainer, sequenceTrainer, fractions, scaleWeights, probTrainer, fermiQ, divisibility, etfMM, optionsMM, futuresBasis, predictionMM];
+  mathTrainer, sequenceTrainer, fractions, scaleWeights, probTrainer, fermiQ, divisibility, etfMM, optionsMM, futuresBasis, predictionMM, optionsBE];
 // v1.7: session timer for games that had no clock. The framework shows a countdown in the game header and,
 // at 0:00, ends the game through api.onTimeUp; round counts become upper limits ("max").
 export const SESSION_DEFAULTS = { pincode: 4, 'grid-recall': 4, intercept: 3, 'hold-fire': 3, 'signal-odds': 4, 'box-search': 5, 'trust-game': 6, 'hidden-rules': 6, 'build-pattern': 5, pump: 4, skyline: 6, 'mystery-figure': 6 };

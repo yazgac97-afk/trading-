@@ -59,7 +59,7 @@ const W = 0.6, Lp = 0.4, g = (f) => W * Math.log(1 + f) + Lp * Math.log(1 - f); 
 ok('cost of carry', eq(100 * (1 + (0.05 - 0.02) * 0.5), 101.5));
 
 // catalogue integrity
-ok('41 games registered', GAMES.length === 41, GAMES.length);
+ok('57 games registered', GAMES.length === 57, GAMES.length);
 ok('unique game ids', new Set(GAMES.map((x) => x.id)).size === GAMES.length);
 const mods = new Set(MODULES.map((m) => m.id)); ok('every game in a module', GAMES.every((x) => mods.has(x.mod)), GAMES.filter((x) => !mods.has(x.mod)).map((x) => x.id));
 ok('every game bilingual name/blurb', GAMES.every((x) => Array.isArray(x.name) && x.name.length === 2 && Array.isArray(x.blurb) && x.blurb[1]));

@@ -20,6 +20,8 @@ async def ib(pg):
 async def qsrc(pg): return await pg.evaluate("(() => { const q = document.querySelector('.stage .q-big'); if (!q) return ''; return q.getAttribute('data-src') || [...q.querySelectorAll('[data-src]')].map(e=>e.getAttribute('data-src')).join(' ') || q.innerText; })()")
 def solve(q):
     q = q.replace('×', '*').replace('÷', '/').replace('−', '-').replace('\\times', '*').replace('\\div', '/')
+    mm = re.match(r'\s*(\?|[-\d.]+)\s*\+\s*(\?|[-\d.]+)\s*=\s*([-\d.]+)', q)  # missing-number form: ? + 65 = 154
+    if mm and '?' in mm.groups(): v = round(float(mm[3]) - float(mm[2] if mm[1] == '?' else mm[1]), 4); return str(int(v)) if v.is_integer() else str(v)
     m = re.findall(r'[-\d.]+\s*[-+*/]\s*[-\d.]+', q)
     if not m: return None
     v = eval(m[0]); return str(int(v)) if float(v).is_integer() else str(round(v, 4))
@@ -65,8 +67,8 @@ async def main():
         s = await ib(pg); rec('A06 double Submit click → one result', int(s.get('correct', 0)) + int(s.get('wrong', 0)) == 2, s)
         rec('no page errors (A04–A06)', not errs, errs); await ctx.close()
         # ---------- A07: deadline: input after the deadline is not scored; the session finishes once ----------
-        ctx, pg, errs = await new_page(b, {'tdk.cfg.math-trainer': json.dumps({'preset': None, 'cfg': {'min': 0.02, 'n': 500, 'ops': ['+'], 'lvl': 1}})}); await start(pg, 'math-trainer')
-        a = solve(await qsrc(pg)); await pg.locator('.stage input.qa-in').fill(a); await pg.wait_for_timeout(1500)
+        ctx, pg, errs = await new_page(b, {'tdk.cfg.math-trainer': json.dumps({'preset': None, 'cfg': {'min': 0.08, 'n': 500, 'ops': ['+'], 'lvl': 1}})}); await start(pg, 'math-trainer')
+        a = solve(await qsrc(pg)); await pg.locator('.stage input.qa-in').fill(a); await pg.wait_for_timeout(5200)
         await pg.evaluate("(() => { const i = document.querySelector('.stage input.qa-in'); if (i) i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()"); await pg.wait_for_timeout(600)
         hist = await pg.evaluate("JSON.parse(localStorage.getItem('tdk.hist.math-trainer') || '[]')")
         rec('A07 session recorded exactly once at the deadline', len(hist) == 1, len(hist))

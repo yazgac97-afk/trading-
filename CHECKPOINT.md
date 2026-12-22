@@ -122,3 +122,9 @@ See AUDIT.md (39 rows), COVERAGE.md (41 games), DEGISIKLIKLER-1.8.0.md (Turkish 
 - Results (simple): Play again / All games / My mistakes right under the score; response-time analysis folded.
 - Classic shell kept: "Switch to the classic interface" link on Home; "◱ Simple view" in the classic top bar; ?classic=1 forces it (automated suites use it).
 - Tests: test/simple.py 21/21 + all suites green on classic.
+
+## v2.0.0 (22 Dec 2026)
+- 16 new games (57 total): make-market, market-of-cards, hedge-sum, deck-cards, dice-cards, fruit-market, prob-betting, next-card, etf-challenge, order-books, basketball, marble, kelly-coin, akq-poker, abc-bets, options-breakeven. Files: src/games/mmcore.js (pure rules), mmrules.js (EN/TR rules), mmui.js, mm1.js, mm2.js, bank.json (595 questions, English).
+- Rules of the ten TradingInterview-style games and the ABC game come from the owner's rule PDFs via his TRADING INTERVIEW app; hedge-sum, order-books, akq-poker, kelly-coin are own designs of commonly reported interview formats.
+- Fixes: empty rules button on phone, whole-game monospace font after fast play (tex.js data-live), duplicate buttons on the simple result page.
+- Tests: test/run_mm.py (23 rule checks), test/mm_play.py (every new game to its result, phone TR + desktop EN).

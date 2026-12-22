@@ -300,7 +300,7 @@ export const SKILL_MAP = [
   [['Multitasking', 'Çoklu görev'], ['multitasking', 'task-switch']],
   [['Estimation', 'Tahmin'], ['fermi-est', 'fermi-questions']],
   [['Decision-making', 'Karar verme'], ['trust-game', 'hidden-rules', 'pump', 'mystery-figure', 'inductive', 'higher-lower']],
-  [['Risk management', 'Risk yönetimi'], ['card-game', 'dice-game', 'betting-board', 'pump', 'futures-basis']],
+  [['Risk management', 'Risk yönetimi'], ['card-game', 'dice-game', 'betting-board', 'kelly-coin', 'prob-betting', 'next-card', 'hedge-sum', 'pump', 'futures-basis']],
 ];
 export function skillsDashboard(GAMES, go) {
   const wrap = h('div'); const detail = h('div');

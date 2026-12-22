@@ -99,7 +99,7 @@ export const SIMPLE_CSS = `
 .st-how{margin:18px 0 0;border:1px solid var(--bd);border-radius:10px;background:var(--pn);padding:0 14px}.st-how summary{cursor:pointer;padding:12px 0;font-weight:600}.st-how>div{padding:0 0 14px;font-size:14px;line-height:1.55}
 .st-more{margin-top:16px;font-size:13.5px}.st-more a{color:var(--dim)}
 /* rounds: nothing but the game */
-.simple.in-game .sbar{display:none}.simple.in-game .gtop .tbtn:not(.keep){display:none}.simple.in-game .wrap{max-width:860px;margin:0 auto;padding-top:8px}
+.simple.in-game .sbar{display:none}.simple .gtop .tbtn:not(.keep){display:none}.simple.in-game .wrap{max-width:860px;margin:0 auto;padding-top:8px}
 .simple .res-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:6px 0 14px}.simple .res-actions .btn{min-height:46px;padding:0 20px;font-size:15px}
 @media(max-width:760px){
  .sbar{position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--bd);border-bottom:0;gap:0}
