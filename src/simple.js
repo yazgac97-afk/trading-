@@ -1,113 +1,247 @@
-// v1.9 "simple" interface (default): games first, one tap to play, full-screen round, short result.
-// Every existing page (dashboard, full lobby, analytics, learning, settings) still exists one level down; no data is changed.
-import { S, L, LL, h, clear, store, history, fmt } from './core.js';
+// v2.1 default interface. Navigation follows the structure seen in the user's own screen recordings:
+// left sidebar → hub (search, bookmarks, category chips, illustrated cards) → game page (settings left, statistics right, how to play below)
+// → countdown → menu-free round → "session complete" page. The older pages (dashboard widgets, full lobby, analytics) remain one level down; no stored data is changed.
+import { S, L, LL, h, clear, store, history, favs, fmt, durTxt } from './core.js';
 import { GAMES, MODULES } from './games/index.js';
 import { fold } from './pages.js';
+import { FORMATS, startPlaylist } from './train.js';
+import { artSvg } from './art.js';
+import { SIMPLE_CSS as CSS } from './simplecss.js';
+export const SIMPLE_CSS = CSS;
 
-let X = {}; // injected from main.js: { play, go, resume, cfgOf, defaults, cfgSummary, bestOf, fmtScore, setLang, render, PRESET_L, setLobby }
+let X = {}; // injected from main.js: { play, go, resume, defaults, bestOf, fmtScore, setLang, render, PRESET_L, setLobby, openAi, bothRules }
 export const initSimple = (x) => { X = x; };
 export const simpleOn = () => !/[?&]classic=1/.test(location.search) && store.get('ui.simple', true) !== false; // ?classic=1: the automated suites that exercise the classic shell
 
-const TABS = [['#/', ['Games', 'Oyunlar'], '▦'], ['#/mistakes', ['Mistakes', 'Hatalar'], '✗'], ['#/dashboard', ['Progress', 'İlerleme'], '↗'], ['#/settings', ['Settings', 'Ayarlar'], '⚙']];
-const tabOn = (hash, t) => (t === '#/' ? hash === '#/' || hash === '' || hash.startsWith('#/g/') : hash.startsWith(t));
+// ---------- icons (24×24 line) ----------
+const IC = { dash: 'M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z', plan: 'M5 6h14v14H5zM5 10h14M9 4v4M15 4v4M9 15l2 2 4-4', miss: 'M12 4l9 16H3zM12 10v5M12 17.500v.5', flash: 'M4 8h13v12H4zM8 8V4h12v12h-3', market: 'M7 4v3M7 15v4M5 7h4v8H5zM16 3v4M16 16v5M14 7h4v9h-4z', train: 'M3 12h3M18 12h3M6 8v8M18 8v8M9 6v12M15 6v12M9 12h6', assess: 'M6 4h12v17H6zM9 9l1.500 1.500L13 8M9 15l1.500 1.500L13 14M15 10h1M15 16h1', course: 'M3 6q5-2 9 1 4-3 9-1v13q-5-2-9 1-4-3-9-1zM12 7v13',
+  perf: 'M4 20h16M4 16l5-6 4 4 7-9', hist: 'M12 4a8 8 0 1 1-7.500 5M4 4v5h5M12 8v5l3 2', rec: 'M8 4h8v6a4 4 0 0 1-8 0zM8 6H4q0 5 4 5M16 6h4q0 5-4 5M12 14v4M8 20h8', set: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', ai: 'M4 5h16v11H11l-4 4v-4H4zM9 10.500h.1M12 10.500h.1M15 10.500h.1', save: 'M12 3v11M8 10l4 4 4-4M4 15v5h16v-5',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5', mark: 'M7 4h10v16l-5-4-5 4z', grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', list: 'M4 6h16M4 12h16M4 18h16', side: 'M4 5h16v14H4zM9 5v14', close: 'M6 6l12 12M18 6L6 18', play: 'M8 5l11 7-11 7z', clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2', bolt: 'M13 3L5 14h6l-1 7 8-11h-6z', layers: 'M12 4l9 5-9 5-9-5zM3 14l9 5 9-5' };
+const ic = (k, c = '') => h('span.ic' + c, { 'aria-hidden': 'true', html: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${IC[k]}"/></svg>` });
+const art = (id, c = '') => h('div.ilu' + c, { 'data-nomath': '1', html: artSvg(id) });
 
-// header (desktop) + bottom tab bar (phone); hidden while a round is running
-export function simpleBar() { const hs = location.hash || '#/'; const mis = store.get('mistakes', []).filter((x) => !x.mastered).length;
-  const tab = (t) => h('a.st-tab' + (tabOn(hs, t[0]) ? '.on' : ''), { href: t[0], 'aria-current': tabOn(hs, t[0]) ? 'page' : null }, h('span.st-ic', t[2]), h('span', LL(t[1]), t[0] === '#/mistakes' && mis ? h('b.st-n', String(mis)) : null));
-  return h('header.sbar', h('a.st-logo', { href: '#/' }, h('img', { src: document.querySelector('link[rel=icon]')?.href || '', alt: '' }), h('span', 'Trader Math Games')),
-    h('nav.st-tabs', TABS.map(tab)), h('div.st-r', h('button.st-lang', { onclick: () => { X.setLang(S.lang === 'tr' ? 'en' : 'tr'); X.render(); }, title: L('Türkçe', 'English') }, S.lang === 'tr' ? 'EN' : 'TR'))); }
+// ---------- sidebar ----------
+const NAV = [
+  [null, [['#/', 'dash', ['Dashboard', 'Kontrol paneli']]]],
+  [['Practice', 'Çalışma'], [['#/daily', 'plan', ['Daily plan', 'Günlük plan']], ['#/mistakes', 'miss', ['Mistakes', 'Hatalar']], ['#/flashcards', 'flash', ['Flashcards', 'Kartlar']]]],
+  [['Library', 'Kütüphane'], [['#/market-games', 'market', ['Market Games', 'Piyasa Oyunları']], ['#/trainers', 'train', ['Trainers', 'Antrenörler']], ['#/assessments', 'assess', ['Assessments', 'Sınavlar']], ['#/courses', 'course', ['Courses', 'Dersler']]]],
+  [['Progress', 'İlerleme'], [['#/analytics', 'perf', ['Performance', 'Performans']], ['#/sessions', 'hist', ['History', 'Geçmiş']], ['#/records', 'rec', ['Records', 'Rekorlar']]]],
+];
+const DESK = ['etf-mm', 'options-mm', 'futures-basis', 'prediction-mm'];
+const hubOf = (g) => (g.mod === 'market' ? '#/market-games' : '#/trainers');
+const active = (hs) => { const m = hs.match(/^#\/g\/([^/?]+)/); if (m) { const g = GAMES.find((x) => x.id === m[1]); return g ? hubOf(g) : ''; } if (hs.startsWith('#/learn')) return '#/courses'; if (hs.startsWith('#/interview')) return '#/assessments'; if (hs.startsWith('#/dashboard')) return '#/'; if (/^#\/(skills|mastery)/.test(hs)) return '#/analytics'; if (hs.startsWith('#/custom')) return '#/daily'; return hs.split('?')[0].replace(/^(#\/[a-z-]+)\/.*/, '$1'); };
+const langBtn = (c = '') => h('button.st-lang' + c, { onclick: () => { X.setLang(S.lang === 'tr' ? 'en' : 'tr'); X.render(); }, title: L('Türkçe', 'English'), 'aria-label': L('Türkçe', 'English') }, S.lang === 'tr' ? 'EN' : 'TR');
+export const drawerOpen = () => document.body.classList.contains('sd-open');
+export function closeDrawer() { if (!drawerOpen()) return false; document.body.classList.remove('sd-open'); const m = document.querySelector('.shell .main'); if (m) m.inert = false; const b = document.querySelector('.sm-menu'); if (b) { b.setAttribute('aria-expanded', 'false'); b.focus({ preventScroll: true }); } return true; }
+function openDrawer() { document.body.classList.add('sd-open'); const m = document.querySelector('.shell .main'); if (m) m.inert = true; const b = document.querySelector('.sm-menu'); if (b) b.setAttribute('aria-expanded', 'true'); setTimeout(() => document.querySelector('.side a.si.on, .side a.si')?.focus({ preventScroll: true }), 30); }
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawerOpen()) { e.stopPropagation(); closeDrawer(); } }, true);
 
-const short = (t) => { const s = String(t || ''); const i = s.search(/[.!?](\s|$)/); return i > 0 && i < 140 ? s.slice(0, i + 1) : s.slice(0, 140); };
+export function simpleBar() {
+  document.body.classList.remove('sd-open'); document.body.classList.toggle('sc', !!store.get('side.collapsed', false));
+  const cur = active(location.hash || '#/'); const mis = store.get('mistakes', []).filter((x) => !x.mastered).length;
+  const item = ([href, icon, t], cls = '') => h('a.si' + (href === cur ? '.on' : '') + cls, { href, title: LL(t), 'aria-current': href === cur ? 'page' : null, onclick: () => { document.body.classList.remove('sd-open'); for (const k in HUB) HUB[k].y = 0; if (location.hash === href || (!location.hash && href === '#/')) X.render(); } }, ic(icon), h('span.sl', LL(t)), href === '#/mistakes' && mis ? h('b.sn', String(mis)) : null);
+  const logo = () => h('a.st-logo', { href: '#/' }, h('img', { src: document.querySelector('link[rel=icon]')?.href || '', alt: '' }), h('span', 'Trader Math Games'));
+  return h('div.sbar',
+    h('header.sm-top', h('button.sm-menu', { 'aria-label': L('Menu', 'Menü'), 'aria-expanded': 'false', onclick: () => (drawerOpen() ? closeDrawer() : openDrawer()) }, h('i'), h('i'), h('i')), logo(), langBtn()),
+    h('nav.side', { 'aria-label': L('Main menu', 'Ana menü') },
+      h('div.side-h', logo(), h('button.side-c', { 'aria-label': L('Collapse or expand the menu', 'Menüyü daralt ya da genişlet'), title: L('Collapse / expand', 'Daralt / genişlet'), onclick: () => { if (drawerOpen()) return closeDrawer(); const v = !store.get('side.collapsed', false); store.set('side.collapsed', v); document.body.classList.toggle('sc', v); } }, ic('side'))),
+      h('div.side-b', NAV.map(([t, items]) => h('div.sg', t ? h('div.sgt', LL(t)) : null, items.map((x) => item(x))))),
+      h('div.side-f', h('button.si', { title: L('AI coach', 'AI koç'), onclick: () => { document.body.classList.remove('sd-open'); const m = document.querySelector('.shell .main'); if (m) m.inert = false; X.openAi('coach'); } }, ic('ai'), h('span.sl', L('AI coach', 'AI koç'))), item(['#/settings', 'set', ['Settings', 'Ayarlar']]), langBtn('.side-l'))),
+    h('div.side-x', { onclick: closeDrawer }));
+}
+
+// ---------- shared pieces ----------
 const lastPlayed = (g) => history(g.id).at(-1)?.t || 0;
+const head = (title, lead, { crumb, right } = {}) => h('header.ph', h('div.ph-l', crumb ? h('a.crumb', { href: crumb[0] }, '← ' + LL(crumb[1])) : null, h('h1.st-h1', title), lead ? h('p.st-lead', lead) : null), right ? h('div.ph-r', right) : null);
+const markBtn = (id, cls = '') => { const b = h('button.bmk' + cls, { onclick: (e) => { e.preventDefault(); e.stopPropagation(); favs.toggle(id); paint(); } }, ic('mark')); const paint = () => { const on = favs.has(id); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.title = on ? L('Remove bookmark', 'Yer imini kaldır') : L('Bookmark', 'Yer imi ekle'); b.setAttribute('aria-label', b.title); }; paint(); return b; };
+const HUB = {}; // per-hub view state, kept while the app is open so that Back returns to the same place
+function gcard(g, hub) { const hst = history(g.id); const b = hst.length ? X.bestOf(g, hst) : null;
+  return h('a.st-card', { href: '#/g/' + g.id, onclick: () => { if (hub) HUB[hub].y = window.scrollY; } }, art(g.id), h('div.cb', h('b.ct', LL(g.name)), h('span.st-bl', LL(g.blurb)), h('span.cf', h('span.st-meta', hst.length ? L(`Best ${X.fmtScore(g, b)} · ${hst.length}×`, `En iyi ${X.fmtScore(g, b)} · ${hst.length}×`) : ''), h('span.cgo', L('Start', 'Başla'), ' →')))); }
+function linkCard({ id, href, on, t, d, meta, cta }) { return h('a.st-card', { href: href || '#', onclick: on ? (e) => { e.preventDefault(); on(); } : null }, art(id), h('div.cb', h('b.ct', LL(t)), h('span.st-bl', LL(d)), h('span.cf', h('span.st-meta', meta || ''), h('span.cgo', LL(cta || ['Start', 'Başla']), ' →')))); }
 
-// ---------- Home: what to play ----------
-export function simpleHome(q) {
-  const w = h('div.sw'); const resumes = GAMES.map((g) => ({ g, r: store.get('resume.' + g.id, null) })).filter((x) => x.r).sort((a, b) => b.r.t - a.r.t);
-  const recent = GAMES.filter((g) => lastPlayed(g)).sort((a, b) => lastPlayed(b) - lastPlayed(a)).slice(0, 4);
-  w.appendChild(h('button.st-lang.st-lang-m', { onclick: () => { X.setLang(S.lang === 'tr' ? 'en' : 'tr'); X.render(); } }, S.lang === 'tr' ? 'EN' : 'TR'));
-  w.appendChild(h('h1.st-h1', L('What do you want to practise?', 'Ne çalışmak istiyorsun?')));
-  const left = (r) => { const m = +r.cfg.min; if (!m) return ''; const s = Math.max(0, Math.ceil((m * 60000 - (r.el || 0)) / 1000)); return ' · ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-  if (resumes.length) w.appendChild(h('section.st-sec', h('h2', L('Continue', 'Devam et')), h('div.st-row', resumes.slice(0, 3).map(({ g, r }) => h('button.st-cont', { onclick: () => X.resume(g) }, h('b', LL(g.name)), h('span', L('Question ', 'Soru ') + r.k + left(r)), h('i', L('Continue ▶', 'Devam ▶')))))));
-  const search = h('input.st-search', { type: 'search', placeholder: L('Find a game…', 'Oyun ara…'), 'aria-label': L('Find a game', 'Oyun ara'), value: q.s || '' });
-  const list = h('div'); w.append(search, list);
-  const draw = () => { clear(list); const s = fold(search.value.trim());
-    if (!s && recent.length) list.appendChild(h('section.st-sec', h('h2', L('Recently played', 'Son oynananlar')), h('div.st-grid', recent.map(card))));
-    for (const m of MODULES) { const gs = GAMES.filter((g) => g.mod === m.id && (!s || fold(LL(g.name) + ' ' + g.name.join(' ') + ' ' + g.id).includes(s))); if (!gs.length) continue;
-      list.appendChild(h('section.st-sec', h('h2', LL(m.name), h('span.st-cnt', String(gs.length))), h('div.st-grid', gs.map(card)))); }
-    if (!list.children.length) list.appendChild(h('p.st-empty', L('No game matches.', 'Eşleşen oyun yok.'))); };
-  search.addEventListener('input', draw); draw();
-  w.appendChild(h('p.st-more', h('a', { href: '#/', onclick: (e) => { e.preventDefault(); store.set('ui.simple', false); X.render(); } }, L('Switch to the classic interface (sidebar, dashboard, all tools)', 'Klasik arayüze geç (kenar menü, panel, tüm araçlar)'))));
-  return w;
-}
-function card(g) { const hst = history(g.id); const b = hst.length ? X.bestOf(g, hst) : null;
-  return h('a.st-card', { href: '#/g/' + g.id }, h('b', LL(g.name)), h('span.st-bl', short(LL(g.blurb))), h('span.st-meta', hst.length ? L(`Best ${X.fmtScore(g, b)} · ${hst.length} played`, `En iyi ${X.fmtScore(g, b)} · ${hst.length} kez`) : L('Not played yet', 'Henüz oynanmadı'))); }
+// ---------- hubs ----------
+const MG = [
+  ['making', ['Making markets', 'Fiyat verme'], ['Quote a bid and an ask, get traded with, keep your book under control.', 'Alış ve satış fiyatı ver, işlem al, pozisyonunu kontrol altında tut.'], ['make-market', 'trading-game', 'market-of-cards', 'hedge-sum', 'fruit-market']],
+  ['taking', ['Cards and dice', 'Kartlar ve zarlar'], ['Work out the fair value of hidden cards or dice, then buy, sell or pass.', 'Kapalı kart ve zarların adil değerini hesapla, sonra al, sat ya da geç.'], ['card-game', 'deck-cards', 'dice-game', 'dice-cards']],
+  ['arb', ['ETFs and order books', 'ETF ve emir defterleri'], ['Spot the mispricing before the other traders do.', 'Yanlış fiyatı diğer oyunculardan önce gör.'], ['etf-arb', 'etf-challenge', 'order-books']],
+  ['bets', ['Betting and sizing', 'Bahis ve pozisyon büyüklüğü'], ['Judge the odds, then decide how much an edge is worth.', 'Oranı tart, sonra kenarın ne kadar etmesi gerektiğine karar ver.'], ['prob-betting', 'next-card', 'higher-lower', 'betting-board', 'event-contracts', 'kelly-coin', 'akq-poker', 'abc-bets', 'basketball', 'marble']],
+  ['est', ['Estimation', 'Tahmin'], ['Put a range around a number you do not know.', 'Bilmediğin bir sayıya aralık ver.'], ['fermi-est']],
+];
+const G1 = (id) => GAMES.find((g) => g.id === id);
+const marketSecs = () => { const used = new Set(MG.flatMap((x) => x[3])); const rest = GAMES.filter((g) => g.mod === 'market' && !used.has(g.id)); return MG.map(([id, t, d, ids]) => ({ id, t, d, games: ids.map(G1).filter(Boolean).concat(id === 'bets' ? rest : []) })); };
+const trainerSecs = () => ['numerical', 'trading', 'prob', 'estimation', 'cognitive'].map((id) => { const m = MODULES.find((x) => x.id === id); return { id, t: m.name, d: m.blurb, games: GAMES.filter((g) => g.mod === id) }; });
 
-// ---------- Game page: pick a level, press Start ----------
-export function simpleGame(g) {
-  const saved = store.get('cfg.' + g.id, null); let preset = saved?.preset || (g.presets ? g.defaultPreset || 'medium' : null);
-  const cfgFor = (p) => { const c = Object.assign({}, X.defaults(g), saved?.cfg || {}); if (g.presets && p !== 'custom' && g.presets[p]) Object.assign(c, g.presets[p]); return c; };
-  const w = h('div.sw.st-game'); const hst = history(g.id); const b = hst.length ? X.bestOf(g, hst) : null;
-  w.appendChild(h('a.st-back', { href: '#/' }, '← ' + L('All games', 'Tüm oyunlar')));
-  w.appendChild(h('h1.st-h1', LL(g.name))); w.appendChild(h('p.st-lead', LL(g.blurb)));
-  const rs = store.get('resume.' + g.id, null);
-  const box = h('div.st-start'); const sum = h('div.st-sum');
-  const levels = g.presets ? h('div.st-levels', { role: 'radiogroup', 'aria-label': L('Level', 'Seviye') }) : null;
-  const drawLv = () => { if (!levels) return; clear(levels); for (const p of [...Object.keys(g.presets), ...(saved?.preset === 'custom' ? ['custom'] : [])]) levels.appendChild(h('button.st-lv' + (p === preset ? '.on' : ''), { role: 'radio', 'aria-checked': String(p === preset), onclick: () => { preset = p; store.set('cfg.' + g.id, { preset: p, cfg: saved?.cfg || {} }); drawLv(); } }, LL(X.PRESET_L[p] || ['Custom', 'Özel'])));
-    sum.textContent = X.cfgSummary(g, cfgFor(preset), preset, false).split(' · ').filter((x) => !/stats|istatistik/.test(x)).join(' · '); };
-  const start = () => X.play(g, Object.assign({}, cfgFor(preset), { preset }));
-  const practice = () => X.play(g, Object.assign({}, cfgFor(preset), { preset: 'practice' }), { mode: 'practice' });
-  if (levels) box.appendChild(levels); box.appendChild(sum); drawLv(); if (!levels) sum.textContent = X.cfgSummary(g, cfgFor(null), null, false).split(' · ').filter((x) => !/stats|istatistik/.test(x)).join(' · ');
-  box.appendChild(h('div.st-btns', rs ? h('button.st-go', { onclick: () => X.resume(g) }, L('Continue ▶', 'Devam et ▶')) : null, h('button.st-go' + (rs ? '.sec' : ''), { onclick: start, autofocus: !rs }, rs ? L('New round', 'Yeni tur') : L('Start ▶', 'Başla ▶')), h('button.st-prac', { onclick: practice }, L('Practice (not recorded)', 'Pratik (kaydedilmez)'))));
-  w.appendChild(box);
-  if (hst.length) w.appendChild(h('p.st-meta', L(`Your best: ${X.fmtScore(g, b)} · last: ${X.fmtScore(g, hst.at(-1).score)} · ${hst.length} sessions`, `En iyin: ${X.fmtScore(g, b)} · son: ${X.fmtScore(g, hst.at(-1).score)} · ${hst.length} oturum`)));
-  let how = null; try { how = g.howto ? g.howto() : null; } catch {}
-  if (how) w.appendChild(h('details.st-how', h('summary', L('How to play', 'Nasıl oynanır')), h('div', how)));
-  w.appendChild(h('p.st-more', h('a', { href: '#/g/' + g.id + '?full=1' }, L('All settings, rules, tutorial and statistics →', 'Tüm ayarlar, kurallar, eğitim ve istatistikler →'))));
-  X.setLobby({ start, practice });
-  setTimeout(() => { const s = w.querySelector('.st-go:not(.sec)') || w.querySelector('.st-go'); if (s && !('ontouchstart' in window)) s.focus({ preventScroll: true }); }, 0);
+function hub(key, title, lead, secs, ph) {
+  const st = (HUB[key] = HUB[key] || { cat: '', q: '', fav: false, y: 0 }); const w = h('div.sw');
+  const all = secs.reduce((a, s) => a + s.games.length, 0); const list = h('div');
+  const search = h('input.st-search', { type: 'search', placeholder: LL(ph), 'aria-label': LL(ph), value: st.q });
+  const favB = h('button.rb', { onclick: () => { st.fav = !st.fav; draw(); }, title: L('Bookmarked only', 'Yalnızca yer imleri'), 'aria-label': L('Bookmarked only', 'Yalnızca yer imleri') }, ic('mark'));
+  const vb = (v, t) => h('button.vb', { 'data-v': v, title: LL(t), 'aria-label': LL(t), onclick: () => { store.set('hub.view', v); draw(); } }, ic(v)); const views = h('div.vt', vb('grid', ['Grid', 'Izgara']), vb('list', ['List', 'Liste']));
+  const chips = h('div.hc', { role: 'group', 'aria-label': L('Categories', 'Kategoriler') }, [['', ['All', 'Tümü'], all], ...secs.map((s) => [s.id, s.t, s.games.length])].map(([id, t, n]) => h('button.hchip', { 'data-c': id, onclick: () => { st.cat = id; draw(); } }, LL(t), h('span', ` [${n}]`))));
+  const draw = () => { clear(list); const s = fold(search.value.trim()); st.q = search.value; const v = store.get('hub.view', 'grid'); favB.classList.toggle('on', st.fav); favB.setAttribute('aria-pressed', String(st.fav));
+    chips.querySelectorAll('.hchip').forEach((c) => { c.classList.toggle('on', c.dataset.c === st.cat); c.setAttribute('aria-pressed', String(c.dataset.c === st.cat)); }); views.querySelectorAll('.vb').forEach((b) => { b.classList.toggle('on', b.dataset.v === v); b.setAttribute('aria-pressed', String(b.dataset.v === v)); });
+    for (const sec of secs) { if (st.cat && st.cat !== sec.id) continue; const gs = sec.games.filter((g) => (!st.fav || favs.has(g.id)) && (!s || fold(g.name.join(' ') + ' ' + g.id).includes(s))); if (!gs.length) continue;
+      list.appendChild(h('section.st-sec', h('h2', LL(sec.t)), h('p.sd', LL(sec.d)), h('div.st-grid' + (v === 'list' ? '.aslist' : ''), gs.map((g) => gcard(g, key))))); }
+    if (!list.children.length) list.appendChild(h('p.st-empty', st.fav && !favs.all().length ? L('No bookmarks yet. Open a game and press the bookmark icon to keep it here.', 'Henüz yer imi yok. Bir oyunu açıp yer imi simgesine bas, burada dursun.') : L('No game matches.', 'Eşleşen oyun yok.'))); };
+  search.addEventListener('input', draw);
+  w.append(head(LL(title), LL(lead)), h('div.tools', h('label.sbx', ic('search'), search), favB, views), chips, list); draw();
+  if (st.y) { const y = st.y; st.y = 0; setTimeout(() => window.scrollTo(0, y), 0); }
   return w;
 }
 
-export const SIMPLE_CSS = `
-.st-lang-m{display:none}
-.simple .shell{display:block}.simple nav.sb,.simple .sb-back,.simple .crumbs,.simple .statusbar,.simple .top{display:none!important}
-.simple .main{padding:0 0 calc(76px + env(safe-area-inset-bottom,0px))!important;margin:0;max-width:none}
-.sbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:18px;height:56px;padding:0 20px;background:var(--pn);border-bottom:1px solid var(--bd)}
-.st-logo{display:flex;align-items:center;gap:9px;font:600 17px var(--serif,Georgia,serif);color:var(--tx);text-decoration:none;white-space:nowrap}.st-logo img{width:26px;height:26px;border-radius:6px}
-.st-tabs{display:flex;gap:4px;flex:1}.st-tab{display:flex;align-items:center;gap:7px;padding:8px 14px;border-radius:8px;color:var(--dim);text-decoration:none;font-size:14.5px;font-weight:500}
-.st-tab:hover{background:var(--hv,rgba(0,0,0,.04));color:var(--tx)}.st-tab.on{color:var(--tx);background:var(--sel,#E9E2DD)}.st-ic{font-size:15px;opacity:.8}
-.st-n{margin-left:6px;font-size:11px;padding:1px 6px;border-radius:9px;background:var(--acc);color:#fff}
-.st-lang{border:1px solid var(--bd2,var(--bd));background:transparent;color:var(--tx);border-radius:8px;height:36px;min-width:44px;font-weight:600;cursor:pointer}
-.sw{max-width:1100px;margin:0 auto;padding:22px 20px 40px}
-.st-h1{font:500 30px var(--serif,Georgia,serif);margin:4px 0 14px;color:var(--tx)}
-.st-sec{margin:22px 0 6px}.st-sec h2{font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--dim);font-weight:600;margin:0 0 10px;display:flex;gap:8px;align-items:center}.st-cnt{font-weight:400}
-.st-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
-.st-card{display:flex;flex-direction:column;gap:6px;padding:14px 15px;border:1px solid var(--bd);border-radius:10px;background:var(--pn);text-decoration:none;color:var(--tx);min-height:104px;transition:border-color .12s,transform .12s}
-.st-card:hover,.st-card:focus-visible{border-color:var(--acc);outline:none}.st-card:active{transform:scale(.99)}
-.st-card b{font-size:15.5px;font-weight:600}.st-bl{font-size:13px;color:var(--dim);line-height:1.4;flex:1}.st-meta{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
-.st-search{width:100%;max-width:420px;height:44px;padding:0 14px;border:1px solid var(--bd);border-radius:10px;background:var(--pn);color:var(--tx);font-size:15px;margin:4px 0 4px}
-.st-row{display:flex;gap:10px;flex-wrap:wrap}.st-cont{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px 16px;border:1px solid var(--acc);border-radius:10px;background:var(--pn);color:var(--tx);cursor:pointer;min-width:220px;text-align:left}
-.st-cont span{font-size:12.5px;color:var(--dim);font-variant-numeric:tabular-nums}.st-cont i{font-style:normal;color:var(--acc);font-weight:600;font-size:13px}
-.st-empty{color:var(--dim)}
-.st-game{max-width:720px}.st-back{display:inline-block;color:var(--dim);text-decoration:none;font-size:14px;margin-bottom:6px;padding:6px 0}.st-lead{color:var(--dim);font-size:15px;line-height:1.5;margin:0 0 18px}
-.st-start{padding:18px;border:1px solid var(--bd);border-radius:12px;background:var(--pn);display:flex;flex-direction:column;gap:12px}
-.st-levels{display:flex;gap:6px;flex-wrap:wrap}.st-lv{flex:1;min-width:84px;height:44px;border:1px solid var(--bd);border-radius:9px;background:transparent;color:var(--tx);font-size:15px;cursor:pointer}
-.st-lv.on{border-color:var(--acc);background:var(--sel,#E9E2DD);font-weight:600}
-.st-sum{font-size:13.5px;color:var(--dim);line-height:1.4}
-.st-btns{display:flex;gap:10px;flex-wrap:wrap}.st-go{flex:1;min-width:160px;height:52px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-size:17px;font-weight:600;cursor:pointer}
-.st-go.sec{background:transparent;color:var(--tx);border:1px solid var(--bd2,var(--bd))}.st-prac{height:52px;padding:0 16px;border:1px solid var(--bd);border-radius:10px;background:transparent;color:var(--dim);font-size:14px;cursor:pointer}
-.st-how{margin:18px 0 0;border:1px solid var(--bd);border-radius:10px;background:var(--pn);padding:0 14px}.st-how summary{cursor:pointer;padding:12px 0;font-weight:600}.st-how>div{padding:0 0 14px;font-size:14px;line-height:1.55}
-.st-more{margin-top:16px;font-size:13.5px}.st-more a{color:var(--dim)}
-/* rounds: nothing but the game */
-.simple.in-game .sbar{display:none}.simple .gtop .tbtn:not(.keep){display:none}.simple.in-game .wrap{max-width:860px;margin:0 auto;padding-top:8px}
-.simple .res-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:6px 0 14px}.simple .res-actions .btn{min-height:46px;padding:0 20px;font-size:15px}
-@media(max-width:760px){
- .sbar{position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--bd);border-bottom:0;gap:0}
- .st-logo,.st-r{display:none}.st-tabs{justify-content:space-around}.st-tab{flex-direction:column;gap:2px;padding:6px 4px;font-size:11.5px;flex:1;align-items:center;min-height:52px;justify-content:center}.st-ic{font-size:19px}.st-tab.on{background:transparent;color:var(--acc)}
- .st-n{position:absolute;margin:-30px 0 0 28px}.st-tab{position:relative}
- .sw{padding:14px 14px 28px}.st-h1{font-size:24px}.st-grid{grid-template-columns:1fr 1fr;gap:8px}.st-card{min-height:92px;padding:12px}.st-card b{font-size:14.5px}.st-bl{display:none}
- .st-search{max-width:none}.st-go{min-width:0;flex:none;width:100%}.st-btns{flex-direction:column}.st-prac{height:46px}
- .st-lang-m{display:block;float:right}}
-@media(max-width:760px){.simple .ai-fab{bottom:calc(76px + env(safe-area-inset-bottom,0px))!important;width:46px;height:46px;font-size:13px}}
-@media(max-width:340px){.st-grid{grid-template-columns:1fr}}
-`;
+// ---------- assessments ----------
+const FQ = { sprint: ['8', '80'], numreason: ['6', null], prob: ['15', '12'], est: ['10', '5'] }; // time limit (min) and question count where the format fixes them
+const FART = { sprint: 'math-trainer', numreason: 'sequence-trainer', prob: 'prob-trainer', mm: 'trading-game', est: 'fermi-questions', cog: 'response-conflict', elite: 'hubAssess' };
+const pills = (a) => h('div.pls', a.map(([i, t]) => h('span.pl2', ic(i), t)));
+const fPills = (f) => [FQ[f.id]?.[0] ? ['clock', `${f.id === 'prob' || f.id === 'est' ? L('up to ', 'en çok ') : ''}${FQ[f.id][0]} ${L('min', 'dk')}`] : null, FQ[f.id]?.[1] ? ['assess', `${FQ[f.id][1]} ${L('questions', 'soru')}`] : null, ['layers', `${f.items.length} ${L(f.items.length > 1 ? 'sections' : 'section', 'bölüm')}`]].filter(Boolean);
+function assessHub() { const ih = store.get('iv.hist', []); const w = h('div.sw'); const single = ['scale-weights', 'inductive'].map(G1).filter(Boolean);
+  w.append(head(L('Assessments', 'Sınavlar'), L('Timed practice tests without hints or pauses. They follow commonly described interview stages and are not any firm\'s official test.', 'İpucu ve duraklatma olmayan süreli deneme sınavları. Sık anlatılan mülakat aşamalarını izler, hiçbir firmanın resmi testi değildir.')),
+    h('section.st-sec', h('h2', L('Full tests', 'Tam sınavlar')), h('p.sd', L('One or more sections in a row, scored section by section.', 'Art arda bir ya da birkaç bölüm, her bölüm ayrı puanlanır.')), h('div.st-grid', FORMATS.map((f) => { const n = ih.filter((x) => x.f === f.id).length; return linkCard({ id: FART[f.id], href: '#/assessments/' + f.id, t: f.name, d: f.d, meta: n ? L(`Taken ${n}×`, `${n} kez alındı`) : '' }); }))),
+    h('section.st-sec', h('h2', L('Single tests', 'Tek testler')), h('p.sd', L('One question type, a clock on every question.', 'Tek soru tipi, her soruda süre.')), h('div.st-grid', single.map((g) => gcard(g))))); return w; }
+function assessPage(f) { const ih = store.get('iv.hist', []).filter((x) => x.f === f.id); const w = h('div.sw'); let order = 'fixed';
+  const start = () => { let items = f.items.map((x) => ({ g: x.g, cfg: { ...x.cfg } })); if (order === 'random') items = items.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]); startPlaylist({ id: 'iv-' + f.id, name: LL(f.name), items, exam: f.id, back: '#/assessments/' + f.id, opts: { __mode: 'enter', __stats: ['time', 'q'] } }); };
+  const names = f.items.map((x) => LL(G1(x.g).name));
+  const left = h('section.pc', h('h2', L('Realistic test mode', 'Gerçekçi sınav modu')), h('p.pd', L('The clock starts with the first section and the sections follow each other. Explanations appear only at the end.', 'Süre ilk bölümle başlar, bölümler art arda gelir. Açıklamalar yalnızca sonda görünür.')), pills(fPills(f)),
+    h('div.rows', names.map((n, i) => h('div.rw', h('span', L('Section ', 'Bölüm ') + (i + 1)), h('b', n)))), f.items.length > 1 ? h('div.fld', h('div.fl2', L('Section order', 'Bölüm sırası')), segs([['fixed', ['As listed', 'Listedeki gibi']], ['random', ['Random', 'Rastgele']]], order, (v) => { order = v; }, '.soft')) : null, h('button.st-go', { onclick: start }, L('Start test', 'Sınavı başlat')));
+  const rows = ih.slice(-8).reverse().map((x) => h('div.rw', h('span', dt(x.t)), h('b', x.res.map((r) => X.fmtScore(G1(r.g), r.score)).join(' · '))));
+  const right = h('section.pc', h('h2', L('Statistics', 'İstatistik')), h('div.rw.big', h('span', L('Attempts', 'Deneme')), h('b', String(ih.length))), rows.length ? h('div.rows', rows) : h('div.empt', h('b', L('No attempts yet', 'Henüz deneme yok')), h('p', L('Your section scores appear here after the first test.', 'İlk sınavdan sonra bölüm puanların burada görünür.'))));
+  w.append(head(LL(f.name), LL(f.d), { crumb: ['#/assessments', ['ASSESSMENTS', 'SINAVLAR']] }), h('div.two', left, right)); X.setLobby({ start, practice: start }); return w; }
+
+// ---------- courses ----------
+const lessonCount = (g) => { try { const ol = g.howto().querySelector('ol'); return ol ? ol.children.length : 0; } catch { return 0; } };
+const learnGo = (g, extra) => X.play(g, Object.assign({}, X.defaults(g), store.get('cfg.' + g.id, null)?.cfg || {}, { mode: 'learn' }, extra));
+function coursesHub() { const w = h('div.sw'); const c = (id, href, t, d) => linkCard({ id, href, t, d, cta: ['Open', 'Aç'] });
+  w.append(head(L('Courses', 'Dersler'), L('Learn the idea first, then drill it in the trainers.', 'Önce fikri öğren, sonra antrenörlerde çalış.')),
+    h('section.st-sec', h('h2', L('Desk courses', 'Masa dersleri')), h('p.sd', L('Short lessons with a formula, a live simulator and a quick check.', 'Formül, canlı simülatör ve hızlı kontrol içeren kısa dersler.')), h('div.st-grid', DESK.map(G1).map((g) => { const n = lessonCount(g); const d = store.get('lessons.' + g.id, []).length; return linkCard({ id: g.id, on: () => learnGo(g), t: g.name, d: g.blurb, meta: n ? L(`${d}/${n} lessons`, `${d}/${n} ders`) : '', cta: d ? ['Continue', 'Devam et'] : ['Start', 'Başla'] }); }))),
+    h('section.st-sec', h('h2', L('Reference', 'Başvuru')), h('p.sd', L('Look something up, or read before you play.', 'Bir şeye bak ya da oynamadan önce oku.')), h('div.st-grid',
+      c('shortcut', '#/learn/shortcuts', ['Mental math shortcuts', 'Zihinden matematik kısayolları'], ['Rules for squares, products, fractions and divisibility, with worked examples.', 'Kareler, çarpımlar, kesirler ve bölünebilme kuralları, çözümlü örneklerle.']),
+      c('formula', '#/learn/formulas', ['Formula library', 'Formül kütüphanesi'], ['Probability, statistics, options and futures formulas with an explanation of each term.', 'Olasılık, istatistik, opsiyon ve vadeli formülleri, her terimin açıklamasıyla.']),
+      c('knight', '#/learn/strategies', ['Strategies', 'Stratejiler'], ['How to play each game well: what to compute first and the usual traps.', 'Her oyunu iyi oynamanın yolu: önce ne hesaplanır, sık düşülen tuzaklar.']),
+      c('play', '#/learn/tutorials', ['Interactive tutorials', 'Etkileşimli eğitimler'], ['A guided first round for each game.', 'Her oyun için adım adım bir ilk tur.']),
+      c('rules', '#/learn/rules', ['Rulebooks', 'Kural kitapları'], ['The complete rules and scoring of every game.', 'Her oyunun tam kuralları ve puanlaması.'])))); return w; }
+
+// ---------- dashboard ----------
+function dashHome() { const w = h('div.sw'); const DAY = 86400000; const now = Date.now(); let d1 = 0, d7 = 0, tot = 0; for (const g of GAMES) for (const r of history(g.id)) { tot++; if (now - r.t < 7 * DAY) d7++; if (new Date(r.t).toDateString() === new Date().toDateString()) d1++; }
+  const mis = store.get('mistakes', []).filter((x) => !x.mastered).length; const res = GAMES.map((g) => ({ g, r: store.get('resume.' + g.id, null) })).filter((x) => x.r).sort((a, b) => b.r.t - a.r.t).slice(0, 3);
+  const recent = GAMES.filter(lastPlayed).sort((a, b) => lastPlayed(b) - lastPlayed(a)).slice(0, 3); const marks = favs.all().map(G1).filter(Boolean).slice(0, 6);
+  const leftT = (r) => { const m = +r.cfg.min; if (!m) return ''; const s = Math.max(0, Math.ceil((m * 60000 - (r.el || 0)) / 1000)); return ' · ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  w.appendChild(head(L('Dashboard', 'Kontrol paneli'), L('Pick up where you left off, or choose what to practise.', 'Kaldığın yerden devam et ya da ne çalışacağını seç.')));
+  if (res.length) w.appendChild(h('section.st-sec', h('h2', L('Continue', 'Devam et')), h('div.st-row', res.map(({ g, r }) => h('button.st-cont', { onclick: () => X.resume(g) }, h('b', LL(g.name)), h('span', L('Question ', 'Soru ') + r.k + leftT(r)), h('i', L('Continue', 'Devam') + ' →'))))));
+  const big = (id, href, k, t, d, n) => h('a.bigc', { href }, art(id), h('div.cb', h('span.ey', LL(k)), h('b.ct', LL(t)), h('span.st-bl', LL(d)), h('span.cf', h('span.st-meta', n), h('span.pill', L('Open', 'Aç')))));
+  w.appendChild(h('div.bigs', big('hubMarket', '#/market-games', ['Trade', 'İşlem yap'], ['Market Games', 'Piyasa Oyunları'], ['Quote, take and size positions against a clock.', 'Süreye karşı fiyat ver, işlem al, pozisyon büyüklüğünü ayarla.'], L(`${GAMES.filter((g) => g.mod === 'market').length} games`, `${GAMES.filter((g) => g.mod === 'market').length} oyun`)),
+    big('hubTrainers', '#/trainers', ['Build your reflexes', 'Reflekslerini geliştir'], ['Trainers', 'Antrenörler'], ['Mental math, probability, desk skills and cognitive drills.', 'Zihinden matematik, olasılık, masa becerileri ve bilişsel çalışmalar.'], L(`${GAMES.filter((g) => g.mod !== 'market').length} trainers`, `${GAMES.filter((g) => g.mod !== 'market').length} antrenör`)),
+    big('hubAssess', '#/assessments', ['Test yourself', 'Kendini sına'], ['Assessments', 'Sınavlar'], ['Strict timed tests, no hints.', 'Katı süreli sınavlar, ipucu yok.'], L(`${FORMATS.length + 2} tests`, `${FORMATS.length + 2} sınav`))));
+  w.appendChild(h('section.pc.strip', [[d1, ['Sessions today', 'Bugünkü oturum']], [d7, ['Last 7 days', 'Son 7 gün']], [tot, ['All sessions', 'Tüm oturumlar']]].map(([n, t]) => h('div.sx', h('b', String(n)), h('span', LL(t)))), h('a.sx', { href: '#/mistakes' }, h('b', String(mis)), h('span', L('Open mistakes →', 'Açık hatalar →')))));
+  if (recent.length) w.appendChild(h('section.st-sec', h('h2', L('Recently played', 'Son oynananlar')), h('div.st-grid', recent.map((g) => gcard(g)))));
+  if (marks.length) w.appendChild(h('section.st-sec', h('h2', L('Bookmarks', 'Yer imleri')), h('div.st-grid', marks.map((g) => gcard(g)))));
+  w.appendChild(h('p.st-more', h('a', { href: '#/dashboard' }, L('Detailed training dashboard →', 'Ayrıntılı antrenman paneli →')))); return w; }
+
+// ---------- controls ----------
+function segs(opts, val, on, cls = '') { const el = h('div.sgm' + cls, { role: 'radiogroup' }); const draw = () => { clear(el); for (const [v, t] of opts) el.appendChild(h('button.st-lv' + (v === val ? '.on' : ''), { role: 'radio', 'aria-checked': String(v === val), onclick: () => { val = v; draw(); on(v); } }, LL(t))); }; draw(); return el; }
+const shown = (s, v) => (s.t === 'bool' ? (v ? L('On', 'Açık') : L('Off', 'Kapalı')) : s.t === 'seg' ? LL(s.o.find((o) => o.v === v)?.l || [String(v), String(v)]) : s.t === 'multi' ? (v || []).map((x) => LL(s.o.find((o) => o.v === x)?.l || [x, x])).join(', ') : String(v) + (s.unit ? ' ' + LL(s.unit) : ''));
+function control(s, cfg, onCh, redraw) { const lab = LL(s.l);
+  if (s.t === 'bool') return h('label.ckb', h('input', { type: 'checkbox', checked: !!cfg[s.k], onchange: (e) => { cfg[s.k] = e.target.checked; onCh(); redraw(); } }), h('span', lab));
+  if (s.t === 'seg') return h('div.fld', h('div.fl2', lab), segs(s.o.map((o) => [o.v, o.l]), cfg[s.k], (v) => { cfg[s.k] = v; onCh(); redraw(); }, '.soft' + (s.o.length > 4 || s.o.some((o) => LL(o.l).length > 16) ? '.wrapit' : '')));
+  if (s.t === 'multi') return h('div.fld', h('div.fl2', lab), h('div.mch', s.o.map((o) => { const on = (cfg[s.k] || []).includes(o.v); return h('button.hchip' + (on ? '.on' : ''), { 'aria-pressed': String(on), onclick: () => { let a = (cfg[s.k] || []).slice(); if (on) { if (a.length > 1) a = a.filter((x) => x !== o.v); } else a.push(o.v); cfg[s.k] = a; onCh(); redraw(); } }, LL(o.l)); })));
+  const u = s.unit ? ' ' + LL(s.unit) : ''; const step = s.step || 1; const clampV = (v) => (isFinite(v) ? Math.max(s.min, Math.min(s.max, v)) : s.def);
+  if (s.max - s.min > 2000 * step) return h('div.fld.rowf', h('div.fl2', lab), h('input.inp', { type: 'number', min: s.min, max: s.max, step, value: cfg[s.k], 'aria-label': lab, onchange: (e) => { cfg[s.k] = clampV(+e.target.value); e.target.value = cfg[s.k]; onCh(); } }));
+  const out = h('b.mono', String(cfg[s.k]) + u); const rg = h('input.rng', { type: 'range', min: s.min, max: s.max, step, 'aria-label': lab }); rg.value = cfg[s.k]; const fill = () => rg.style.setProperty('--p', (100 * (rg.value - s.min)) / (s.max - s.min) + '%'); fill();
+  rg.addEventListener('input', () => { cfg[s.k] = +rg.value; out.textContent = rg.value + u; fill(); }); rg.addEventListener('change', () => { onCh(); if (S_DEP.has(s.k)) redraw(); });
+  return h('div.fld', h('div.fl2.sbt', h('span', lab), out), rg, h('div.mm2', h('span', s.min + u), h('span', s.max + u))); }
+const S_DEP = new Set(['mode']);
+const dt = (t) => new Date(t).toLocaleString(S.lang === 'tr' ? 'tr-TR' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+// ---------- statistics card ----------
+function chart(g, rows, mode) { let pts = rows.map((r) => ({ v: r.score, t: r.t })); if (mode === 'day') { const m = new Map(); for (const p of pts) { const k = new Date(p.t).toDateString(); if (!m.has(k)) m.set(k, []); m.get(k).push(p); } pts = [...m.values()].map((a) => ({ v: a.reduce((s, p) => s + p.v, 0) / a.length, t: a[0].t })); } pts = pts.slice(-20);
+  const W = 640, H = 220, l = 58, r = 14, t = 16, b = 28; const vs = pts.map((p) => p.v); let lo = Math.min(0, ...vs), hi = Math.max(0, ...vs); if (hi === lo) hi = lo + 1; const raw = (hi - lo) / 4; const mag = 10 ** Math.floor(Math.log10(raw)); const step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((k) => k >= raw); lo = Math.floor(lo / step + 1e-9) * step; hi = Math.ceil(hi / step - 1e-9) * step;
+  const x = (i) => (pts.length === 1 ? (l + W - r) / 2 : l + ((W - r - l) * i) / (pts.length - 1)), y = (v) => H - b - ((H - b - t) * (v - lo)) / (hi - lo); const avg = vs.reduce((a, c) => a + c, 0) / vs.length; const f = (v) => fmt(v, step < 1 ? 2 : step % 1 ? 1 : 0, { trim: true }); let s = '';
+  for (let v = lo; v <= hi + step / 2; v += step) { const z = Math.abs(v) < step / 1e6; s += `<line x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}" class="${z ? 'z' : 'g'}"/><text x="${l - 8}" y="${y(v) + 4}" text-anchor="end">${f(z ? 0 : v)}</text>`; }
+  s += `<line x1="${l}" x2="${W - r}" y1="${y(avg)}" y2="${y(avg)}" class="av"/><polyline points="${pts.map((p, i) => x(i) + ',' + y(p.v)).join(' ')}"/>` + pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.v)}" r="4.500"><title>${dt(p.t)} · ${String(X.fmtScore(g, p.v)).replace(/[<&]/g, '')}</title></circle>`).join('');
+  const d = (q) => new Date(q).toLocaleDateString(S.lang === 'tr' ? 'tr-TR' : 'en-GB', { day: 'numeric', month: 'short' }); s += `<text x="${pts.length === 1 ? x(0) : l}" y="${H - 6}" text-anchor="${pts.length === 1 ? 'middle' : 'start'}">${d(pts[0].t)}</text>` + (pts.length > 1 ? `<text x="${W - r}" y="${H - 6}" text-anchor="end">${d(pts.at(-1).t)}</text>` : '');
+  return h('div.stc', { 'data-nomath': '1', role: 'img', 'aria-label': L(`Score chart, ${pts.length} points, average ${f(avg)}`, `Puan grafiği, ${pts.length} nokta, ortalama ${f(avg)}`), html: `<svg viewBox="0 0 ${W} ${H}">${s}</svg>` }); }
+function statCard(g, rows, name) { const box = h('section.pc.stx'); let mode = 'sess'; const vals = rows.map((r) => r.score).filter(Number.isFinite); const ok = rows.filter((r) => Number.isFinite(r.score)); const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+  const cell = (t, v) => h('div', h('span', t), h('b', v)); const ch = h('div'); const draw = () => { clear(ch); ch.appendChild(chart(g, ok, mode)); };
+  box.append(h('h2', L('Statistics', 'İstatistik')), h('div.st1', h('div.bst', h('span', L('Your best result', 'En iyi sonucun')), h('b', X.fmtScore(g, X.bestOf(g, rows))), h('i', LL(g.scoreLabel || ['Score', 'Puan']))), h('div.cells', cell(L('Latest', 'Son'), X.fmtScore(g, vals.at(-1))), cell(L('Average', 'Ortalama'), X.fmtScore(g, avg)), cell(L('Sessions', 'Oturum'), String(rows.length)))));
+  if (vals.length) { box.append(h('div.ctop', h('span.avk', L('dashed line: average', 'kesikli çizgi: ortalama')), segs([['sess', ['Last sessions', 'Son oturumlar']], ['day', ['By day', 'Günlük']]], mode, (v) => { mode = v; draw(); }, '.soft.sm2')), ch); draw(); }
+  else box.appendChild(h('div.empt', h('b', name ? L(`No sessions on ${name} yet`, `${name} seviyesinde henüz oturum yok`) : L('No sessions yet', 'Henüz oturum yok')), h('p', L('Your first session starts the chart.', 'İlk oturumun grafiği başlatır.')), h('div.ln')));
+  return box; }
+function bestCard(g, rows) { const top = rows.filter((r) => Number.isFinite(r.score)).slice().sort((a, b) => (g.lowerBetter ? a.score - b.score : b.score - a.score)).slice(0, 6); if (top.length < 2) return null;
+  return h('section.pc', h('h2', L('Your best sessions', 'En iyi oturumların')), h('div.lb', top.map((r, i) => h('div.rw', h('span', h('i.rk' + (i < 3 ? '.hi' : ''), String(i + 1)), dt(r.t)), h('b', X.fmtScore(g, r.score))))), h('p.sm3', L('Stored only on this device.', 'Yalnızca bu cihazda saklanır.'))); }
+function lastCard(g) { const r = history(g.id).at(-1); if (!r) return null; const c = []; if (Number.isFinite(r.score)) c.push([LL(g.scoreLabel || ['Score', 'Puan']), X.fmtScore(g, r.score)]); if (Number.isFinite(r.acc)) c.push([L('Accuracy', 'İsabet'), Math.round(r.acc * 100) + '%']); if (r.rt > 0) c.push([L('Median time', 'Medyan süre'), fmt(r.rt / 1000, 1) + (S.lang === 'tr' ? ' sn' : ' s')]); if (r.dur > 0) c.push([L('Duration', 'Süre'), durTxt(r.dur)]);
+  const mis = store.get('mistakes', []).filter((x) => x.g === g.id && !x.mastered).length; return h('section.pc', h('div.pct', h('h2', L('Last session', 'Son oturum')), mis ? h('a.pill', { href: '#/mistakes?g=' + g.id }, L(`View mistakes (${mis})`, `Hataları gör (${mis})`)) : null), h('div.cells.l4', c.map(([t, v]) => h('div', h('span', t), h('b', v))))); }
+
+// ---------- desk trainers: three doors (drills, case, lessons) ----------
+function deskPage(g) { const n = lessonCount(g), d = store.get('lessons.' + g.id, []).length; const w = h('div.sw'); const go = (s) => X.go('#/g/' + g.id + '?s=' + s);
+  const c = (cls, pic, pl, ey, t, txt, cta, on, pri, extra) => h('section.dk' + cls, art(pic), h('div.dkp', pills(pl)), h('div.cb', h('span.ey', ey), h('b.ct', t, extra || null), h('span.st-bl', txt), h('div.dkb', h('button.pbtn' + (pri ? '.pri2' : ''), { onclick: on }, cta))));
+  w.append(head(LL(g.name), LL(g.blurb), { crumb: ['#/trainers', ['TRAINERS', 'ANTRENÖRLER']], right: markBtn(g.id) }), h('div.dks',
+    c('', 'prob-trainer', [['bolt', L('instant feedback', 'anında geri bildirim')]], L('Build your reflexes', 'Reflekslerini geliştir'), L('Quick drills', 'Hızlı alıştırmalar'), L('Short numeric questions on every topic, each with a worked answer.', 'Her konuda kısa sayısal sorular, her biri çözümüyle.'), L('Start drilling', 'Alıştırmaya başla'), () => go('drill')),
+    c('', g.id, [['layers', L('8 screens', '8 ekran')], ['clock', L('timed', 'süreli')]], L('Test yourself', 'Kendini sına'), L('The case', 'Vaka'), L('Eight timed screens in a row that mix all the topics.', 'Tüm konuları karıştıran art arda sekiz süreli ekran.'), L('Start the case', 'Vakaya başla'), () => go('case'), true),
+    c('.wide', 'book', [['set', L('live simulators', 'canlı simülatörler')], ['assess', L('quick checks', 'hızlı kontroller')], ['ai', L('interview tips', 'mülakat ipuçları')]], L('Learn the concepts', 'Kavramları öğren'), L('Lessons', 'Dersler'), L('Short lessons from the basics to the case, each with a formula and an example.', 'Temelden vakaya kısa dersler, her birinde formül ve örnek.'), d ? L('Continue learning', 'Öğrenmeye devam et') : L('Start learning', 'Öğrenmeye başla'), () => learnGo(g), true, n ? h('span.cnt2', `${d}/${n}`) : null)));
+  X.setLobby({ start: () => go('drill'), practice: () => learnGo(g) }); return w; }
+
+// ---------- game page ----------
+export function simpleGame(g, q = {}) {
+  const desk = DESK.includes(g.id); if (desk && !['drill', 'case'].includes(q.s)) return deskPage(g);
+  const saved = store.get('cfg.' + g.id, null); let preset = g.presets ? saved?.preset || g.defaultPreset || 'medium' : null; if (g.presets && preset !== 'custom' && !g.presets[preset]) preset = 'medium';
+  const cfg = Object.assign({}, X.defaults(g), saved?.cfg || {}); if (preset && preset !== 'custom') Object.assign(cfg, g.presets[preset]); if (desk) cfg.mode = q.s;
+  const persist = () => store.set('cfg.' + g.id, { preset, cfg }); const w = h('div.sw.st-game'); const box = h('section.pc.sgc'), right = h('div.rcol');
+  const isM = g.mod === 'market'; const word = desk ? (q.s === 'case' ? L('Start the case', 'Vakaya başla') : L('Start drill', 'Alıştırmaya başla')) : isM ? L('Start game', 'Oyunu başlat') : L('Start session', 'Oturumu başlat');
+  const start = () => X.play(g, Object.assign({}, cfg, { preset })); const practice = () => X.play(g, Object.assign({}, cfg, { preset: 'practice' }), { mode: 'practice' }); const PN = (p) => LL(X.PRESET_L[p] || ['Custom', 'Özel']);
+  let advOpen = false;
+  const draw = () => { clear(box); const vis = (g.settings || []).filter((s) => (!s.show || s.show(cfg)) && !(desk && s.k === 'mode')); const locked = preset && preset !== 'custom'; const pk = locked ? g.presets[preset] : {}; const rs = store.get('resume.' + g.id, null);
+    box.appendChild(h('div.pct', h('h2', L('Settings', 'Ayarlar')), markBtn(g.id)));
+    if (rs) box.appendChild(h('div.rsm', h('div', h('b', L('Unfinished session', 'Yarım kalan oturum')), h('span', L(`Question ${rs.k} · ${dt(rs.t)}`, `Soru ${rs.k} · ${dt(rs.t)}`))), h('button.pbtn.pri2.st-res', { onclick: () => X.resume(g) }, L('Continue', 'Devam et'))));
+    if (g.presets) box.appendChild(h('div.fld', h('div.fl2', L('Difficulty', 'Zorluk')), segs([...Object.keys(g.presets), 'custom'].map((p) => [p, X.PRESET_L[p] || ['Custom', 'Özel']]), preset, (p) => { preset = p; if (p !== 'custom') Object.assign(cfg, g.presets[p]); persist(); draw(); side(); }, '.st-levels')));
+    const adv = [];
+    if (locked) { box.appendChild(h('div.rows', vis.filter((s) => s.k in pk).map((s) => h('div.rw', h('span', LL(s.l)), h('b', shown(s, cfg[s.k])))))); box.appendChild(h('p.sm3', L(`Set by ${PN(preset)}. Pick Custom to change them.`, `${PN(preset)} seviyesi belirler. Değiştirmek için Özel'i seç.`))); adv.push(...vis.filter((s) => !(s.k in pk))); }
+    else if (g.presets) for (const s of vis) box.appendChild(control(s, cfg, persist, draw)); else { const main = vis.filter((s, i) => i < 3); for (const s of main) box.appendChild(control(s, cfg, persist, draw)); adv.push(...vis.slice(3)); }
+    if (adv.length) { const d = h('details.adv', { open: advOpen, ontoggle: (e) => { advOpen = e.target.open; } }, h('summary', L('Advanced settings', 'Gelişmiş ayarlar')), adv.map((s) => control(s, cfg, persist, draw))); box.appendChild(d); }
+    box.appendChild(h('button.st-go', { onclick: start }, ic('play'), rs ? L('Start a new session', 'Yeni oturum başlat') : word)); box.appendChild(h('button.st-prac', { onclick: practice }, L('Practise without recording the score', 'Puanı kaydetmeden çalış'))); };
+  const side = () => { clear(right); const all = history(g.id).filter((r) => r.ck !== 'exam'); const pn = preset && X.PRESET_L[preset]; const rows = !preset ? all : all.filter((r) => r.ck === preset || (r.ck === 'adaptive' && (pn ? pn.includes(r.tag) : ['Custom', 'Özel'].includes(r.tag)))); for (const c of [lastCard(g), statCard(g, rows, preset ? PN(preset) : null), bestCard(g, rows)]) if (c) right.appendChild(c); };
+  draw(); side(); let how = null; try { how = g.howto ? g.howto() : null; } catch {}
+  const howEl = how ? h('details.st-how', { open: true, id: 'how' }, h('summary', L('How to play', 'Nasıl oynanır')), h('div.howto', how)) : null;
+  const lead = LL(g.blurb); const cut = lead.search(/[.:!?](\s|$)/); const leadEl = cut > 0 && cut < 110 ? [h('b', lead.slice(0, cut + 1)), lead.slice(cut + 1)] : lead;
+  const crumb = desk ? ['#/g/' + g.id, [g.name[0].toUpperCase(), g.name[1].toLocaleUpperCase('tr-TR')]] : isM ? ['#/market-games', ['MARKET GAMES', 'PİYASA OYUNLARI']] : ['#/trainers', ['TRAINERS', 'ANTRENÖRLER']];
+  w.append(head(desk ? (q.s === 'case' ? L('The case', 'Vaka') : L('Quick drills', 'Hızlı alıştırmalar')) : LL(g.name), leadEl, { crumb, right: howEl ? h('button.pill.howb', { onclick: () => { howEl.open = true; howEl.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, L('How to play', 'Nasıl oynanır') + ' ↓') : null }), h('div.two', box, right));
+  if (howEl) w.appendChild(howEl);
+  w.appendChild(h('p.st-more', h('a', { href: '#/g/' + g.id + '?full=1' }, L('Complete rules, strategy, tutorial and analysis →', 'Tam kurallar, strateji, eğitim ve analiz →'))));
+  X.setLobby({ start, practice }); return w;
+}
+
+// ---------- routes that exist only in this interface; anything else falls through to the shared pages ----------
+export function simpleRoute(path, q, g) {
+  if (path === '#/' || path === '#') return dashHome();
+  if (path === '#/market-games') return hub('market', ['Market Games', 'Piyasa Oyunları'], ['Interview-style trading games: price, quote, take and size positions.', 'Mülakat tarzı trading oyunları: fiyatla, kotasyon ver, işlem al, pozisyonu ayarla.'], marketSecs(), ['Search market games', 'Piyasa oyunu ara']);
+  if (path === '#/trainers') return hub('trainers', ['Trainers', 'Antrenörler'], ['Short, repeatable drills for the skills that interview tests measure.', 'Mülakat testlerinin ölçtüğü beceriler için kısa, tekrarlanabilir çalışmalar.'], trainerSecs(), ['Search trainers', 'Antrenör ara']);
+  if (path === '#/assessments' || path === '#/interview') return assessHub();
+  const m = path.match(/^#\/assessments\/(\w+)$/); if (m) { const f = FORMATS.find((x) => x.id === m[1]); return f ? assessPage(f) : assessHub(); }
+  if (path === '#/courses') return coursesHub();
+  if (g && !q.full) return simpleGame(g, q);
+  return null;
+}
+export const lobbyHash = (g, cfg) => '#/g/' + g.id + (simpleOn() && DESK.includes(g.id) && ['drill', 'case'].includes(cfg?.mode) ? '?s=' + cfg.mode : '');
+export const classicLink = () => h('p.st-more.sw', h('a', { href: '#/', onclick: (e) => { e.preventDefault(); store.set('ui.simple', false); X.go('#/'); X.render(); } }, L('Switch to the classic interface (terminal style, all tools in one menu)', 'Klasik arayüze geç (terminal tarzı, tüm araçlar tek menüde)')));
+
+// ---------- 3-2-1 before a round; click, tap or any key skips it ----------
+export function countdown(stage, g, alive, done) {
+  if (store.get('countdown', true) === false) return done(); let n = 3, over = false; const num = h('b', '3'); const el = h('div.cdn', { role: 'status', onclick: () => end() }, h('span', LL(g.name)), num, h('i'), h('small', L('tap to skip', 'atlamak için dokun')));
+  const end = () => { if (over) return; over = true; clearInterval(iv); window.removeEventListener('keydown', key, true); el.remove(); if (alive()) done(); };
+  const key = (e) => { if (e.ctrlKey || e.altKey || e.metaKey || e.key === 'Escape' || document.querySelector('.dlg')) return; e.preventDefault(); e.stopPropagation(); end(); };
+  const iv = setInterval(() => { if (!alive()) { over = true; clearInterval(iv); window.removeEventListener('keydown', key, true); return; } if (--n <= 0) end(); else num.textContent = String(n); }, 800); window.addEventListener('keydown', key, true); stage.appendChild(el); }
+
+// ---------- result page ----------
+export function simpleResult(g, cfg, res, stage, { practice, dur, isBest, again }) {
+  const has = Number.isFinite(res.score); const prev = history(g.id).slice(0, practice ? undefined : -1).filter((r) => r.ck === (cfg.preset || 'custom')).map((r) => r.score).filter(Number.isFinite); const avg = prev.length ? prev.reduce((a, b) => a + b, 0) / prev.length : null; const up = has && avg != null ? (g.lowerBetter ? res.score < avg : res.score > avg) : null;
+  let t, d; const cmp = avg != null && has ? L(` Your average on this setting is ${X.fmtScore(g, avg)}.`, ` Bu ayardaki ortalaman ${X.fmtScore(g, avg)}.`) : '';
+  if (!has) { t = L('Done.', 'Tamamlandı.'); d = ''; } else if (isBest && !practice && prev.length) { t = L('A new personal best.', 'Yeni kişisel rekor.'); d = L('Your highest result in this game so far.', 'Bu oyundaki en iyi sonucun.') + cmp; }
+  else if (up === true) { t = L('Above your average.', 'Ortalamanın üstünde.'); d = L('Keep this pace.', 'Bu tempoyu koru.') + cmp; } else if (up === false && res.score !== avg) { t = L('Below your average.', 'Ortalamanın altında.'); d = L('Look at the misses below, then go again.', 'Aşağıdaki hatalara bak, sonra tekrar dene.') + cmp; }
+  else if (Number.isFinite(res.acc)) { t = res.acc >= 0.85 ? L('Accurate round.', 'İsabetli tur.') : res.acc >= 0.6 ? L('A solid start.', 'Sağlam bir başlangıç.') : L('A hard round.', 'Zor bir tur.'); d = res.acc >= 0.85 ? L('Try a harder level next.', 'Sırada daha zor bir seviye dene.') : L('Slow down a little and aim for accuracy first.', 'Biraz yavaşla, önce isabeti hedefle.'); } else { t = L('Round complete.', 'Tur tamamlandı.'); d = cmp.trim(); }
+  const best = X.bestOf(g, history(g.id)); const mis = store.get('mistakes', []).filter((x) => x.g === g.id && !x.mastered).length;
+  const cells = [[LL(g.scoreLabel || ['Score', 'Puan']), res.scoreText || X.fmtScore(g, res.score), 1]]; if (Number.isFinite(res.acc)) cells.push([L('Accuracy', 'İsabet'), Math.round(res.acc * 100) + '%']); if (res.rt > 0) cells.push([L('Median time', 'Medyan süre'), fmt(res.rt / 1000, 1) + (S.lang === 'tr' ? ' sn' : ' s')]); if (has && best != null) cells.push([L('Your best', 'En iyin'), X.fmtScore(g, best)]); if (cells.length < 4 && dur > 0) cells.push([L('Duration', 'Süre'), durTxt(dur)]);
+  stage.appendChild(h('div.rs', h('div.rs-k', practice ? L('Practice complete', 'Pratik tamamlandı') : L('Session complete', 'Oturum tamamlandı')), h('h1.rs-t', t), d ? h('p.rs-d', d) : null, h('div.rs-c', { 'data-nomath': '1' }, cells.slice(0, 4).map(([l, v, m]) => h('div', h(m ? 'b.res-score' : 'b', v), h('span', l)))), res.grade ? h('div.rs-g', res.grade) : null,
+    h('div.res-actions', h('button.txtb', { onclick: () => X.go(lobbyHash(g, cfg)) }, L('Change settings', 'Ayarları değiştir')), h('button.pbtn.pri2.again', { onclick: again }, L('Play again', 'Tekrar oyna'))),
+    h('p.sm3', practice ? L('Practice: kept in the practice log, not in your statistics.', 'Pratik: pratik kaydında tutulur, istatistiklerine girmez.') : has && !res.noSave ? L('Result saved on this device.', 'Sonuç bu cihaza kaydedildi.') : ''),
+    h('div.rs-l', h('a', { href: hubOf(g) }, g.mod === 'market' ? L('All market games', 'Tüm piyasa oyunları') : L('All trainers', 'Tüm antrenörler')), mis ? h('a', { href: '#/mistakes?g=' + g.id }, L(`My mistakes here (${mis})`, `Buradaki hatalarım (${mis})`)) : null, h('button.txtb', { onclick: () => X.openAi('coach') }, L('Ask AI to analyse', 'AI analiz etsin')))));
+  if (res.summary) stage.appendChild(h('section.rs-s', h('h2', L('Session details', 'Oturum ayrıntıları')), res.summary));
+  if (res.summary2) stage.appendChild(h('details.fold', h('summary', L('Response-time analysis', 'Tepki süresi analizi')), res.summary2));
+}

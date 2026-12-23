@@ -17,7 +17,7 @@ res = []
 async def one(b, gid, cfg, lang, phone):
     kw = dict(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True) if phone else dict(viewport={'width': 1366, 'height': 800})
     ctx = await b.new_context(**kw); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
-    await pg.goto(URL); await pg.evaluate('([l,g,c]) => { localStorage.clear(); localStorage.setItem("tdk.lang", l); localStorage.setItem("tdk.cfg." + g, JSON.stringify({ preset: "custom", cfg: c })); }', [lang, gid, cfg]); await pg.reload(); await pg.evaluate(f"location.hash = '#/g/{gid}'"); await pg.wait_for_timeout(400)
+    await pg.goto(URL); await pg.evaluate('([l,g,c]) => { localStorage.clear(); localStorage.setItem("tdk.lang", l); localStorage.setItem("tdk.countdown", "false"); localStorage.setItem("tdk.cfg." + g, JSON.stringify({ preset: "custom", cfg: c })); }', [lang, gid, cfg]); await pg.reload(); await pg.evaluate(f"location.hash = '#/g/{gid}'"); await pg.wait_for_timeout(400)
     tag = f"{gid}-{'ph' if phone else 'pc'}-{lang}"; await pg.evaluate("document.querySelector('details.st-how') && (document.querySelector('details.st-how').open = true)"); await pg.screenshot(path=f'{OUT}/{tag}-0lobby.png', full_page=True); probs = []
     c0 = await pg.evaluate(CHK); probs += [('lobby', c0)] if c0['bad'] or c0['over'] or c0['sw'] > 2 else []
     await pg.locator('.st-go').click(); await pg.wait_for_timeout(500); shots = 0; last = ''; rt = gid in ('fruit-market', 'etf-challenge', 'basketball', 'marble'); n = 0; t0 = asyncio.get_event_loop().time()

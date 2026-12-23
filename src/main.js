@@ -14,7 +14,7 @@ import { initLearn, learnPage } from './learn.js';
 import { initTrain, mistakeNotebook, flashcardsPage, customPage, interviewPage, logMistake, playlistNext } from './train.js';
 import { initSettings, settingsCenter } from './settings2.js';
 import { MM_CSS } from './games/mmui.js';
-import { initSimple, simpleOn, simpleBar, simpleHome, simpleGame, SIMPLE_CSS } from './simple.js';
+import { initSimple, simpleOn, simpleBar, simpleRoute, simpleResult, countdown, lobbyHash, classicLink, closeDrawer, SIMPLE_CSS } from './simple.js';
 
 document.head.appendChild(h('style', CSS + CSS2 + SIMPLE_CSS + MM_CSS));
 document.documentElement.dataset.theme = S.theme;
@@ -25,6 +25,7 @@ window.__tmBack = () => {
   const dlgs = document.querySelectorAll('.dlg'); if (dlgs.length) { const d = dlgs[dlgs.length - 1]; const c = d.querySelector('[data-close]'); if (c) c.click(); else d.remove(); return true; }
   for (const sel of ['.pal', '.ctx']) { const e = document.querySelector(sel); if (e) { e.remove(); return true; } }
   if (aiOpen()) { closeAi(); return true; }
+  if (closeDrawer()) return true;
   const sh = document.querySelector('.shell.mob-open'); if (sh) { setDrawer(false); return true; }
   if (running && curApi && !curApi.finished) { const q = document.querySelector('.gtop .back-link'); if (q) { q.click(); return true; } }
   const m = location.hash.match(/^#\/g\/([^/?]+)\/play/); if (m) { go('#/g/' + m[1]); return true; }
@@ -145,13 +146,13 @@ function resume(g) { const rs = store.get('resume.' + g.id, null); if (!rs) retu
 
 function play(g, cfg, opts = {}) {
   if (live) live.kill(); curGame = g; const practice = opts.mode === 'practice';
-  const clock = new Clock(); live = clock; running = true; curLobby = null;
+  const clock = new Clock(); live = clock; running = !simpleOn(); curLobby = null;
   const hsh = '#/g/' + g.id + '/play'; if (location.hash !== hsh) { window.history.pushState(null, '', hsh); noteVisit(hsh); } lastHash = hsh;
   clear(app); app.appendChild(topbar());
   document.body.classList.toggle('focus', !!store.get('focus', false)); document.body.classList.add('in-game'); // v1.8: no floating coach/search over a live round
   const w = h('div.wrap.layout-' + (cfg.__layout || store.get('answer', {}).layout || 'standard'));
   const stage = watchMath(h('div.stage'));
-  const quit = () => { if (api.finished) return go('#/g/' + g.id); confirmDlg(L('Quit this game?', 'Oyundan çıkılsın mı?'), api.snapshot ? L('Your progress is saved and can be continued later.', 'İlerlemen kaydedilir, sonra devam edebilirsin.') : L('The current session will be discarded.', 'Mevcut oturum silinir.'), L('Quit', 'Çık'), () => { api.snapshot && api.snapshot(); running = false; clock.kill(); go('#/g/' + g.id); }); };
+  const quit = () => { if (api.finished || !running) return go(lobbyHash(g, cfg)); confirmDlg(L('Quit this game?', 'Oyundan çıkılsın mı?'), api.snapshot ? L('Your progress is saved and can be continued later.', 'İlerlemen kaydedilir, sonra devam edebilirsin.') : L('The current session will be discarded.', 'Mevcut oturum silinir.'), L('Quit', 'Çık'), () => { api.snapshot && api.snapshot(); running = false; clock.kill(); go(lobbyHash(g, cfg)); }); };
   const restart = (quick) => { const fresh = Object.assign({}, cfg); delete fresh.__resume; const doIt = () => { store.set('resume.' + g.id, null); play(g, fresh, opts); }; if (quick || api.finished) doIt(); else confirmDlg(L('Restart the game?', 'Oyun yeniden başlatılsın mı?'), L('The current session will be discarded.', 'Mevcut oturum silinir.'), L('Restart', 'Yeniden başlat'), doIt); };
   w.appendChild(h('div.gtop', h('span.back-link', { onclick: quit, title: 'Ctrl+Q' }, '✕ ' + L('Quit', 'Çık')), h('span.gt', LL(g.name)), practice ? h('span.badge.a', L('PRACTICE · not counted', 'PRATİK · sayılmaz')) : null, cfg.__exam ? h('span.badge', L('EXAM · strict', 'SINAV · katı')) : null, h('span.sp'),
     h('button.tbtn.keep', { title: L('Restart (Ctrl+R)', 'Yeniden başlat (Ctrl+R)'), onclick: () => restart(false) }, '↻'),
@@ -160,7 +161,7 @@ function play(g, cfg, opts = {}) {
     h('button.tbtn', { title: L('Keyboard shortcuts (?)', 'Klavye kısayolları (?)'), onclick: () => showShortcuts() }, '⌨'),
     h('button.tbtn', { title: 'Ctrl+Shift+F', onclick: () => toggleFull() }, '⛶')));
   w.appendChild(stage); app.appendChild(w);
-  const t0 = Date.now();
+  let t0 = Date.now();
   const api = {
     clock, cfg, gameId: g.id, practice, finished: false,
     practise: (extra) => play(g, Object.assign({}, cfg, extra, { preset: 'practice' }), { mode: 'practice' }),
@@ -174,10 +175,12 @@ function play(g, cfg, opts = {}) {
         else saveResult(g.id, { score: res.score, dur: Date.now() - t0, acc: res.acc, rt: res.rt, ck: cfg.__exam ? 'exam' : cfg.adaptive && res.meta?.adaptive ? 'adaptive' : cfg.preset || 'custom', tag, ...(cfg.__exam ? { exam: cfg.__exam } : {}), ...(res.trials ? { trials: res.trials } : {}), ...(res.rounds ? { rounds: res.rounds } : {}), ...(res.meta ? { meta: res.meta } : {}) });
       }
       if (opts.playlist) { const nx = playlistNext(opts.playlist, g, res); if (nx) return; }
-      results(g, cfg, res, stage, practice); mathify(stage); autoMath(stage);
+      results(g, cfg, res, stage, practice, Date.now() - t0); mathify(stage); autoMath(stage);
     },
   };
   curApi = api;
+  const begin = () => {
+  running = true; t0 = Date.now();
   // session countdown (v1.7): shown in the header for games with a session timer; ends the game at 0:00
   const sessMin = g.sess ? +cfg.sess || 0 : 0;
   if (sessMin > 0 && !practice) {
@@ -192,31 +195,35 @@ function play(g, cfg, opts = {}) {
     const iv = setInterval(tick, 200); tick();
   }
   setContext({ game: { restart: () => restart(false), quick: () => (store.get('quickRestart', false) ? restart(true) : false), quit, pause: () => api.handlers?.pause ? api.handlers.pause() : (toast(L('This game cannot be paused.', 'Bu oyun duraklatılamaz.')), true), hint: () => { if (cfg.__exam) { toast(L('Hints are off in exam mode.', 'Sınav modunda ipucu kapalı.')); return true; } if (api.handlers?.hint) return api.handlers.hint(); const hb = stage.querySelector('.sandbox-hint'); if (hb) { hb.hidden = !hb.hidden; return true; } toast(L('No hints in this game. Practice mode shows hints where available.', 'Bu oyunda ipucu yok. Pratik modu varsa ipuçlarını gösterir.')); return true; } } });
+  if (simpleOn() && cfg.mode === 'learn') { running = false; w.classList.add('lessons'); } // lesson progress is saved as you go: leaving needs no warning
   try { g.run(stage, cfg, api); } catch (e) { console.error(e); stage.appendChild(h('pre', String(e.stack || e))); }
+  };
+  if (simpleOn() && cfg.mode !== 'learn') { window.scrollTo(0, 0); w.classList.add('counting'); countdown(stage, g, () => live === clock && !api.finished, () => { w.classList.remove('counting'); begin(); }); } else begin();
 }
 export const startGame = (g, cfg, opts) => play(g, cfg, opts);
 
-function results(g, cfg, res, stage, practice) {
+function results(g, cfg, res, stage, practice, dur) {
   clear(stage);
-  if (practice) stage.appendChild(h('div.center', h('span.badge.a', L('Practice session: kept in the practice log, not in your statistics', 'Pratik oturumu: pratik kaydında tutulur, istatistiklerine girmez'))));
+  if (practice && !simpleOn()) stage.appendChild(h('div.center', h('span.badge.a', L('Practice session: kept in the practice log, not in your statistics', 'Pratik oturumu: pratik kaydında tutulur, istatistiklerine girmez'))));
   const hst = history(g.id); const b = bestOf(g, hst);
   const isBest = res.score != null && b != null && res.score === b && hst.length > 1;
+  const again = () => play(g, Object.assign({}, cfg, { __resume: undefined }), practice ? { mode: 'practice' } : {});
+  if (simpleOn()) { document.querySelector('.gtop')?.remove(); document.querySelector('.sessbar')?.remove(); simpleResult(g, cfg, res, stage, { practice, dur, isBest, again }); window.scrollTo(0, 0); } else {
   stage.appendChild(h('div.center', { style: { padding: '10px 0' } }, h('div.dimc', LL(g.scoreLabel || ['Score', 'Puan'])), h('div.res-score', res.scoreText || fmtScore(g, res.score)), isBest ? h('span.badge.g', L('New best!', 'Yeni rekor!')) : null, res.grade ? h('div', res.grade) : null));
   if (res.score != null && hst.length > 1 && !practice) { const prev = hst.slice(0, -1).filter((r) => r.ck === hst.at(-1).ck).map((r) => r.score).filter((x) => isFinite(x)); if (prev.length) { const better = prev.filter((x) => (g.lowerBetter ? res.score < x : res.score > x)).length; const avg = prev.reduce((a, b2) => a + b2, 0) / prev.length;
     stage.appendChild(h('div.center.dimc', { style: { fontSize: '12px' } }, L(`Better than ${better} of your ${prev.length} earlier sessions on the same setting · your average ${fmtScore(g, avg)}`, `Aynı ayardaki önceki ${prev.length} oturumunun ${better} tanesinden iyi · ortalaman ${fmtScore(g, avg)}`))); } }
-  if (simpleOn()) { const misN = store.get('mistakes', []).filter((x) => x.g === g.id && !x.mastered).length; stage.appendChild(h('div.res-actions', btn(L('Play again', 'Tekrar oyna') + ' (R)', () => play(g, Object.assign({}, cfg, { __resume: undefined }), practice ? { mode: 'practice' } : {}), 'pri'), btn(L('All games', 'Tüm oyunlar'), () => go('#/')), misN ? btn(L(`My mistakes here (${misN})`, `Buradaki hatalarım (${misN})`), () => go('#/mistakes?g=' + g.id)) : null)); }
   if (res.summary) stage.appendChild(h('div', { style: { marginTop: '8px' } }, res.summary));
-  if (res.summary2) stage.appendChild(h('details.fold', { open: !simpleOn() }, h('summary', L('Response-time analysis', 'Tepki süresi analizi')), res.summary2));
-  const again = () => play(g, Object.assign({}, cfg, { __resume: undefined }), practice ? { mode: 'practice' } : {});
+  if (res.summary2) stage.appendChild(h('details.fold', { open: true }, h('summary', L('Response-time analysis', 'Tepki süresi analizi')), res.summary2));
   stage.appendChild(h('div.row', { style: { justifyContent: 'center', marginTop: '16px' } },
-    ...(simpleOn() ? [] : [btn(L('Play again (R)', 'Tekrar oyna (R)'), again, 'pri'), btn(L('Review mistakes (M)', 'Hataları incele (M)'), () => go('#/mistakes?g=' + g.id))]), btn(simpleOn() ? L('Change level (Esc)', 'Seviyeyi değiştir (Esc)') : L('Back to lobby (Esc)', 'Lobiye dön (Esc)'), () => go('#/g/' + g.id)), simpleOn() ? null : btn(L('Dashboard (D)', 'Kontrol paneli (D)'), () => go('#/')), btn(L('Ask AI to analyse', 'AI analiz etsin'), () => openAi('coach'), 'sm')));
+    btn(L('Play again (R)', 'Tekrar oyna (R)'), again, 'pri'), btn(L('Review mistakes (M)', 'Hataları incele (M)'), () => go('#/mistakes?g=' + g.id)), btn(L('Back to lobby (Esc)', 'Lobiye dön (Esc)'), () => go('#/g/' + g.id)), btn(L('Dashboard (D)', 'Kontrol paneli (D)'), () => go('#/')), btn(L('Ask AI to analyse', 'AI analiz etsin'), () => openAi('coach'), 'sm')));
+  }
   const onKey2 = (e) => { if (!stage.isConnected || !stage.querySelector('.res-score')) { window.removeEventListener('keydown', onKey2); return; } if (e.ctrlKey || e.altKey || e.metaKey || document.querySelector('.dlg,.pal')) return; if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-    const k = e.key.toLowerCase(); if (k === 'r') { window.removeEventListener('keydown', onKey2); again(); } else if (e.key === 'Escape') { window.removeEventListener('keydown', onKey2); go('#/g/' + g.id); } else if (k === 'm') { window.removeEventListener('keydown', onKey2); go('#/mistakes?g=' + g.id); } else if (k === 'd') { window.removeEventListener('keydown', onKey2); go('#/'); } };
+    const k = e.key.toLowerCase(); if (k === 'r') { window.removeEventListener('keydown', onKey2); again(); } else if (e.key === 'Escape') { window.removeEventListener('keydown', onKey2); go(lobbyHash(g, cfg)); } else if (k === 'm') { window.removeEventListener('keydown', onKey2); go('#/mistakes?g=' + g.id); } else if (k === 'd') { window.removeEventListener('keydown', onKey2); go('#/'); } };
   setTimeout(() => window.addEventListener('keydown', onKey2), 400); window.addEventListener('hashchange', () => window.removeEventListener('keydown', onKey2), { once: true });
 }
 
 function statusbar() { const n = GAMES.reduce((a, g) => a + history(g.id).filter((r) => Date.now() - r.t < 86400000).length, 0);
-  return h('div.statusbar', h('span', h('span.dot'), L('LOCAL', 'YEREL')), h('span', store.get('offline', false) ? L('OFFLINE MODE', 'ÇEVRİMDIŞI MOD') : L('no telemetry', 'telemetri yok')), h('span', 'AI: ' + (store.get('ai.enabled', false) && !store.get('offline', false) ? L('on', 'açık') : L('off', 'kapalı'))), h('span', L(`today ${n} sessions`, `bugün ${n} oturum`)), h('span', { style: { marginLeft: 'auto' } }, 'Ctrl+K ' + L('command palette', 'komut paleti') + ' · ? ' + L('shortcuts', 'kısayollar') + ' · v2.0.0')); }
+  return h('div.statusbar', h('span', h('span.dot'), L('LOCAL', 'YEREL')), h('span', store.get('offline', false) ? L('OFFLINE MODE', 'ÇEVRİMDIŞI MOD') : L('no telemetry', 'telemetri yok')), h('span', 'AI: ' + (store.get('ai.enabled', false) && !store.get('offline', false) ? L('on', 'açık') : L('off', 'kapalı'))), h('span', L(`today ${n} sessions`, `bugün ${n} oturum`)), h('span', { style: { marginLeft: 'auto' } }, 'Ctrl+K ' + L('command palette', 'komut paleti') + ' · ? ' + L('shortcuts', 'kısayollar') + ' · v2.1.0')); }
 
 // ---------- routing ----------
 const parse = (hs) => { const [path, qs] = hs.split('?'); const q = Object.fromEntries(new URLSearchParams(qs || '')); return { path, q }; };
@@ -263,9 +270,9 @@ function render() {
   clear(app); app.appendChild(topbar()); if (simple) app.appendChild(simpleBar());
   let page;
   try {
-    if (simple && path === '#/') page = simpleHome(q);
+    if (simple) page = simpleRoute(path, q, g);
+    if (page) { /* built by the default interface */ }
     else if (path === '#/dashboard') page = dashboard();
-    else if (g && simple && !q.full) page = simpleGame(g);
     else if (g) page = lobby(g);
     else if (path === '#/cards') page = home();
     else if (path === '#/terminal') page = workspace();
@@ -281,7 +288,7 @@ function render() {
     else if (path === '#/sessions') page = sessionsPage(q);
     else if (path === '#/records') page = recordsPage(q);
     else if (path === '#/mastery') page = masteryPage(q);
-    else if (path === '#/settings') page = settingsCenter(q);
+    else if (path === '#/settings') { page = settingsCenter(q); if (simple) page = h('div', page, classicLink()); }
     else page = dashboard();
   } catch (e) { console.error(e); page = h('pre.wrap', String(e.stack || e)); }
   const shell = h('div.shell' + (sbMode() === 'icons' ? '.sbc' : sbMode() === 'hidden' ? '.sbh' : ''));
@@ -331,5 +338,5 @@ mountAi();
 window.__seed = (n) => R.seed(n);
 window.__gameIds = () => GAMES.map((g) => g.id);
 window.__games = GAMES;
-initSimple({ play, go, resume, defaults, cfgSummary, bestOf, fmtScore, setLang, render: () => render(), PRESET_L, setLobby: (o) => { curLobby = o; } }); // test/coverage.py reads the registry (ids, names, settings)
+initSimple({ play, go, resume, defaults, cfgSummary, bestOf, fmtScore, setLang, render: () => render(), openAi, PRESET_L, setLobby: (o) => { curLobby = o; } }); // test/coverage.py reads the registry (ids, names, settings)
 render();

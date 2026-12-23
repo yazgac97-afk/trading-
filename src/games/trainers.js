@@ -40,7 +40,7 @@ function learn(stage, def, api) {
   const key = 'lessons.' + def.id; const doneSet = new Set(store.get(key, []));
   let cur = Number.isInteger(api.cfg.lessonStart) ? Math.min(def.lessons.length - 1, api.cfg.lessonStart) : Math.min(def.lessons.length - 1, [...Array(def.lessons.length).keys()].find((i) => !doneSet.has(i)) ?? 0);
   const draw = () => {
-    clear(stage); const side = h('div.col', { style: { flex: '0 0 250px', gap: '2px' } }); const main = h('div', { style: { flex: '1 1 420px', minWidth: 0 } });
+    clear(stage); const side = h('div.col.ls-side', { style: { flex: '0 0 250px', gap: '2px' } }); const main = h('div', { style: { flex: '1 1 420px', minWidth: 0 } });
     side.appendChild(h('div.panel-h', LL(def.learnTitle || ['Lessons', 'Dersler']) + ` · ${doneSet.size}/${def.lessons.length}`));
     def.lessons.forEach((ls, i) => side.appendChild(h('div', { style: { padding: '6px 8px', borderRadius: '5px', cursor: 'pointer', background: i === cur ? 'var(--pn2)' : '', border: '1px solid ' + (i === cur ? 'var(--acc)' : 'transparent') }, onclick: () => { cur = i; draw(); } },
       h('div', h('span.badge' + (doneSet.has(i) ? '.g' : ''), String(i + 1)), ' ', h('b', { style: { fontSize: '13px' } }, LL(ls.t))), h('div.note', { style: { fontSize: '11.5px' } }, LL(ls.s)))));
