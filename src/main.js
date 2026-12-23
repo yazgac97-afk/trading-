@@ -13,10 +13,11 @@ import { initPages, dashboard, libraryPage, sessionsPage, recordsPage, masteryPa
 import { initLearn, learnPage } from './learn.js';
 import { initTrain, mistakeNotebook, flashcardsPage, customPage, interviewPage, logMistake, playlistNext } from './train.js';
 import { initSettings, settingsCenter } from './settings2.js';
+import { EX_CSS } from './examples.js';
 import { MM_CSS } from './games/mmui.js';
 import { initSimple, simpleOn, simpleBar, simpleRoute, simpleResult, countdown, lobbyHash, classicLink, closeDrawer, SIMPLE_CSS } from './simple.js';
 
-document.head.appendChild(h('style', CSS + CSS2 + SIMPLE_CSS + MM_CSS));
+document.head.appendChild(h('style', CSS + CSS2 + SIMPLE_CSS + MM_CSS + EX_CSS));
 document.documentElement.dataset.theme = S.theme;
 document.documentElement.dataset.density = S.density;
 if (!THEMES.some((t) => t[0] === S.theme)) useTheme('tradermath');
@@ -223,7 +224,7 @@ function results(g, cfg, res, stage, practice, dur) {
 }
 
 function statusbar() { const n = GAMES.reduce((a, g) => a + history(g.id).filter((r) => Date.now() - r.t < 86400000).length, 0);
-  return h('div.statusbar', h('span', h('span.dot'), L('LOCAL', 'YEREL')), h('span', store.get('offline', false) ? L('OFFLINE MODE', 'ÇEVRİMDIŞI MOD') : L('no telemetry', 'telemetri yok')), h('span', 'AI: ' + (store.get('ai.enabled', false) && !store.get('offline', false) ? L('on', 'açık') : L('off', 'kapalı'))), h('span', L(`today ${n} sessions`, `bugün ${n} oturum`)), h('span', { style: { marginLeft: 'auto' } }, 'Ctrl+K ' + L('command palette', 'komut paleti') + ' · ? ' + L('shortcuts', 'kısayollar') + ' · v2.1.0')); }
+  return h('div.statusbar', h('span', h('span.dot'), L('LOCAL', 'YEREL')), h('span', store.get('offline', false) ? L('OFFLINE MODE', 'ÇEVRİMDIŞI MOD') : L('no telemetry', 'telemetri yok')), h('span', 'AI: ' + (store.get('ai.enabled', false) && !store.get('offline', false) ? L('on', 'açık') : L('off', 'kapalı'))), h('span', L(`today ${n} sessions`, `bugün ${n} oturum`)), h('span', { style: { marginLeft: 'auto' } }, 'Ctrl+K ' + L('command palette', 'komut paleti') + ' · ? ' + L('shortcuts', 'kısayollar') + ' · v2.2.0')); }
 
 // ---------- routing ----------
 const parse = (hs) => { const [path, qs] = hs.split('?'); const q = Object.fromEntries(new URLSearchParams(qs || '')); return { path, q }; };

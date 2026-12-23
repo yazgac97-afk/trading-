@@ -1,3 +1,4 @@
+import { h } from '../core.js';
 import { cardGame, diceGame } from './taker.js';
 import { tradingGame } from './trading.js';
 import { etfArb, eventContracts, higherLower } from './market2.js';
@@ -9,6 +10,7 @@ import { etfMM, optionsMM, futuresBasis, predictionMM } from './trainers.js';
 import { multitasking, trustGame, hiddenRules, buildPattern, targetNumber, pump, skyline, mysteryFigure, inductive } from './cog3.js';
 import { makeMarket, marketOfCards, deckCards, diceCards, fruitMarket, probBetting, nextCard } from './mm1.js';
 import { etfChallenge, basketball, marble, optionsBE, abcGame, orderBooks, akq, hedgeSum, kellyCoin } from './mm2.js';
+import { exampleEl } from '../examples.js';
 export const MODULES = [
   { id: 'market', name: ['Market Games', 'Piyasa Oyunları'], blurb: ['Price a market, weigh risk against reward, know when an edge is worth taking.', 'Piyasa fiyatla, riski ödülle tart, kenarın ne zaman alınmaya değer olduğunu bil.'] },
   { id: 'cognitive', name: ['Cognitive', 'Bilişsel'], blurb: ['Pattern recognition, memory and mental flexibility under time pressure.', 'Zaman baskısı altında örüntü tanıma, hafıza ve zihinsel esneklik.'] },
@@ -30,3 +32,5 @@ for (const g of GAMES) {
   g.settings.unshift({ k: 'sess', l: ['Session timer (minutes, 0 = off)', 'Oturum süresi (dakika, 0 = kapalı)'], t: 'num', min: 0, max: 30, def: d });
   if (g.presets) for (const p of Object.values(g.presets)) if (p.sess == null) p.sess = d;
 }
+// v2.2: every rules page ends with a worked example
+for (const g of GAMES) { const base = g.howto; g.howto = () => { const x = exampleEl(g.id); return x ? h('div', base(), x) : base(); }; }
