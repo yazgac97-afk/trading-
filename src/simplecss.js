@@ -15,6 +15,7 @@ export const SIMPLE_CSS = `
 .si:focus-visible,.simple a:focus-visible,.simple button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .sn{margin-left:auto;font:500 11px var(--mono);padding:2px 7px;border-radius:9px;background:var(--acc);color:#fff}
 .side-f{padding:10px 12px 14px;border-top:1px solid var(--bd)}.st-lang{border:1px solid var(--bd2);background:transparent;color:var(--tx);border-radius:999px;height:34px;min-width:46px;font:500 12.5px var(--mono);cursor:pointer}.side-l{margin:8px 0 0 12px}
+.onesc{margin-top:26px}.osl{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:0 28px}.osb{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px;border:0;border-bottom:1px solid var(--bd);background:none;color:var(--tx);font:400 15px var(--sans);text-align:left;cursor:pointer;padding:6px 2px}.osb i{font-style:normal;color:var(--dim)}.osb:hover,.osb:hover i{color:var(--acc)}
 @media(min-width:901px){.sc .side{width:68px}.sc .side .st-logo,.sc .side .sl,.sc .side .sgt{display:none}.sc .side-h{justify-content:center;padding:18px 0 12px}.sc .si{justify-content:center;padding:0}.sc .sn{position:absolute;top:2px;right:0;margin:0;padding:1px 5px;font-size:10px}.sc .side-l{margin:8px auto 0;display:block;min-width:40px}.sc .sg{padding-top:8px;border-top:1px solid var(--bd);margin-bottom:8px}.sc .sg:first-child{border:0}}
 .sm-top,.side-x{display:none}
 /* page frame */

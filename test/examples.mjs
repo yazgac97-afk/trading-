@@ -1,4 +1,4 @@
-// Recomputes every "a = b" in the worked examples and checks that all 57 games have one in both languages.
+// Recomputes every "a = b" in the worked examples and checks that all 61 games have one in both languages.
 import fs from 'fs'; import { execSync } from 'child_process';
 const src = fs.readFileSync(new URL('../src/examples.js', import.meta.url), 'utf8').replace(/^import.*$/gm, '').replace('export const EX =', 'globalThis.EX =').split('const TRV')[0]; eval(src);
 const ids = [...new Set(execSync("grep -rhoE \"id: '[a-z-]+', (mod|icon)|^  id: '[a-z-]+'\" " + new URL('../src/games', import.meta.url).pathname).toString().match(/'[a-z-]+'/g).map((x) => x.slice(1, -1)))].filter((x) => !['market', 'cognitive', 'numerical', 'prob', 'estimation', 'trading'].includes(x));
@@ -10,5 +10,5 @@ let n = 0, bad = 0, skip = [];
 for (const [id, e] of Object.entries(EX)) for (const r of e[3]) { if (r.length < 3) { bad++; console.log('FAIL row', id, r); }
   for (const cell of r.slice(2)) for (const m of String(cell).matchAll(/\$((?:\\\$|[^$])+)\$/g)) { const parts = m[1].split(/=|\\approx/); if (parts.length < 2) continue; const vs = parts.map(val);
     for (let i = 1; i < vs.length; i++) { const a = vs[i - 1], b = vs[i]; if (!a || !b) { skip.push(id + ': ' + m[1]); continue; } let x = a.v, y = b.v; if (a.pct) x /= 100; if (b.pct) y /= 100; const last = parts[i].replace(':1', '').replace(/[^\d.]/g, ''); const dp = (last.split('.')[1] || '').length; const rough = /approx/.test(m[1]); const tol = rough ? Math.abs(x) * 0.06 : (0.51 * 10 ** -dp) * (b.pct ? 0.01 : 1) + 1e-9; n++; if (!(Math.abs(x - y) <= tol)) { bad++; console.log('FAIL', id, m[1], x, y); } } } }
-const missing = ids.filter((i) => !EX[i]); if (missing.length || Object.keys(EX).length !== 57) { bad++; console.log('FAIL missing', missing, Object.keys(EX).length); }
+const missing = ids.filter((i) => !EX[i]); if (missing.length || Object.keys(EX).length !== 61) { bad++; console.log('FAIL missing', missing, Object.keys(EX).length); }
 console.log(`${n} equalities recomputed, ${bad} wrong; not machine-checked:\n  ` + [...new Set(skip)].join('\n  ')); process.exit(bad ? 1 : 0);

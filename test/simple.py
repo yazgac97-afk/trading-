@@ -20,7 +20,7 @@ async def main():
             i = await pg.evaluate("({ on: document.querySelector('.side a.si.on')?.getAttribute('href'), n: document.querySelectorAll('.side a.si.on').length, h: document.querySelector('.main h1')?.textContent || '', o: document.documentElement.scrollWidth - innerWidth })")
             if i['on'] != l or i['n'] != 1 or not i['h'] or i['o'] > 1: bad.append((l, i))
         rec(f'{len(links)} menu entries open, highlight and fit', len(links) == 12 and not bad, bad)
-        await to('#/market-games'); a = await pg.locator('.st-card').count(); await to('#/trainers'); c = await pg.locator('.st-card').count(); rec('the two hubs hold all 57 games', a + c == 57 and a == 23, (a, c))
+        await to('#/market-games'); a = await pg.locator('.st-card').count(); await to('#/trainers'); c = await pg.locator('.st-card').count(); rec('the two hubs hold all 61 games', a + c == 61 and a == 23, (a, c))
         dead = await pg.evaluate("[...document.querySelectorAll('.st-card')].filter(c => !c.querySelector('.ilu svg').children.length || !c.querySelector('.ct').textContent).length"); rec('every card has a drawing and a title', dead == 0)
         await pg.fill('.st-search', 'bolunebilme'); await pg.wait_for_timeout(100); rec('search folds Turkish letters', await pg.locator('.st-card').count() == 1); await pg.fill('.st-search', '')
         await pg.locator('.hchip', has_text='Numerical').click(); rec('category chip filters', await pg.locator('.st-card').count() == 5)
@@ -49,13 +49,13 @@ async def main():
         await pg.evaluate("localStorage.setItem('tdk.lang','en')"); await pg.reload()
         # desk trainers
         await to('#/g/etf-mm'); rec('desk trainer offers drills, case and lessons', await pg.locator('.dk').count() == 3)
-        await pg.locator('.dk').nth(1).locator('button').click(); await pg.wait_for_timeout(250); rec('case page', await H() == '#/g/etf-mm?s=case'); await pg.locator('.st-go').click(); await pg.locator('.cdn').click(); await pg.wait_for_timeout(300); rec('case runs', await pg.locator('.stage input.qa-in').count() == 1)
-        await pg.evaluate("window.__tmBack()"); await pg.wait_for_timeout(150); await pg.locator('.dlg button.pri').click(); await pg.wait_for_timeout(250); rec('quitting the case returns to the case page', await H() == '#/g/etf-mm?s=case', await H())
+        await pg.locator('.dk').nth(1).locator('button').click(); await pg.wait_for_timeout(250); rec('case page', await H() == '#/g/etf-case'); await pg.locator('.st-go').click(); await pg.locator('.cdn').click(); await pg.wait_for_timeout(300); rec('case runs', await pg.locator('.stage .cs-sub').count() == 1)
+        await pg.evaluate("window.__tmBack()"); await pg.wait_for_timeout(150); await pg.locator('.dlg button.pri').click(); await pg.wait_for_timeout(250); rec('quitting the case returns to the case page', await H() == '#/g/etf-case', await H())
         await to('#/g/etf-mm'); await pg.locator('.dk.wide button').click(); await pg.wait_for_timeout(250); await pg.locator('.ls-side + div button', has_text='Next lesson').click(); await pg.wait_for_timeout(150); rec('lessons run and save progress', await pg.evaluate("localStorage.getItem('tdk.lessons.etf-mm')") == '[0]'); await pg.locator('.gtop .back-link').click(); await pg.wait_for_timeout(250); rec('leaving a lesson needs no confirmation', await pg.locator('.cnt2').inner_text() == '1/8')
         # assessment
         await to('#/assessments/sprint'); await pg.locator('.st-go').click(); await pg.locator('.cdn').click(); await pg.wait_for_timeout(300); rec('assessment starts in exam mode', 'EXAM' in await pg.inner_text('.gtop'))
         await pg.evaluate("window.__tmBack()"); await pg.wait_for_timeout(150); await pg.locator('.dlg button.pri').click(); await pg.wait_for_timeout(250)
-        await to('#/'); rec('unfinished round appears under Continue', await pg.locator('.st-cont').count() == 1); await pg.locator('.st-cont').click(); await pg.locator('.cdn').click(); await pg.wait_for_timeout(300); rec('Continue resumes it', await pg.locator('.stage input.qa-in').count() == 1)
+        await to('#/'); rec('unfinished round appears under Continue', await pg.locator('.st-cont').count() == 1); await pg.locator('.st-cont').click(); await pg.locator('.cdn').click(); await pg.wait_for_timeout(300); rec('Continue resumes it', await pg.locator('.stage .cs-sub').count() == 1)
         rec('no page errors (desktop)', not errs, errs[:3]); await ctx.close()
         # result page with history
         now = int(time.time() * 1000); hist = [{'t': now - 86400000 * (9 - i), 'score': 20 + i, 'acc': .9, 'rt': 1500, 'dur': 60000, 'ck': 'custom', 'tag': 'Custom'} for i in range(9)]

@@ -10,7 +10,7 @@ async def main():
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox','--no-proxy-server'])
         pg = await b.new_page(viewport={'width':1500,'height':1000}); errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(U); await pg.evaluate("localStorage.clear();localStorage.setItem('tdk.lang','en')"); await pg.reload(); await pg.wait_for_timeout(300)
-        ids = await pg.evaluate("window.__gameIds()"); chk(len(ids)==57, f'57 games registered ({len(ids)})')
+        ids = await pg.evaluate("window.__gameIds()"); chk(len(ids)==61, f'61 games registered ({len(ids)})')
         for gid in ['pump','hold-fire','prob-trainer','trading-game']:
             await pg.evaluate(f"location.hash='#/g/{gid}'"); await pg.wait_for_timeout(200)
             await pg.locator('.lob-cats button', has_text='LEARN').click(); await pg.wait_for_timeout(80); await pg.locator('.lob-subs button', has_text='Interactive tutorial').first.click(); await pg.wait_for_timeout(100)

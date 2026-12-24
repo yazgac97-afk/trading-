@@ -14,10 +14,11 @@ import { initLearn, learnPage } from './learn.js';
 import { initTrain, mistakeNotebook, flashcardsPage, customPage, interviewPage, logMistake, playlistNext } from './train.js';
 import { initSettings, settingsCenter } from './settings2.js';
 import { EX_CSS } from './examples.js';
+import { CASE_CSS } from './games/caselib.js';
 import { MM_CSS } from './games/mmui.js';
 import { initSimple, simpleOn, simpleBar, simpleRoute, simpleResult, countdown, lobbyHash, classicLink, closeDrawer, SIMPLE_CSS } from './simple.js';
 
-document.head.appendChild(h('style', CSS + CSS2 + SIMPLE_CSS + MM_CSS + EX_CSS));
+document.head.appendChild(h('style', CSS + CSS2 + SIMPLE_CSS + MM_CSS + EX_CSS + CASE_CSS));
 document.documentElement.dataset.theme = S.theme;
 document.documentElement.dataset.density = S.density;
 if (!THEMES.some((t) => t[0] === S.theme)) useTheme('tradermath');
@@ -130,7 +131,7 @@ function lobby(g) {
   curLobby = { start: () => play(g, Object.assign({}, cfg, { preset })), practice: () => play(g, Object.assign({}, cfg, store.get('sand.' + g.id, {}), { preset: 'practice' }), { mode: 'practice' }), cycle: (d) => el.cycleTab && el.cycleTab(d) };
   return el;
 }
-const PRESET_L = { easy: ['Easy', 'Kolay'], medium: ['Medium', 'Orta'], hard: ['Hard', 'Zor'] };
+const PRESET_L = { easy: ['Easy', 'Kolay'], medium: ['Medium', 'Orta'], hard: ['Hard', 'Zor'], case9: ['Full case · 9 screens', 'Tam vaka · 9 ekran'], case13: ['Extended · 13 screens', 'Uzun vaka · 13 ekran'], single: ['One screen type', 'Tek ekran türü'] };
 // one line: preset · limits · "first limit reached ends it" · whether results count
 export function cfgSummary(g, cfg, preset, practice) { const S = g.settings || []; const lab = (k) => { const s = S.find((x) => x.k === k); return s ? LL(s.l).replace(/\s*\((max|en çok|maks)\)/i, '').toLowerCase() : k; };
   const parts = []; if (g.presets) parts.push(LL(PRESET_L[preset] || ['Custom', 'Özel']));
@@ -224,7 +225,7 @@ function results(g, cfg, res, stage, practice, dur) {
 }
 
 function statusbar() { const n = GAMES.reduce((a, g) => a + history(g.id).filter((r) => Date.now() - r.t < 86400000).length, 0);
-  return h('div.statusbar', h('span', h('span.dot'), L('LOCAL', 'YEREL')), h('span', store.get('offline', false) ? L('OFFLINE MODE', 'ÇEVRİMDIŞI MOD') : L('no telemetry', 'telemetri yok')), h('span', 'AI: ' + (store.get('ai.enabled', false) && !store.get('offline', false) ? L('on', 'açık') : L('off', 'kapalı'))), h('span', L(`today ${n} sessions`, `bugün ${n} oturum`)), h('span', { style: { marginLeft: 'auto' } }, 'Ctrl+K ' + L('command palette', 'komut paleti') + ' · ? ' + L('shortcuts', 'kısayollar') + ' · v2.2.0')); }
+  return h('div.statusbar', h('span', h('span.dot'), L('LOCAL', 'YEREL')), h('span', store.get('offline', false) ? L('OFFLINE MODE', 'ÇEVRİMDIŞI MOD') : L('no telemetry', 'telemetri yok')), h('span', 'AI: ' + (store.get('ai.enabled', false) && !store.get('offline', false) ? L('on', 'açık') : L('off', 'kapalı'))), h('span', L(`today ${n} sessions`, `bugün ${n} oturum`)), h('span', { style: { marginLeft: 'auto' } }, 'Ctrl+K ' + L('command palette', 'komut paleti') + ' · ? ' + L('shortcuts', 'kısayollar') + ' · v2.3.0')); }
 
 // ---------- routing ----------
 const parse = (hs) => { const [path, qs] = hs.split('?'); const q = Object.fromEntries(new URLSearchParams(qs || '')); return { path, q }; };

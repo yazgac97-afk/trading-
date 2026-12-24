@@ -6,7 +6,7 @@ import { dialog } from './keys.js';
 let D; // deps from main: {GAMES, MODULES, go, play, render, THEMES, bestOf, fmtScore, cfgOf, aiOpen}
 export function initWorkspace(deps) { D = deps; }
 const DAY = 86400000;
-const EST_MIN = { 'betting-board': 15, 'trading-game': 8, 'multitasking': 4, 'futures-basis': 10, 'options-mm': 10, 'etf-mm': 10, 'prediction-mm': 10, 'skyline': 8, 'mystery-figure': 8, 'hidden-rules': 6, 'inductive': 12, 'fermi-questions': 10, 'fermi-est': 8, 'event-contracts': 7, 'higher-lower': 8 };
+const EST_MIN = { 'etf-case': 45, 'options-case': 45, 'futures-case': 45, 'prediction-case': 45, 'betting-board': 15, 'trading-game': 8, 'multitasking': 4, 'futures-basis': 10, 'options-mm': 10, 'etf-mm': 10, 'prediction-mm': 10, 'skyline': 8, 'mystery-figure': 8, 'hidden-rules': 6, 'inductive': 12, 'fermi-questions': 10, 'fermi-est': 8, 'event-contracts': 7, 'higher-lower': 8 };
 const SKILLS = { market: [['Pricing & fair value', 'Fiyatlama & adil değer'], ['Expected value', 'Beklenen değer'], ['Position sizing', 'Pozisyon boyutu'], ['Mental P&L', 'Zihinsel K/Z']],
   cognitive: [['Attention', 'Dikkat'], ['Working memory', 'Çalışan bellek'], ['Speed under pressure', 'Baskı altında hız'], ['Flexibility', 'Esneklik']],
   numerical: [['Mental arithmetic', 'Zihinden aritmetik'], ['Number sense', 'Sayı hissi'], ['Speed & accuracy', 'Hız & isabet']], prob: [['Probability', 'Olasılık'], ['Bayes', 'Bayes'], ['Combinatorics', 'Kombinatorik']],
@@ -55,7 +55,7 @@ export function workspace() {
   const val = (r, k) => ({ fav: favs.has(r.g.id) ? 0 : 1, name: LL(r.g.name), cat: modName(r.g.mod), diff: D.cfgOf(r.g).preset || '', dur: EST_MIN[r.g.id] || 3, n: r.st.n, best: r.st.best ?? -1e9, avg: r.st.avg ?? -1e9, acc: r.st.acc ?? -1, rt: r.st.rt ?? 1e9, trend: r.st.trend ?? -1e9, last: r.st.last || 0, next: r.st.n ? r.st.next : 0 })[k];
   if (sortK !== 'go') rows.sort((a, b) => { const x = val(a, sortK), y = val(b, sortK); return (x > y ? 1 : x < y ? -1 : 0) * sortDir; });
   if (!selId || !rows.some((r) => r.g.id === selId)) selId = rows[0]?.g.id || null;
-  const PL = { easy: L('Easy', 'Kolay'), medium: L('Medium', 'Orta'), hard: L('Hard', 'Zor'), custom: L('Custom', 'Özel') };
+  const PL = { easy: L('Easy', 'Kolay'), medium: L('Medium', 'Orta'), hard: L('Hard', 'Zor'), custom: L('Custom', 'Özel'), case9: L('9 screens', '9 ekran'), case13: L('13 screens', '13 ekran') };
   const tb = h('tbody', rows.map((r) => { const st = r.st; const tr = h('tr' + (r.g.id === selId ? '.sel' : ''), { onclick: () => { selId = r.g.id; D.render(); }, ondblclick: () => D.play(r.g, D.cfgOf(r.g)) },
     h('td', h('span.star' + (favs.has(r.g.id) ? '.on' : ''), { onclick: (e) => { e.stopPropagation(); favs.toggle(r.g.id); D.render(); } }, '★')), h('td.nm', LL(r.g.name)), h('td', { style: { fontFamily: 'var(--sans)', color: 'var(--dim)' } }, modName(r.g.mod)),
     h('td', PL[D.cfgOf(r.g).preset] || '–'), h('td', '~' + (EST_MIN[r.g.id] || 3) + L('m', 'dk')), h('td', String(st.n)), h('td.warn', D.fmtScore(r.g, st.best)), h('td', D.fmtScore(r.g, st.avg)),
@@ -102,7 +102,7 @@ export function workspace() {
 
 // ---------- training plan ----------
 export function plan(minutes) {
-  const st = D.GAMES.map((g) => ({ g, s: gameStats(g) })); const out = []; let left = minutes; const used = new Set();
+  const st = D.GAMES.filter((g) => !g.caseDef || minutes >= 45).map((g) => ({ g, s: gameStats(g) })); const out = []; let left = minutes; const used = new Set();
   const take = (arr, why) => { for (const x of arr) { if (left <= 0) return; if (used.has(x.g.id)) continue; const m = Math.min(EST_MIN[x.g.id] || 3, Math.max(2, left)); out.push({ g: x.g, min: m, why: why(x) }); used.add(x.g.id); left -= m; } };
   take(st.filter((x) => x.s.trend != null && x.s.trend < -0.05).sort((a, b) => a.s.trend - b.s.trend), (x) => L(`declining ${Math.round(x.s.trend * 100)}% over the last 5 sessions`, `son 5 oturumda %${Math.round(-x.s.trend * 100)} düşüş`));
   const mist = store.get('mistakes', []); const mc = {}; mist.slice(-200).forEach((m) => (mc[m.g] = (mc[m.g] || 0) + 1));

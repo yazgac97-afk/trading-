@@ -11,7 +11,7 @@ import { ACTIONS, binding } from './keys.js';
 
 let D; export function initPages(d) { D = d; }
 const DAY = 86400000;
-const EST_MIN = { 'betting-board': 15, 'trading-game': 8, 'multitasking': 4, 'futures-basis': 10, 'options-mm': 10, 'etf-mm': 10, 'prediction-mm': 10, 'skyline': 8, 'mystery-figure': 8, 'hidden-rules': 6, 'inductive': 12, 'fermi-questions': 10, 'fermi-est': 8, 'event-contracts': 7, 'higher-lower': 8 };
+const EST_MIN = { 'etf-case': 45, 'options-case': 45, 'futures-case': 45, 'prediction-case': 45, 'betting-board': 15, 'trading-game': 8, 'multitasking': 4, 'futures-basis': 10, 'options-mm': 10, 'etf-mm': 10, 'prediction-mm': 10, 'skyline': 8, 'mystery-figure': 8, 'hidden-rules': 6, 'inductive': 12, 'fermi-questions': 10, 'fermi-est': 8, 'event-contracts': 7, 'higher-lower': 8 };
 export const estMin = (g) => EST_MIN[g.id] || 3;
 export const REACTION = ['response-conflict', 'hold-fire', 'intercept', 'dial-lock', 'sweet-spot', 'shape-match', 'code-match', 'task-switch'];
 const allSessions = () => D.GAMES.flatMap((g) => history(g.id).map((r) => ({ ...r, g })));
@@ -271,7 +271,7 @@ export function paletteItems(A) {
   out.push(it(L('Flashcards due', 'Zamanı gelen kartlar'), L('command', 'komut'), () => D.go('#/flashcards')), it(L('Interview simulator', 'Mülakat simülatörü'), L('command', 'komut'), () => D.go('#/interview')), it(L('Custom training builder', 'Özel antrenman oluşturucu'), L('command', 'komut'), () => D.go('#/custom')));
   [5, 10, 15, 20, 30, 60].forEach((m) => out.push(it(L(`Quick session: ${m} minutes`, `Hızlı seans: ${m} dakika`), L('command', 'komut'), () => runPlan(m))));
   for (const g of D.GAMES) { out.push(it(LL(g.name), modName(g.mod), () => A.play(g, A.cfgOf(g)), g.name.join(' ') + ' ' + g.id)); out.push(it(LL(g.name) + ' · ' + L('lobby', 'lobi'), L('settings, rules, tutorial', 'ayarlar, kurallar, eğitim'), () => D.go('#/g/' + g.id), g.name.join(' ')));
-    if (g.presets) for (const p of Object.keys(g.presets)) out.push(it(LL(g.name) + ' · ' + LL({ easy: ['Easy', 'Kolay'], medium: ['Medium', 'Orta'], hard: ['Hard', 'Zor'] }[p] || [p, p]), L('game mode', 'oyun modu'), () => A.play(g, { ...A.cfgOf(g), ...g.presets[p], preset: p }), g.name.join(' '))); }
+    if (g.presets) for (const p of Object.keys(g.presets)) out.push(it(LL(g.name) + ' · ' + LL({ easy: ['Easy', 'Kolay'], medium: ['Medium', 'Orta'], hard: ['Hard', 'Zor'], case9: ['Full case · 9 screens', 'Tam vaka · 9 ekran'], case13: ['Extended · 13 screens', 'Uzun vaka · 13 ekran'], single: ['One screen type', 'Tek ekran türü'] }[p] || [p, p]), L('game mode', 'oyun modu'), () => A.play(g, { ...A.cfgOf(g), ...g.presets[p], preset: p }), g.name.join(' '))); }
   for (const grp of NAV) for (const [, target, , lab] of grp.items) out.push(it(LL(lab), LL(grp.t), () => (target.startsWith('#') ? D.go(target) : target === 'act:continue' ? A.continueTraining() : A.openAi(target.slice(3))), lab.join(' ')));
   for (const x of (LIB_INDEX || [])) out.push(it(x.t, x.s, () => D.go(x.href), x.k || ''));
   for (const x of (SHORTCUT_INDEX || [])) out.push(it(x.t, x.s, () => D.go(x.href), x.k || ''));

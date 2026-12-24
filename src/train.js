@@ -56,7 +56,7 @@ export function mistakeNotebook(q) {
   return w;
 }
 function shortcutFor(m) { const q = m.q; if (/÷/.test(q)) return 'div'; if (/×/.test(q)) return /²/.test(q) ? 'sq' : 'mul'; if (/%/.test(q)) return 'pct'; if (/√/.test(q)) return 'sqrt'; if (/−/.test(q)) return 'sub'; if (/\+/.test(q)) return 'add'; if (m.g === 'fractions' || /\d+\/\d+/.test(q)) return 'dec'; if (m.g === 'divisibility') { const d = q.match(/by (\d+)|(\d+) ile/); return 'div' + (d ? d[1] || d[2] : '7'); } if (m.topic === 'bayes' || m.topic === 'count') return 'prob'; if (m.topic === 'ev') return 'ev'; return 'approx'; }
-function similar(m) { const g = D.GAMES.find((x) => x.id === m.g); if (!g) return; const c = { ...D.cfgOf(g), preset: 'practice' }; const q = m.q || '';
+function similar(m) { const g = D.GAMES.find((x) => x.id === m.g); if (!g) return; const c = { ...D.cfgOf(g), preset: 'practice' }; if (g.caseDef) { const s = g.caseDef.screens.find((x) => Array.isArray(m.topic) ? x.t[0] === m.topic[0] : m.q && (m.q.includes(x.t[0]) || m.q.includes(x.t[1]))); if (s) Object.assign(c, { len: 'one', scr: s.id, n: 3, sess: 0 }); } const q = m.q || '';
   if (g.id === 'math-trainer') { const op = /÷/.test(q) ? '/' : /×/.test(q) ? '*' : /−/.test(q) ? '-' : /\+/.test(q) ? '+' : null; if (op) c.ops = [op]; if (/%/.test(q)) c.extra = ['pct']; }
   if (g.id === 'prob-trainer' && m.topic) c.topics = [m.topic]; if (g.id === 'divisibility') { const d = q.match(/(\d+)\D*$/); if (d) c.divs = [+d[1]]; }
   D.play(g, c, { mode: 'practice' }); }

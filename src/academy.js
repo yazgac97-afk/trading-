@@ -131,7 +131,7 @@ function presetTable(g) {
   if (!g.presets) return h('div.dimc', L('This game has no difficulty presets: every parameter is set directly.', 'Bu oyunda zorluk ön ayarı yok: her parametre doğrudan ayarlanır.'));
   const keys = [...new Set(Object.values(g.presets).flatMap((p) => Object.keys(p)))]; const lab = (k) => { const s = (g.settings || []).find((x) => x.k === k); return s ? LL(s.l) : k; };
   const val = (k, v) => { const s = (g.settings || []).find((x) => x.k === k); if (s?.o) { const o = s.o.find((x) => x.v === v); if (o) return LL(o.l); } if (typeof v === 'boolean') return v ? L('on', 'açık') : L('off', 'kapalı'); return String(v) + (s?.unit ? ' ' + LL(s.unit) : ''); };
-  return table([L('Parameter', 'Parametre'), ...Object.keys(g.presets).map((k) => LL({ easy: ['Easy', 'Kolay'], medium: ['Medium', 'Orta'], hard: ['Hard', 'Zor'] }[k] || [k, k]))], keys.map((k) => [lab(k), ...Object.values(g.presets).map((p) => (k in p ? val(k, p[k]) : '–'))]));
+  return table([L('Parameter', 'Parametre'), ...Object.keys(g.presets).map((k) => LL({ easy: ['Easy', 'Kolay'], medium: ['Medium', 'Orta'], hard: ['Hard', 'Zor'], case9: ['Full case · 9 screens', 'Tam vaka · 9 ekran'], case13: ['Extended · 13 screens', 'Uzun vaka · 13 ekran'], single: ['One screen type', 'Tek ekran türü'] }[k] || [k, k]))], keys.map((k) => [lab(k), ...Object.values(g.presets).map((p) => (k in p ? val(k, p[k]) : '–'))]));
 }
 function paramTable(g) {
   return table([L('Parameter', 'Parametre'), L('Type', 'Tür'), L('Allowed values', 'İzin verilen değerler'), L('Default', 'Varsayılan')], (g.settings || []).map((s) => [LL(s.l), { seg: L('choice', 'seçim'), num: L('number', 'sayı'), bool: L('on/off', 'açık/kapalı'), multi: L('multiple choice', 'çoklu seçim') }[s.t] || s.t,
