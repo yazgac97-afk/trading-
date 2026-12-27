@@ -7,7 +7,7 @@ const ask = (m, ...a) => new Promise((r, j) => { const id = nid(); waits.set(id,
 const emit = (c, d) => { for (const f of L[c] || []) f(d); };
 window.__n = (t, id, d) => {
   if (t === 'r') { const w = waits.get(id); waits.delete(id); if (w) d && d.error ? w[1](new Error(d.error)) : w[0](d); }
-  else if (t === 'h') http.get(id)?.(d); else if (t === 'tts') window.speechSynthesis.__ev(id, d); else if (t === 'files') emit('open-files', d); else if (t === 'hide') mirror(true); else if (t === 'metrics') { info.w = d.w; setZoom(zoom); }
+  else if (t === 'h') http.get(id)?.(d); else if (t === 'tts') window.speechSynthesis.__ev(id, d); else if (t === 'files') emit('open-files', d); else if (t === 'hide') mirror(true); else if (t === 'metrics') { info.w = d.w; setZoom(zoom); for (const t of [250, 800]) setTimeout(() => dispatchEvent(new Event('resize')), t); }
 };
 const bytes = b => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
 /** fetch() for the AI module. The request leaves from Java, which adds the key; this page never holds it. */
