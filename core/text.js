@@ -1,0 +1,113 @@
+// Text helpers shared by every platform. No DOM, no Node.
+const MAP = { 'İ': 'i', 'I': 'i', 'ı': 'i', 'î': 'i', 'Î': 'i', 'â': 'a', 'Â': 'a', 'û': 'u', 'Û': 'u', '’': "'", '‘': "'", '“': '"', '”': '"', '–': '-', '—': '-', '−': '-', '\u00a0': ' ', '\u00ad': ' ' };
+const cache = new Map();
+function foldChar(c) {
+  let r = cache.get(c);
+  if (r !== undefined) return r;
+  r = MAP[c];
+  if (r === undefined) { r = c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); if (r.length !== 1) r = c.length === 1 ? (r[0] || ' ') : c; }
+  cache.set(c, r); return r;
+}
+/** One-to-one folding: output has the same length as the (NFC) input, so positions can be mapped back. */
+export function fold(s) { let o = ''; for (let i = 0; i < s.length; i++) { const c = s[i], k = c.charCodeAt(0); o += k < 128 ? (k >= 65 && k <= 90 ? String.fromCharCode(k + 32) : c) : foldChar(c); } return o; }
+export const nfc = s => s.normalize('NFC');
+/** Folded, punctuation collapsed to single spaces: for quote checks and comparisons. */
+export const norm = s => fold(nfc(String(s || ''))).replace(/-\s*\n\s*/g, '').replace(/[^\p{L}\p{N}%.,]+/gu, ' ').replace(/[.,](?=\s|$)/g, '').replace(/\s+/g, ' ').trim();
+export const words = s => (String(s || '').match(/[\p{L}\p{N}]+(?:['’.,-][\p{L}\p{N}]+)*/gu) || []);
+export const wc = s => words(s).length;
+export function hash(s) { // 2×32-bit FNV-like, stable across platforms; used for cache keys and ids
+  let a = 0x811c9dc5, b = 0x1b873593;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ (c + (i & 255)), 0x5bd1e995); b ^= b >>> 13; }
+  return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
+}
+const TRW = new Set('ve bir bu için ile olarak olan da de ki daha gibi çok ne kadar sonra en değil göre ise veya ancak her mi mı üzerinde arasında tarafından olduğu'.split(' '));
+const ENW = new Set('the of and to in is that for it as with be by on are this from or which an at was not have has their can but its'.split(' '));
+export function detectLang(s) {
+  let t = 0, e = 0; for (const w of (s || '').toLowerCase().match(/[a-zçğıöşü]+/g) || []) { if (TRW.has(w)) t++; if (ENW.has(w)) e++; }
+  t += ((s || '').match(/[ğışİĞŞı]/g) || []).length * 0.4;
+  if (t + e < 3) return ''; return t > e ? 'tr' : 'en';
+}
+
+/* ---------- numbers ---------- */
+/** Parse a numeric literal written in Turkish or English style. hint: 'tr' | 'en' | ''. Returns null if not a number. */
+export function parseNum(raw, hint = '') {
+  let s = String(raw).trim().replace(/[\u2212\u2013]/g, '-').replace(/\u00a0/g, ' ');
+  let neg = false;
+  if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
+  s = s.replace(/^[^\d\-+.,]+|[^\d.,]+$/g, '');
+  if (/^[-+]/.test(s)) { if (s[0] === '-') neg = !neg; s = s.slice(1).trim(); }
+  s = s.replace(/(\d)[ '](?=\d{3}(\D|$))/g, '$1');
+  if (!/^[\d.,]+$/.test(s) || !/\d/.test(s)) return null;
+  const d = (s.match(/\./g) || []).length, c = (s.match(/,/g) || []).length;
+  let v;
+  if (d && c) { const dec = s.lastIndexOf('.') > s.lastIndexOf(',') ? '.' : ','; const th = dec === '.' ? ',' : '.'; if ((s.split(dec).length - 1) > 1) return null; v = +s.split(th).join('').replace(dec, '.'); }
+  else if (d || c) {
+    const sep = d ? '.' : ',', n = d || c, parts = s.split(sep), groups = parts.slice(1).every(p => p.length === 3) && parts[0].length >= 1 && parts[0].length <= 3 && parts[0] !== '0' && parts[0] !== '';
+    if (n > 1) { if (!groups) return null; v = +parts.join(''); }
+    else if (groups && parts[1].length === 3) { // ambiguous: 1.234 or 1,234
+      const thousand = sep === '.' ? 'tr' : 'en';
+      v = hint && hint !== thousand ? +s.replace(sep, '.') : +parts.join('');
+    } else v = +s.replace(sep, '.');
+  } else v = +s;
+  if (!isFinite(v)) return null;
+  return neg ? -v : v;
+}
+/** Decide whether a text writes decimals with a comma (tr) or a point (en). */
+export function numStyle(text, lang) {
+  let tr = 0, en = 0;
+  for (const m of text.matchAll(/\d[\d.,]*\d/g)) { const s = m[0]; if (/^\d{1,3}(\.\d{3})+,\d+$/.test(s)) tr += 3; else if (/^\d{1,3}(,\d{3})+\.\d+$/.test(s)) en += 3; else if (/^\d{1,3}(\.\d{3}){2,}$/.test(s)) tr += 2; else if (/^\d{1,3}(,\d{3}){2,}$/.test(s)) en += 2; else if (/^\d+,\d{1,2}$/.test(s) || /^\d+,\d{4,}$/.test(s)) tr++; else if (/^\d+\.\d{1,2}$/.test(s) || /^\d+\.\d{4,}$/.test(s)) en++; }
+  if (tr === en) return lang === 'tr' ? 'tr' : lang === 'en' ? 'en' : ''; return tr > en ? 'tr' : 'en';
+}
+export function fmtNum(v, lang = 'tr', max = 6) { if (v == null || !isFinite(v)) return ''; const a = Math.abs(v); return new Intl.NumberFormat(lang === 'tr' ? 'tr-TR' : 'en-US', { maximumFractionDigits: a >= 1000 ? Math.min(2, max) : a >= 1 ? Math.min(4, max) : max }).format(v); }
+
+const CUR = { '₺': 'TRY', 'tl': 'TRY', 'try': 'TRY', 'türk lirası': 'TRY', 'lira': 'TRY', '$': 'USD', 'usd': 'USD', 'dolar': 'USD', 'dollar': 'USD', 'dollars': 'USD', 'abd doları': 'USD', '€': 'EUR', 'eur': 'EUR', 'euro': 'EUR', 'avro': 'EUR', '£': 'GBP', 'gbp': 'GBP', 'sterlin': 'GBP', 'chf': 'CHF', 'jpy': 'JPY', '¥': 'JPY' };
+const MUL = { 'bin': 1e3, 'thousand': 1e3, 'milyon': 1e6, 'million': 1e6, 'mn': 1e6, 'mio': 1e6, 'milyar': 1e9, 'billion': 1e9, 'bn': 1e9, 'mlr': 1e9, 'trilyon': 1e12, 'trillion': 1e12 };
+const UNITS = 'kg|gr|g|mg|ton|tons|tonnes|km/h|km|cm|mm|m²|m2|m³|m3|m|ha|kwh|mwh|gwh|kw|mw|gw|hz|khz|mhz|ghz|ms|µs|ns|°c|°f|kelvin|bps|bp|baz puan|basis points|puan|points|point|kat|times|x|adet|kişi|people|persons|yıl|years|year|ay|months|month|hafta|weeks|week|gün|days|day|saat|hours|hour|dakika|minutes|minute|saniye|seconds|second|lot|sözleşme|contracts|contract|hisse|shares|share|sayfa|pages|page|varil|barrels|ons|oz|litre|liters|kalori|kcal';
+const NUM = '[-+−–]?\\(?\\d[\\d.,]*(?:[ \\u00a0]\\d{3}(?!\\d))*\\)?';
+const RX = new RegExp('(?<![\\p{L}\\d.,/])(?<pre>[₺$€£¥]|%\\s?|(?:USD|EUR|TRY|TL|GBP|CHF|JPY)\\s)?(?<num>' + NUM + ')(?<post>\\s?(?:%|‰))?(?:\\s?(?<mul>bin|thousand|milyon|million|mn|mio|milyar|billion|bn|mlr|trilyon|trillion)(?![\\p{L}]))?(?:[\\s\'’-]{0,2}(?<cur>₺|\\$|€|£|¥|ABD doları|Türk lirası|TL|TRY|USD|EUR|GBP|CHF|JPY|lira|dolar|dollars?|euro|avro|sterlin)(?![\\p{L}]))?(?:\\s?(?<unit>' + UNITS + ')(?![\\p{L}\\d]))?', 'giu');
+const MONTHS = 'ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık|january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec';
+export const DATE_RX = new RegExp('\\b(?:\\d{1,2}[./]\\d{1,2}[./]\\d{2,4}|\\d{4}-\\d{2}-\\d{2})\\b|(?<![\\p{L}\\d])(?:\\d{1,2}\\s+)?(?:' + MONTHS + ')\\s+(?:\\d{1,2},\\s*)?\\d{4}(?!\\d)|(?<![\\p{L}\\d])\\d{1,2}\\s+(?:' + MONTHS + ')(?![\\p{L}])|(?<![\\p{L}\\d])(?:Q[1-4]|[1-4]\\s?[Çç])\\s?[\'’/]?\\s?\\d{2,4}(?!\\d)', 'giu');
+const REFW = /(?:tablo|table|şekil|figure|fig\.?|grafik|chart|bölüm|chapter|section|kısım|sayfa|page|pp?\.|s\.|ek|appendix|madde|article|denklem|equation|eq\.|örnek|example|no|numara|cilt|vol\.?|sürüm|version|adım|step)\s*[:.]?\s*\(?$/iu;
+
+/** Find numbers in a sentence. Returns [{i, raw, value, unit, cur, kind, hidden}] */
+export function findNumbers(text, style = '') {
+  const out = [], dates = [];
+  for (const m of text.matchAll(DATE_RX)) { dates.push([m.index, m.index + m[0].length]); const y = m[0].match(/\d{4}/); out.push({ i: m.index, raw: m[0], value: y ? +y[0] : null, unit: '', cur: '', kind: 'date', hidden: 0 }); }
+  for (const m of text.matchAll(RX)) {
+    const g = m.groups, at = m.index; if (dates.some(d => at < d[1] && at + m[0].length > d[0])) continue;
+    let num = g.num; const open = num.includes('('), close = num.includes(')'); if (open !== close) num = num.replace(/[()]/g, '');
+    num = num.replace(/[.,]+$/, '').replace(/^[–−]/, '-');
+    if (/^-/.test(num) && /[\p{L}\d]\s?$/u.test(text.slice(0, at)) && !/\s$/.test(text.slice(0, at))) num = num.slice(1);
+    let v = parseNum(num, style); if (v == null) continue;
+    const paren = open && close; if (paren && !(g.cur || g.pre || /[.,]\d/.test(num))) { v = Math.abs(v); }
+    let raw = m[0].trim().replace(/[.,]+$/, ''); if (!(paren) && /\)$/.test(raw) && !raw.includes('(')) raw = raw.slice(0, -1);
+    const pct = (g.post && g.post.includes('%')) || (g.pre && g.pre.includes('%'));
+    const before = text.slice(0, at);
+    let cur = g.cur || (g.pre && !g.pre.includes('%') ? g.pre.trim() : ''); cur = cur ? CUR[cur.toLowerCase()] || CUR[cur] || cur : '';
+    const mul = g.mul ? MUL[g.mul.toLowerCase()] : 1; if (mul) v = +(v * mul).toPrecision(15);
+    let unit = pct ? '%' : g.unit ? g.unit.toLowerCase() : ''; if (!pct && /^\s?(?:yüzde|percent|per cent)/i.test(text.slice(at + m[0].length))) unit = '%'; if (/yüzde\s*$/i.test(before)) unit = '%';
+    const bare = !cur && !unit && mul === 1;
+    let kind = cur ? 'money' : unit === '%' ? 'percent' : unit ? 'measure' : 'count', hidden = 0;
+    if (bare && Number.isInteger(v) && v >= 1500 && v <= 2100 && /^\d{4}$/.test(num)) kind = 'year';
+    if (bare && Number.isInteger(v) && REFW.test(before)) { kind = 'ref'; hidden = 1; }
+    if (bare && Number.isInteger(v) && /^\s*$/.test(before) && (/^\s*[.)]\s/.test(text.slice(at + m[0].length)) || /[.]$/.test(g.num)) && v < 200) { kind = 'ref'; hidden = 1; }
+    if (bare && /\[\s*$/.test(before) && /^\s*[\],]/.test(text.slice(at + m[0].length))) { kind = 'ref'; hidden = 1; }
+    out.push({ i: at, raw, value: v, unit, cur, kind, hidden });
+  }
+  return out.sort((a, b) => a.i - b.i);
+}
+
+/* ---------- sentences ---------- */
+const ABBR = /(?:^|[\s(])(?:Dr|Prof|Mr|Mrs|Ms|vs|vb|vd|bkz|örn|Örn|e\.g|i\.e|cf|al|St|Inc|Ltd|Co|Corp|No|no|Şti|A\.Ş|Fig|Eq|Sec|Vol|pp|p|s|yy|çev|Çev|ed|Ed|Mah|Cad|Sok|approx|Jr|Sr|[A-ZÇĞİÖŞÜ])\.$/u;
+export function sentences(text) {
+  const out = []; let st = 0;
+  const rx = /[.!?…]+["'”’)\]]*\s+(?=["'“‘(\[]?[\p{Lu}\d•\-–])/gu;
+  for (const m of text.matchAll(rx)) {
+    const end = m.index + m[0].trimEnd().length, seg = text.slice(st, end);
+    if (m[0][0] === '.' && m[0].trim() === '.') { if (ABBR.test(seg)) continue; if (/(?:^|\s)\d{1,3}\.$/.test(seg) && /^\s*[\p{Ll}\d]|^\s*(?:Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık|yüzyıl|madde|bölüm)/u.test(text.slice(end))) continue; if (/^\s*\d{1,3}\.$/.test(seg)) continue; }
+    if (seg.trim().length < 3) continue;
+    out.push({ a: st, b: end }); st = m.index + m[0].length;
+  }
+  if (text.slice(st).trim()) out.push({ a: st, b: text.length });
+  return out;
+}
