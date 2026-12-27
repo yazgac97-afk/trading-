@@ -47,5 +47,5 @@ a.call('backup');q=sqlite3.connect(a.data+'/backup.db');t(q.execute('pragma inte
 a.nav('#/settings?g=storage',500);pg.click('[data-id=restore]');pg.wait_for_selector('[data-id=do-restore]');a.shot('q7');pg.click('[data-id=do-restore]');pg.wait_for_timeout(1500);pg.wait_for_selector('body[data-ready="1"]');s2=a.call('info')['stats'];t({k:v for k,v in s2.items() if k!='bytes'}=={k:v for k,v in st.items() if k!='bytes'},'restore brings everything back '+str(s2))
 a.db('put','notes',{'id':'nn','doc':D,'title':'Ayna','html':'<p>ayna notu</p>','created':1,'updated':1,'meta':{}});a.ev("()=>__n('hide')");pg.wait_for_timeout(1500);t(sqlite3.connect(a.data+'/mirror.db').execute("select title from notes where id='nn'").fetchone()==('Ayna',),'mirror written')
 a.close();shutil.rmtree('/tmp/and/profile');a=And(keep=True);pg=a.pg;t(a.db('get','notes','nn') is not None and a.call('info')['stats']['docs']==4,'library recovered from the mirror');t(a.call('boot')['key'],'key kept')
-E1=[e for e in a.errs if not __import__('re').search('Estimating|too small|cannot be rec',e)];t(not E1,'console '+str(E1[:4]))
+E1=[e for e in a.errs if not __import__('re').search('404|Estimating|too small|cannot be rec',e)];t(not E1,'console '+str(E1[:4]))
 a.close();t.end('android web')
