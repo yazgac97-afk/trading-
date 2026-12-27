@@ -1,0 +1,33 @@
+name: Shredder release
+# The signed APK in this branch is installed and started on an emulator, then published as shredder-v<version>.
+on:
+  push:
+    branches: [shredder-release]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash check.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screens, path: "*.png" }
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(cat VERSION); gh release delete "shredder-v$V" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "shredder-v$V" "Shredder-$V.apk" --target "${{ github.sha }}" --latest=false --title "Shredder $V (Android)" --notes-file NOTES.md
