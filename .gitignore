@@ -1,7 +1,12 @@
 node_modules
 dist
-out
-.cache
-tests/out
-tests/pdf
 release
+tests/out
+android/app/src/main/assets
+android/app/build
+android/build
+android/.gradle
+android/local.properties
+*.keystore
+ci
+__pycache__

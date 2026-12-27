@@ -1,5 +1,5 @@
 // Settings, current document, shared state.
-import { S, L, B, db, emit } from './lib.js'; import { DIALS, TOOLS } from '../core/tools.js';
+import { S, L, B, db, emit, AND } from './lib.js'; import { DIALS, TOOLS } from '../core/tools.js';
 export const THEMES = [['tt-dark', 'TT Dark', 'TT Dark'], ['tt-black', 'TT Black', 'TT Black'], ['tt-bluegrid', 'Blue Grid', 'Blue Grid'], ['tt-slate', 'Slate', 'Slate']];
 export const SELB = [['ask', 'Sor', 'Ask', 'ask'], ['explain', 'Açıkla', 'Explain', 'bulb'], ['sum', 'Özetle', 'Summarise', 'summary'], ['tr', 'Çevir', 'Translate', 'tr'], ['arg', 'Argüman', 'Argument', 'args'], ['num', 'Rakamlar', 'Numbers', 'nums'], ['note', 'Not', 'Note', 'notes'], ['card', 'Kart', 'Flashcard', 'card'], ['copy', 'Kopyala', 'Copy', 'copy']];
 export const NAV = [['home', 'Ana sayfa', 'Home', 'home'], ['library', 'Kütüphane', 'Library', 'library'], ['shred', 'Parçala', 'Shred', 'shred'], ['read', 'Oku', 'Read', 'read'], ['summary', 'Özet', 'Summary', 'summary'], ['arguments', 'Argümanlar', 'Arguments', 'args'], ['numbers', 'Rakamlar', 'Numbers', 'nums'], ['tables', 'Tablolar', 'Tables', 'tables'], ['map', 'Harita', 'Map', 'map'], ['test', 'Beni test et', 'Test me', 'test'], ['notes', 'Notlar', 'Notes', 'notes'], ['ask', 'AI’a sor', 'Ask AI', 'ask'], ['settings', 'Ayarlar', 'Settings', 'settings']];
@@ -33,8 +33,8 @@ export const SETS = [
   O('t.diff', 'test', 'seg', 'mid', 'Zorluk', 'Difficulty', 'Yeni testlerin varsayılanı.', 'Default for new tests.', { list: [['easy', 'Kolay', 'Easy'], ['mid', 'Orta', 'Medium'], ['hard', 'Zor', 'Hard'], ['adapt', 'Uyarlanan', 'Adaptive']] }),
   O('t.new', 'test', 'num', 20, 'Günlük yeni kart', 'New cards per day', 'Tekrar kartlarında bir günde açılan yeni kart sayısı.', 'New flashcards introduced per day.', { min: 0, max: 500, step: 5 }),
   O('offline', 'privacy', 'sw', false, 'Çevrimdışı mod', 'Offline mode', 'Bütün internet isteklerini engeller.', 'Blocks every network request.'),
-];
-export const DEF = Object.fromEntries(SETS.map(s => [s.k, s.def]));
+].filter(s => !AND || !['importLink', 'hover'].includes(s.k));
+export const DEF = { importLink: false, hover: false, ...Object.fromEntries(SETS.map(s => [s.k, s.def])) }; if (AND) { const i = SGROUPS.findIndex(g => g[0] === 'keys'); SGROUPS.splice(i, 1); }
 export const get = k => S.set[k] ?? DEF[k];
 export async function put(k, v) { if (v === undefined || v === null || JSON.stringify(v) === JSON.stringify(DEF[k])) { delete S.set[k]; await B('set', k, null); } else { S.set[k] = v; await B('set', k, v); } }
 export const toolHidden = id => (get('toolHide') || PROFILES.standard.toolHide).includes(id);

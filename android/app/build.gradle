@@ -1,0 +1,26 @@
+plugins { id 'com.android.application' }
+def ver = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+def n = ver.tokenize('.').collect { it as int }
+android {
+    namespace 'com.eray.shredder'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.eray.shredder'
+        minSdk 30
+        targetSdk 35
+        // the version decides the code, so every later version installs over this one
+        versionCode n[0] * 1000000 + n[1] * 10000 + n[2] * 100 + ((System.getenv('SHREDDER_BUILD') ?: '0') as int)
+        versionName ver
+    }
+    signingConfigs {
+        release { storeFile file('release.keystore'); storePassword System.getenv('SIGN_PASSWORD') ?: ''; keyAlias 'tmg'; keyPassword System.getenv('SIGN_PASSWORD') ?: '' }
+    }
+    buildTypes {
+        debug { applicationIdSuffix '.test' }
+        release { minifyEnabled false; if (file('release.keystore').exists()) signingConfig signingConfigs.release }
+    }
+    buildFeatures { buildConfig true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    androidResources { noCompress 'wasm', 'woff2', 'bin', 'bcmap', 'pfb' }
+    dependenciesInfo { includeInApk false; includeInBundle false }
+}

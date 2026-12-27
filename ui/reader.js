@@ -23,7 +23,7 @@ export class Reader {
   }
   async sizeRest(tok, known) { if (known || this.N > 400) return; let ch = false; for (let i = 1; i <= this.N; i++) { if (this.tok !== tok) return; const v = (await this.pdf.getPage(i)).getViewport({ scale: 1 }); const s = this.sizes[i - 1]; if (Math.abs(s[0] - v.width) > 1 || Math.abs(s[1] - v.height) > 1) { this.sizes[i - 1] = [v.width, v.height]; ch = true; } } if (ch) this.relayout(true); }
   async afterEngine() { this.P = await data(this.id, 'pages'); if (this.P.length === this.N) { this.P.forEach((p, i) => { this.sizes[i] = [p.w, p.h]; }); this.relayout(true); } for (const n of [...this.pv.keys()]) this.drop(n); this.dotData = null; this.tick(); }
-  close() { this.tok = null; for (const n of [...this.pv.keys()]) this.drop(n); this.finds = null; this.findBox?.remove(); this.findBox = null; clear(this.inner); this.dotData = null; this.id = null; this.pdf = null; }
+  close() { this.tok = null; this.hi = null; for (const n of [...this.pv.keys()]) this.drop(n); this.finds = null; this.findBox?.remove(); this.findBox = null; clear(this.inner); this.dotData = null; this.id = null; this.pdf = null; }
   size(n) { const s = this.sizes[n - 1] || [595, 842]; return this.rot % 180 ? [s[1], s[0]] : s; }
   scaleFor() { const W = Math.max(120, this.sc.clientWidth - (get('dots') ? 46 : 26)), H = Math.max(120, this.sc.clientHeight - 20), dbl = get('view') === 'double'; if (typeof this.z === 'number') return this.z; const c = this.n || 1, s = this.size(c), w = dbl ? s[0] * 2 + 10 : s[0]; const fw = Math.min(W / w, 3); return this.z === 'page' ? Math.min(fw, H / s[1]) : this.z === 'auto' ? Math.min(fw, 1.5) : fw; }
   relayout(keep) {
