@@ -75,7 +75,7 @@ let voices = null, cur = null; const lsn = []; const SS = {
   __ev(id, d) { const u = cur; if (!u || u.id !== id) return; cur = null; d === 'end' ? u.onend?.() : u.onerror?.({ error: 'failed' }); },
 };
 Object.defineProperty(window, 'speechSynthesis', { value: SS, configurable: true }); window.SpeechSynthesisUtterance = Utter;
-/* Drawing goes on while the app is in the background, where animation frames stop. */
-const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = f => { if (document.hidden) return setTimeout(() => f(performance.now()), 16); let done = false; const g = t => { if (!done) { done = true; f(t); } }; setTimeout(() => { if (document.hidden) g(performance.now()); }, 400); return raf(g); };
+/* Drawing goes on while the app is in the background, where animation frames stop, and when a frame is late. */
+const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = f => { if (document.hidden) return setTimeout(() => f(performance.now()), 16); let done = false; const g = t => { if (!done) { done = true; f(t); } }; setTimeout(() => g(performance.now()), 400); return raf(g); };
 const ready = (async () => { await loadCfg(); await startDb(); const s = await db('settings'); ai = require('../../desktop/ai.js')({ getKey: () => (hasKey ? '[key]' : null), getCfg: () => cfg, db, settings: () => set, log: m => N.log(m), fetchFn: nfetch, slow: TEST ? 0.02 : 1 }); set = s; Object.defineProperty(set, '__ver', { value: (await raw('$ver', [])), enumerable: false }); N.look(String(s.theme || ''), String(s.lang || 'tr')); navigator.storage?.persist?.().catch(() => {}); })();
 ready.catch(e => { const m = e.message === 'NEWER_DB' ? 'Bu kütüphane daha yeni bir Shredder sürümüyle açılmış. This library was opened by a newer version.' : 'Shredder: ' + e.message; N.log(m); document.getElementById('app').textContent = m; });
