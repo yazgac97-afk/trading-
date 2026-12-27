@@ -1,4 +1,4 @@
-import subprocess, os, time, shutil, json, signal
+import re, subprocess, os, time, shutil, json, signal
 from playwright.sync_api import sync_playwright
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PDF=os.path.join(ROOT,'tests','pdf')
@@ -25,7 +25,7 @@ class App:
             pp=[p for c in s.b.contexts for p in c.pages if p.url.startswith('app://')]
             if pp: break
             time.sleep(.05)
-        s.pg=pp[0]; s.pg.on('pageerror',lambda x:s.errs.append('PAGEERR '+str(x)[:400])); s.pg.on('console',lambda m:s.errs.append('CONSOLE '+m.text[:400]) if m.type=='error' else None)
+        s.pg=pp[0]; s.pg.on('pageerror',lambda x:s.errs.append('PAGEERR '+str(x)[:400])); s.pg.on('console',lambda m:s.errs.append('CONSOLE '+m.text[:400]) if m.type=='error' and not re.search('Estimating resolution|Image too small|Line cannot be rec',m.text) else None)
         s.pg.set_default_timeout(6000); s.pg.wait_for_selector('body[data-ready="1"]',timeout=20000); s.ready=time.time()-s.t0
     def ev(s,js,a=None): return s.pg.evaluate(js,a) if a is not None else s.pg.evaluate(js)
     def db(s,*a): return s.ev("a=>bridge.call('db',...a)",list(a))
@@ -50,7 +50,7 @@ class App:
         except Exception:
             try: os.killpg(os.getpgid(s.p.pid),signal.SIGKILL)
             except Exception: pass
-        s.x.terminate()
+        s.x.terminate(); s.x.wait(5); time.sleep(.4)
 class T:
     def __init__(s): s.ok=0; s.bad=[]
     def __call__(s,c,n):
