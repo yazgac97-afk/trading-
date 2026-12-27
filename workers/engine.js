@@ -28,5 +28,5 @@ async function run(m) {
     }
     meta.push({ kind: p.kind, w: p.w, h: p.h, conf: p.conf, meta: p.err ? { err: p.err } : p.lines ? { lines: p.lines } : null }); L.push(layoutPage(p)); const now = performance.now(); if (now - last > 120 || i === N) { last = now; say('page', { n: i, of: N, ocr: scans }); }
   }
-  await gate(); say('build'); let title = ''; try { title = (await doc.getMetadata()).info?.Title || ''; } catch { /* none */ } const r = buildDocument(L, { outline, labels }); say('done', { r, meta, title, ms: Math.round(performance.now() - t0) }); doc.loadingTask.destroy();
+  await gate(); say('build'); let title = ''; try { title = (await doc.getMetadata()).info?.Title || ''; } catch { /* none */ } const r = buildDocument(L, { outline, labels }); if (m.overrides) { const O = m.overrides, full = b => (O[b[0]] ? [b[0], 0, 0, meta[b[0] - 1].w, meta[b[0] - 1].h] : b); for (const a of r.atoms) { const seen = new Set(); a.box = (a.box || []).map(full).filter(b => !O[b[0]] || (!seen.has(b[0]) && seen.add(b[0]))); } } say('done', { r, meta, title, ms: Math.round(performance.now() - t0) }); doc.loadingTask.destroy();
 }
