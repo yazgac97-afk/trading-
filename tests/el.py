@@ -26,7 +26,7 @@ class App:
             if pp: break
             time.sleep(.05)
         s.pg=pp[0]; s.pg.on('pageerror',lambda x:s.errs.append('PAGEERR '+str(x)[:400])); s.pg.on('console',lambda m:s.errs.append('CONSOLE '+m.text[:400]) if m.type=='error' else None)
-        s.pg.wait_for_selector('body[data-ready="1"]',timeout=20000); s.ready=time.time()-s.t0
+        s.pg.set_default_timeout(6000); s.pg.wait_for_selector('body[data-ready="1"]',timeout=20000); s.ready=time.time()-s.t0
     def ev(s,js,a=None): return s.pg.evaluate(js,a) if a is not None else s.pg.evaluate(js)
     def db(s,*a): return s.ev("a=>bridge.call('db',...a)",list(a))
     def imp(s,name,wait=True,t=120):
@@ -57,3 +57,19 @@ class T:
         if c: s.ok+=1
         else: s.bad.append(n); print('FAIL',n)
     def end(s,n): print(f'{n}: {s.ok}/{s.ok+len(s.bad)}'); return not s.bad
+
+import atexit,sys as _s
+_apps=[]
+_o=App.__init__
+def _i(self,*a,**k): _apps.append(self); _o(self,*a,**k)
+App.__init__=_i
+def _x():
+    for q in _apps:
+        try:
+            if q.p.poll() is None:
+                try: q.shot('_crash')
+                except Exception: pass
+                os.killpg(os.getpgid(q.p.pid),signal.SIGKILL)
+            q.x.terminate()
+        except Exception: pass
+atexit.register(_x)

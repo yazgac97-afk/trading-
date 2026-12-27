@@ -11,7 +11,7 @@ function runText(items) {
   for (let i = 0; i < items.length; i++) {
     const it = items[i], p = items[i - 1];
     if (p) { const gap = it.x - (p.x + p.w); if (gap > Math.min(p.z, it.z) * 0.16 && !/\s$/.test(t) && !/^\s/.test(it.s)) t += ' '; }
-    const sup = p && it.z < p.z * 0.78 && /^\d{1,3}$/.test(it.s.trim()) && it.y + it.h < p.y + p.h - p.z * 0.12 && /[\p{L}.,;:)”"]$/u.test(t);
+    const sup = p && it.z < p.z * 0.86 && /^\d{1,3}$/.test(it.s.trim()) && it.y + it.h < p.y + p.h - p.z * 0.12 && /[\p{L}.,;:)”"]$/u.test(t);
     at.push(t.length); t += sup ? [...it.s.trim()].map(c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]).join('') : it.s;
   }
   return { t: t.replace(/\s+$/, ''), at };

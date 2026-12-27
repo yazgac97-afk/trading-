@@ -62,9 +62,9 @@ export function fmtNum(v, lang = 'tr', max = 6) { if (v == null || !isFinite(v))
 
 const CUR = { '₺': 'TRY', 'tl': 'TRY', 'try': 'TRY', 'türk lirası': 'TRY', 'lira': 'TRY', '$': 'USD', 'usd': 'USD', 'dolar': 'USD', 'dollar': 'USD', 'dollars': 'USD', 'abd doları': 'USD', '€': 'EUR', 'eur': 'EUR', 'euro': 'EUR', 'avro': 'EUR', '£': 'GBP', 'gbp': 'GBP', 'sterlin': 'GBP', 'chf': 'CHF', 'jpy': 'JPY', '¥': 'JPY' };
 const MUL = { 'bin': 1e3, 'thousand': 1e3, 'milyon': 1e6, 'million': 1e6, 'mn': 1e6, 'mio': 1e6, 'milyar': 1e9, 'billion': 1e9, 'bn': 1e9, 'mlr': 1e9, 'trilyon': 1e12, 'trillion': 1e12 };
-const UNITS = 'kg|gr|g|mg|ton|tons|tonnes|km/h|km|cm|mm|m²|m2|m³|m3|m|ha|kwh|mwh|gwh|kw|mw|gw|hz|khz|mhz|ghz|ms|µs|ns|°c|°f|kelvin|bps|bp|baz puan|basis points|puan|points|point|kat|times|x|adet|kişi|people|persons|yıl|years|year|ay|months|month|hafta|weeks|week|gün|days|day|saat|hours|hour|dakika|minutes|minute|saniye|seconds|second|lot|sözleşme|contracts|contract|hisse|shares|share|sayfa|pages|page|varil|barrels|ons|oz|litre|liters|kalori|kcal';
+const UNITS = 'kg|gr|g|mg|ton|tons|tonnes|km/h|km|cm|mm|m²|m2|m³|m3|m|ha|kwh|mwh|gwh|kw|mw|gw|hz|khz|mhz|ghz|ms|µs|ns|°c|°f|kelvin|bps|bp|baz puan|basis points|puan|points|point|kat|times|x|adet|aded|kilometre|metre|kişi|people|persons|yıl|years|year|ay|months|month|hafta|weeks|week|gün|days|day|saat|hours|hour|dakika|minutes|minute|saniye|seconds|second|lot|sözleşme|contracts|contract|hisse|shares|share|sayfa|pages|page|varil|barrels|ons|oz|litre|liters|kalori|kcal';
 const NUM = '[-+−–]?\\(?\\d[\\d.,]*(?:[ \\u00a0]\\d{3}(?!\\d))*\\)?';
-const RX = new RegExp('(?<![\\p{L}\\d.,/])(?<pre>[₺$€£¥]|%\\s?|(?:USD|EUR|TRY|TL|GBP|CHF|JPY)\\s)?(?<num>' + NUM + ')(?<post>\\s?(?:%|‰))?(?:\\s?(?<mul>bin|thousand|milyon|million|mn|mio|milyar|billion|bn|mlr|trilyon|trillion)(?![\\p{L}]))?(?:[\\s\'’-]{0,2}(?<cur>₺|\\$|€|£|¥|ABD doları|Türk lirası|TL|TRY|USD|EUR|GBP|CHF|JPY|lira|dolar|dollars?|euro|avro|sterlin)(?![\\p{L}]))?(?:\\s?(?<unit>' + UNITS + ')(?![\\p{L}\\d]))?', 'giu');
+const RX = new RegExp('(?<![\\p{L}\\d.,/])(?<pre>[₺$€£¥]|%\\s?|(?:USD|EUR|TRY|TL|GBP|CHF|JPY)\\s)?(?<num>' + NUM + ')(?<post>\\s?(?:%|‰))?(?:\\s?(?<mul>bin|thousand|milyon|million|mn|mio|milyar|billion|bn|mlr|trilyon|trillion)(?![\\p{L}]))?(?:[\\s\'’-]{0,2}(?<cur>₺|\\$|€|£|¥|ABD doları|Türk lirası|TL|TRY|USD|EUR|GBP|CHF|JPY|lira|dolar|dollars?|euro|avro|sterlin)(?![\\p{L}]))?(?:\\s?(?<unit>' + UNITS + ')(?<suf>(?<=\\p{L}{3}|ay)(?:l[ae]r)?(?:[ıiuü]n?|[yn]?[ae]|[dt][ae]n?|l[ıiuü]k|n[ıiuü]n))?(?![\\p{L}\\d]))?', 'giu');
 const MONTHS = 'ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık|january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec';
 export const DATE_RX = new RegExp('\\b(?:\\d{1,2}[./]\\d{1,2}[./]\\d{2,4}|\\d{4}-\\d{2}-\\d{2})\\b|(?<![\\p{L}\\d])(?:\\d{1,2}\\s+)?(?:' + MONTHS + ')\\s+(?:\\d{1,2},\\s*)?\\d{4}(?!\\d)|(?<![\\p{L}\\d])\\d{1,2}\\s+(?:' + MONTHS + ')(?![\\p{L}])|(?<![\\p{L}\\d])(?:Q[1-4]|[1-4]\\s?[Çç])\\s?[\'’/]?\\s?\\d{2,4}(?!\\d)', 'giu');
 const REFW = /(?:tablo|table|şekil|figure|fig\.?|grafik|chart|bölüm|chapter|section|kısım|sayfa|page|pp?\.|s\.|ek|appendix|madde|article|denklem|equation|eq\.|örnek|example|no|numara|cilt|vol\.?|sürüm|version|adım|step)\s*[:.]?\s*\(?$/iu;
@@ -80,12 +80,12 @@ export function findNumbers(text, style = '') {
     if (/^-/.test(num) && /[\p{L}\d]\s?$/u.test(text.slice(0, at)) && !/\s$/.test(text.slice(0, at))) num = num.slice(1);
     let v = parseNum(num, style); if (v == null) continue;
     const paren = open && close; if (paren && !(g.cur || g.pre || /[.,]\d/.test(num))) { v = Math.abs(v); }
-    let raw = m[0].trim().replace(/[.,]+$/, ''); if (!(paren) && /\)$/.test(raw) && !raw.includes('(')) raw = raw.slice(0, -1);
+    let raw = (g.suf && !/aded/i.test(g.unit) ? m[0].slice(0, -g.suf.length) : m[0]).trim().replace(/[.,]+$/, ''); if (!(paren) && /\)$/.test(raw) && !raw.includes('(')) raw = raw.slice(0, -1);
     const pct = (g.post && g.post.includes('%')) || (g.pre && g.pre.includes('%'));
     const before = text.slice(0, at);
     let cur = g.cur || (g.pre && !g.pre.includes('%') ? g.pre.trim() : ''); cur = cur ? CUR[cur.toLowerCase()] || CUR[cur] || cur : '';
     const mul = g.mul ? MUL[g.mul.toLowerCase()] : 1; if (mul) v = +(v * mul).toPrecision(15);
-    let unit = pct ? '%' : g.unit ? g.unit.toLowerCase() : ''; if (!pct && /^\s?(?:yüzde|percent|per cent)/i.test(text.slice(at + m[0].length))) unit = '%'; if (/yüzde\s*$/i.test(before)) unit = '%';
+    let unit = pct ? '%' : g.unit ? g.unit.toLowerCase().replace('aded', 'adet') : ''; if (!pct && /^\s?(?:yüzde|percent|per cent)/i.test(text.slice(at + m[0].length))) unit = '%'; if (/yüzde\s*$/i.test(before)) unit = '%';
     const bare = !cur && !unit && mul === 1;
     let kind = cur ? 'money' : unit === '%' ? 'percent' : unit ? 'measure' : 'count', hidden = 0;
     if (bare && Number.isInteger(v) && v >= 1500 && v <= 2100 && /^\d{4}$/.test(num)) kind = 'year';
