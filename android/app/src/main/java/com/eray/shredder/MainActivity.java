@@ -119,6 +119,7 @@ public class MainActivity extends Activity {
     }
     private void flush() { String s; synchronized (queued) { if (queued.isEmpty()) return; s = new JSONArray(queued).toString(); queued.clear(); } send("files", "", s); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); take(i); }
+    @Override protected void onPause() { super.onPause(); send("hide", "", "null"); }
     @Override protected void onStop() { super.onStop(); send("hide", "", "null"); }
     @Override protected void onDestroy() { if (tts != null) tts.shutdown(); stopService(new Intent(this, Work.class)); if (web != null) web.destroy(); super.onDestroy(); }
     private void start(Intent i, Done d) { int n = ++req; pending.put(n, d); try { startActivityForResult(i, n); } catch (ActivityNotFoundException e) { pending.remove(n); try { d.run(null); } catch (Exception x) { Log.w(TAG, "" + x); } } }
@@ -145,7 +146,7 @@ public class MainActivity extends Activity {
     /** Methods the page can call. */
     class Api {
         @JavascriptInterface public String info() throws JSONException {
-            android.content.pm.PackageInfo w = WebView.getCurrentWebViewPackage(); JSONObject o = new JSONObject().put("version", BuildConfig.VERSION_NAME).put("key", !key.isEmpty()).put("os", Build.VERSION.RELEASE).put("web", w == null ? "" : w.versionName).put("test", BuildConfig.DEBUG && !testApi.isEmpty()).put("api", testApi).put("w", width()); synchronized (queued) { o.put("files", new JSONArray(queued)); queued.clear(); } loaded = true; return o.toString();
+            android.content.pm.PackageInfo w = WebView.getCurrentWebViewPackage(); JSONObject o = new JSONObject().put("version", BuildConfig.VERSION_NAME).put("key", !key.isEmpty()).put("os", Build.VERSION.RELEASE).put("web", w == null ? "" : w.versionName).put("test", BuildConfig.DEBUG && !testApi.isEmpty()).put("api", testApi).put("w", width()).put("top", root.getPaddingTop()); synchronized (queued) { o.put("files", new JSONArray(queued)); queued.clear(); } loaded = true; return o.toString();
         }
         @JavascriptInterface public void log(String m) { Log.i(TAG, scrub(m)); }
         @JavascriptInterface public void offline(boolean v) { offline = v; if (v) for (HttpURLConnection c : calls.values()) io.execute(c::disconnect); }

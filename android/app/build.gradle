@@ -12,12 +12,9 @@ android {
         versionCode n[0] * 1000000 + n[1] * 10000 + n[2] * 100 + ((System.getenv('SHREDDER_BUILD') ?: '0') as int)
         versionName ver
     }
-    signingConfigs {
-        release { storeFile file('release.keystore'); storePassword System.getenv('SIGN_PASSWORD') ?: ''; keyAlias 'tmg'; keyPassword System.getenv('SIGN_PASSWORD') ?: '' }
-    }
     buildTypes {
         debug { applicationIdSuffix '.test' }
-        release { minifyEnabled false; if (file('release.keystore').exists()) signingConfig signingConfigs.release }
+        release { minifyEnabled false }
     }
     buildFeatures { buildConfig true }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
