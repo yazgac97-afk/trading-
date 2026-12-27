@@ -86,7 +86,7 @@ export const DIALS = [
 ];
 export const PRESETS = [
   ['quick', 'Hızlı bakış', 'Quick look', { tools: ['summary'], length: 'para', depth: 'skim', tier: 'fast' }],
-  ['full', 'Tam öğütme', 'Full shred', { tools: ['summary', 'args', 'numexpl', 'tabexplain', 'glossary', 'concepts'], length: 'full', depth: 'exhaustive' }],
+  ['full', 'Tam parçalama', 'Full shred', { tools: ['summary', 'args', 'numexpl', 'tabexplain', 'glossary', 'concepts'], length: 'full', depth: 'exhaustive' }],
   ['exam', 'Sınava hazırlık', 'Exam preparation', { tools: ['summary', 'glossary', 'formulas', 'teach'], length: 'full', level: 'student', form: 'bullets', examples: 'num' }],
   ['contract', 'Sözleşme kontrolü', 'Contract check', { tools: ['summary', 'contract', 'numexpl'], length: 'page', stance: 'sceptic', quotes: 'many', spec: 'off' }],
   ['paper', 'Araştırma makalesi', 'Research paper', { tools: ['summary', 'args', 'reliab', 'figures', 'tabexplain'], length: 'page', level: 'expert', tone: 'academic', stance: 'sceptic' }],

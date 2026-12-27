@@ -1,0 +1,3 @@
+import { start, SCREENS } from './app.js'; import { home, library } from './screens/home.js'; import { settings } from './screens/settings.js'; import { shred, summary } from './screens/shred.js'; import { argumentsS, numbers, tables, map } from './screens/analysis.js'; import { test } from './screens/test.js'; import { notes } from './screens/notes.js'; import { ask } from './screens/ask.js'; import './select.js';
+Object.assign(SCREENS, { home, library, settings, shred, summary, arguments: argumentsS, numbers, tables, map, test, notes, ask, read: async () => {} });
+start().catch(e => { document.getElementById('app').textContent = 'Shredder: ' + e.message; console.error(e); });

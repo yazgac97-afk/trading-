@@ -17,7 +17,7 @@ if (!app.requestSingleInstanceLock()) { app.quit(); } else {
   const db = (m, ...a) => new Promise((r, j) => { const id = ++seq; pend.set(id, [r, j]); dbw.postMessage({ id, m, a }); });
 
   /* ---- key: encrypted by the operating system ---- */
-  let key = null; const loadKey = () => { try { key = fs.existsSync(KEYF) && safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(fs.readFileSync(KEYF)) : null; } catch { key = null; } };
+  let key = null, secure = false; const loadKey = async () => { try { secure = await safeStorage.isAsyncEncryptionAvailable(); if (secure && fs.existsSync(KEYF)) { const d = await safeStorage.decryptStringAsync(fs.readFileSync(KEYF)); key = d.result; if (d.shouldReEncrypt) fs.writeFileSync(KEYF, await safeStorage.encryptStringAsync(key)); } } catch { key = null; } };
   const bundled = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'models.json'), 'utf8')); let cfg; const loadCfg = () => { const b = bundled(); try { if (!fs.existsSync(CFGF)) fs.writeFileSync(CFGF, JSON.stringify(b, null, 2)); const u = JSON.parse(fs.readFileSync(CFGF, 'utf8')); cfg = { ...b, ...u, tiers: { ...b.tiers, ...u.tiers }, prices: u.prices || b.prices }; } catch (e) { cfg = { ...b, error: e.message }; } return cfg; };
   let ai;
 
@@ -60,10 +60,10 @@ if (!app.requestSingleInstanceLock()) { app.quit(); } else {
 
   /* ---- bridge ---- */
   const H = {
-    boot: async () => { set = await db('settings'); return { settings: set, version: app.getVersion(), key: !!key, cfg, secure: safeStorage.isEncryptionAvailable(), files: openQ.splice(0), t0: T0, data: app.getPath('userData'), test: TEST }; },
+    boot: async () => { set = await db('settings'); return { settings: set, version: app.getVersion(), key: !!key, cfg, secure, files: openQ.splice(0), t0: T0, data: app.getPath('userData'), test: TEST }; },
     db: (m, ...a) => { if (!['put', 'putMany', 'patch', 'get', 'list', 'count', 'del', 'sum', 'saveEngine', 'saveNumbers', 'search', 'stats'].includes(m)) throw new Error('not allowed'); return db(m, ...a); },
     set: async (k, v) => { if (v === undefined || v === null) { delete set[k]; await db('del', 'settings', k); } else { set[k] = v; await db('put', 'settings', { k, v }); } if (k === 'offline' && v) ai.cancelAll(); for (const w of BrowserWindow.getAllWindows()) w.webContents.send('setting', { k, v: v ?? null }); return true; },
-    keySet: v => { v = String(v || '').trim(); if (!v) { key = null; fs.rmSync(KEYF, { force: true }); return { ok: true, has: false }; } if (!safeStorage.isEncryptionAvailable()) return { ok: false, why: 'nosecure' }; fs.writeFileSync(KEYF, safeStorage.encryptString(v)); key = v; return { ok: true, has: true }; },
+    keySet: async v => { v = String(v || '').trim(); if (!v) { key = null; fs.rmSync(KEYF, { force: true }); return { ok: true, has: false }; } if (!secure) return { ok: false, why: 'nosecure' }; fs.writeFileSync(KEYF, await safeStorage.encryptStringAsync(v)); key = v; return { ok: true, has: true }; },
     cfg: () => loadCfg(), cfgOpen: () => shell.openPath(CFGF), cfgSet: p => { const u = { ...cfg, ...p }; delete u.error; fs.writeFileSync(CFGF, JSON.stringify(u, null, 2)); return loadCfg(); },
     ai: async (id, req) => { try { return { r: await ai.send(id, req, (type, data) => win?.webContents.send('ai', { id, type, data })) }; } catch (e) { if (e.code !== 'aborted') log('ai ' + e.code + ' ' + (e.status || '')); return { e: { code: e.code || 'server', message: ai.scrub(e.message) } }; } },
     aiCancel: id => ai.cancel(id), aiCount: () => ({ sent: ai.count(), blocked }),
@@ -93,8 +93,7 @@ if (!app.requestSingleInstanceLock()) { app.quit(); } else {
   app.whenReady().then(async () => {
     protocol.handle('app', serve);
     const ses = session.defaultSession; ses.setPermissionRequestHandler((w, p, cb) => cb(p === 'clipboard-sanitized-write' || p === 'fullscreen')); ses.webRequest.onBeforeRequest((d, cb) => { const ok = /^(app|blob|data|devtools|file|chrome):/.test(d.url); if (!ok) blocked++; cb({ cancel: !ok }); });
-    if (process.platform === 'linux' && TEST) safeStorage.setUsePlainTextEncryption?.(true);
-    loadCfg(); loadKey();
+        loadCfg(); await loadKey();
     ai = makeAI({ getKey: () => key, getCfg: () => cfg, db, settings: () => set, log, fetchFn: (u, o) => session.fromPartition('ai', { cache: false }).fetch(u, o), slow: TEST ? 0.02 : 1 });
     try { await startDb(); set = await db('settings'); } catch (e) { dialog.showErrorBox('Shredder', e.message === 'NEWER_DB' ? 'Bu kütüphane daha yeni bir Shredder sürümüyle açılmış. Lütfen yeni sürümü kullanın.\nThis library was opened by a newer version of Shredder. Please use the newer version.' : e.message); app.exit(1); return; }
     await createWindow();
