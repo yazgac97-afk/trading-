@@ -1,6 +1,7 @@
 // Provider: Claude API over HTTPS. Runs only in the main process. The key never leaves this file except in the request header.
 const { costOf } = require('../core/cost.js');
-const BASE = process.env.SHREDDER_API_BASE || 'https://api.anthropic.com';
+// The override exists for the test suite and can only point at this computer.
+const BASE = /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.SHREDDER_API_BASE || '') ? process.env.SHREDDER_API_BASE : 'https://api.anthropic.com';
 const wait = (ms, sig) => new Promise((r, j) => { const t = setTimeout(r, ms); sig?.addEventListener('abort', () => { clearTimeout(t); j(Object.assign(new Error('aborted'), { code: 'aborted' })); }, { once: true }); });
 const err = (code, message, x = {}) => Object.assign(new Error(message || code), { code, ...x });
 

@@ -4,3 +4,4 @@ out
 .cache
 tests/out
 tests/pdf
+release
