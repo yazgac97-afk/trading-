@@ -43,7 +43,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: timeout 1500 node tests/device.mjs
       - name: Save the test report
-        if: always()
+        if: ${{ !cancelled() }}
         run: |
           cp -r ci /tmp/ci; cd /tmp/ci; git init -q -b shredder-ci; git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           echo "${{ github.sha }} ${{ job.status }}" > status.txt; git add -A; git commit -qm "Test report for ${{ github.sha }}"; git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shredder-ci
