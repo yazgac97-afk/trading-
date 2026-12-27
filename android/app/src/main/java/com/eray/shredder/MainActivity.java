@@ -34,7 +34,7 @@ public class MainActivity extends Activity {
     static final String CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; media-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'";
     static final String API = "https://api.anthropic.com";
     private FrameLayout root; private Web web; private WebView printer; private final ExecutorService io = Executors.newCachedThreadPool(); private final Handler ui = new Handler(Looper.getMainLooper());
-    private volatile boolean offline, busy; private volatile String key; private String testApi = ""; private final Map<String, HttpURLConnection> calls = new ConcurrentHashMap<>(); private final Set<String> stopped = ConcurrentHashMap.newKeySet();
+    private volatile boolean offline, busy; private boolean serving; private volatile String key; private String testApi = ""; private final Map<String, HttpURLConnection> calls = new ConcurrentHashMap<>(); private final Set<String> stopped = ConcurrentHashMap.newKeySet();
     private final List<String> queued = new ArrayList<>(); private boolean loaded; private TextToSpeech tts; private final SparseArrayCompat pending = new SparseArrayCompat(); private int req = 100; private ValueCallback<Uri[]> chooser; private File restoreDir;
 
     interface Done { void run(Intent data) throws Exception; }
@@ -131,7 +131,7 @@ public class MainActivity extends Activity {
     private boolean view(Uri u, String type) { Intent i = new Intent(Intent.ACTION_VIEW).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK); if (type == null) i.setData(u); else i.setDataAndType(u, type); try { startActivity(i); return true; } catch (Exception e) { return false; } }
     private void work(String text, int pct) {
         boolean on = !text.isEmpty(), was = busy; busy = on; if (on) { if (!was && Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED && !getPreferences(0).getBoolean("asked", false)) { getPreferences(0).edit().putBoolean("asked", true).apply(); requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1); }
-            try { if (!was) startForegroundService(new Intent(this, Work.class).putExtra("t", text).putExtra("p", pct)); else getSystemService(NotificationManager.class).notify(Work.ID, Work.note(this, text, pct)); } catch (Exception e) { Log.w(TAG, "work " + e.getMessage()); } } else if (was) { stopService(new Intent(this, Work.class)); getSystemService(NotificationManager.class).cancel(Work.ID); }
+            try { if (!serving) { startForegroundService(new Intent(this, Work.class).putExtra("t", text).putExtra("p", pct)); serving = true; } else getSystemService(NotificationManager.class).notify(Work.ID, Work.note(this, text, pct)); } catch (Exception e) { Log.w(TAG, "work " + e.getMessage()); } } else if (was) { serving = false; stopService(new Intent(this, Work.class)); getSystemService(NotificationManager.class).cancel(Work.ID); }
         if (on != was && web != null) web.settle();
     }
 
