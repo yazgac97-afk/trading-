@@ -109,7 +109,7 @@ export function buildDocument(layouts, meta = {}) {
     if (b.k === 'eq') { push({ page: b.page, type: 'formula', imp: 2, sec, text: b.t, box: mergeBox(rects(b, 0, b.t.length)) }); continue; }
     if (b.k === 'cap') { push({ page: b.page, type: 'caption', imp: 0, sec, text: b.t, box: rects(b, 0, b.t.length) }); continue; }
     for (const s of sentences(b.t)) {
-      const t = b.t.slice(s.a, s.b).trim(); if (t.length < 3 || !/[\p{L}\d]/u.test(t)) continue;
+      const t = b.t.slice(s.a, s.b).trim().replace(/^[•◦▪■●○‣➢✓·]\s+/, ''); if (t.length < 3 || !/[\p{L}\d]/u.test(t)) continue;
       const nums = findNumbers(t, style); if (b.k === 'fn' && nums[0] && nums[0].i === 0 && nums[0].kind === 'count' && nums[0].value < 400) nums[0].hidden = 1; const real = nums.filter(x => !x.hidden), n = wc(t);
       let type = refs || /^\[\d+\]\s/.test(t) ? 'reference' : b.k === 'fn' ? 'footnote' : /^["“«‘].{25,}["”»’]\.?$/.test(t) ? 'quotation' : DEF.test(t) ? 'definition' : EXA.test(t) ? 'example' : b.k === 'li' && /^\s*\(?\d/.test(b.t) && INS.test(t) ? 'instruction' : INS.test(t) && n < 40 ? 'instruction' : real.length ? 'number' : 'claim';
       let imp = toc || type === 'reference' ? 0 : n < 3 && !real.length ? 0 : real.length || type === 'definition' || type === 'footnote' || CON.test(t) ? 2 : 1;

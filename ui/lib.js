@@ -37,6 +37,7 @@ export function menu(at, items) {
 export const loc = () => (S.lang === 'tr' ? 'tr-TR' : 'en-GB');
 export const when = t => { if (!t) return '–'; const d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? d.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: d.getFullYear() === n.getFullYear() ? undefined : 'numeric' }); };
 export const num = (n, d = 0) => new Intl.NumberFormat(S.lang === 'tr' ? 'tr-TR' : 'en-US', { maximumFractionDigits: d }).format(n);
+export const pc = (n, d = 0) => (S.lang === 'tr' ? '%' + num(n, d) : num(n, d) + '%');
 export const usd = c => c == null ? '–' : '$' + new Intl.NumberFormat(S.lang === 'tr' ? 'tr-TR' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: c < 0.1 ? 4 : 2 }).format(c);
 export const mb = b => b < 1048576 ? num(b / 1024) + ' KB' : num(b / 1048576, 1) + ' MB';
 export function drag(el, onmove, onend) { el.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('drag'); const mv = x => onmove(x), up = () => { el.removeEventListener('pointermove', mv); el.classList.remove('drag'); onend?.(); }; el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up, { once: true }); el.addEventListener('pointercancel', up, { once: true }); }); }
