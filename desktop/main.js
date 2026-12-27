@@ -95,7 +95,7 @@ if (!app.requestSingleInstanceLock()) { app.quit(); } else {
     const ses = session.defaultSession; ses.setPermissionRequestHandler((w, p, cb) => cb(p === 'clipboard-sanitized-write' || p === 'fullscreen')); ses.webRequest.onBeforeRequest((d, cb) => { const ok = /^(app|blob|data|devtools|file|chrome):/.test(d.url); if (!ok) blocked++; cb({ cancel: !ok }); });
     if (process.platform === 'linux' && TEST) safeStorage.setUsePlainTextEncryption?.(true);
     loadCfg(); loadKey();
-    ai = makeAI({ getKey: () => key, getCfg: () => cfg, db, settings: () => set, log, fetchFn: (u, o) => fetch(u, o), slow: TEST ? 0.02 : 1 });
+    ai = makeAI({ getKey: () => key, getCfg: () => cfg, db, settings: () => set, log, fetchFn: (u, o) => session.fromPartition('ai', { cache: false }).fetch(u, o), slow: TEST ? 0.02 : 1 });
     try { await startDb(); set = await db('settings'); } catch (e) { dialog.showErrorBox('Shredder', e.message === 'NEWER_DB' ? 'Bu kütüphane daha yeni bir Shredder sürümüyle açılmış. Lütfen yeni sürümü kullanın.\nThis library was opened by a newer version of Shredder. Please use the newer version.' : e.message); app.exit(1); return; }
     await createWindow();
   });
