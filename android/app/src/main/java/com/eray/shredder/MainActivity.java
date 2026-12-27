@@ -68,8 +68,11 @@ public class MainActivity extends Activity {
             @Override public boolean onConsoleMessage(ConsoleMessage m) { if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR) Log.w(TAG, "js " + scrub(m.message()) + " " + m.sourceId() + ":" + m.lineNumber()); return true; }
             @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams p) { if (chooser != null) chooser.onReceiveValue(null); chooser = cb; boolean many = p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE; String[] t = p.getAcceptTypes(); boolean img = t.length > 0 && t[0].startsWith("image/"); Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(img ? "image/*" : "*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, many); start(i, d -> { ValueCallback<Uri[]> c = chooser; chooser = null; List<Uri> l = uris(d); c.onReceiveValue(l.isEmpty() ? null : l.toArray(new Uri[0])); }); return true; }
         });
-        web.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) -> { if (r - l != or - ol) send("metrics", "", "{\"w\":" + width() + "}"); }); web.loadUrl(HOME);
+        web.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) -> { if (r - l != or - ol) metrics(); }); web.loadUrl(HOME);
     }
+    private void metrics() { send("metrics", "", "{\"w\":" + width() + "}"); }
+    /** The two screens of a foldable can differ in pixel density as well as in size. */
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); metrics(); ui.postDelayed(this::metrics, 400); ui.postDelayed(this::metrics, 1200); }
     private int width() { int w = web == null ? 0 : web.getWidth(); if (w == 0) { Rect0 r = new Rect0(); w = r.w; } return Math.round(w / getResources().getDisplayMetrics().density); }
     private class Rect0 { final int w = getWindowManager().getCurrentWindowMetrics().getBounds().width(); }
 
