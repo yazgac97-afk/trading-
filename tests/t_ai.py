@@ -40,7 +40,7 @@ B=[q['body'] for q in m.log()][0];t(B.get('temperature') is None and 'thinking' 
 # cached: the same run again sends nothing new
 n0=len(m.log());go(D,['summary'],length='full');r=fin();t(len(m.log())==n0,'identical run reuses stored steps %d->%d'%(n0,len(m.log())))
 # every citation opens the right page and highlights the right passage
-a.nav('#/summary/'+D,900);C=pg.query_selector_all('.res .cit[data-p]');bad=0;chk=0;ev=S['meta']['ev']
+a.nav('#/shred/'+D+'?r='+S['id'],900);C=pg.query_selector_all('.res .cit[data-p]');bad=0;chk=0;ev=S['meta']['ev']
 for c in C[:12]+C[-6:]:
     k=c.evaluate("e=>e.closest('.st').dataset.e");p=int(c.get_attribute('data-p'));c.click();pg.wait_for_timeout(350);chk+=1
     ok=pg.evaluate("""([p])=>{const h=[...document.querySelectorAll('.pgv[data-n="'+p+'"] .hl.cite')];if(!h.length)return '';const pg=document.querySelector('.pgv[data-n="'+p+'"]');let s='';for(const x of h){const r=x.getBoundingClientRect();for(const e of pg.querySelectorAll('.textLayer span')){const q=e.getBoundingClientRect();if(q.width&&q.left<r.right-2&&q.right>r.left+2&&q.top<r.bottom-3&&q.bottom>r.top+3)s+=e.textContent+' '}}return s}""",[p])

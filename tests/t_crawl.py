@@ -4,9 +4,9 @@ t=T();m=Mock();shutil.rmtree('/tmp/sc',ignore_errors=True);shutil.copytree('/tmp
 a.ev("()=>bridge.call('set','confirmOver',0)");D=[d for d in a.db('list','docs',{}) if d['name']=='digital_tr.pdf'][0]['id'];M=[d for d in a.db('list','docs',{}) if d['name']=='math.pdf'][0]['id'];N=a.db('list','notes',{'order':'-updated'})[0]['id'];TT=[x for x in a.db('list','tests',{'order':'-created'}) if x['status']=='done'][0]['id']
 if not [d for d in a.db('list','docs',{}) if d['name']=='tables.pdf']: a.ev("async p=>{await bridge.call('importFile',p,false)}",PDF+'/tables.pdf');pg.reload();pg.wait_for_selector('body[data-ready="1"]');a.wait('tables.pdf')
 TB=[d for d in a.db('list','docs',{}) if d['name']=='tables.pdf'][0]['id']
-R=['#/home','#/library','#/library?trash=1',f'#/shred/{D}',f'#/shred/{D}?v=res',f'#/shred/{M}?v=res',f'#/read/{D}',f'#/summary/{D}',f'#/arguments/{D}',f'#/numbers/{TB}?v=list',f'#/numbers/{TB}?v=check',f'#/numbers/{TB}?v=net',f'#/tables/{TB}?v=tables&t=2',f'#/tables/{M}?v=figs',f'#/tables/{TB}?v=work',f'#/map/{D}?v=str',f'#/map/{D}?v=args',f'#/map/{D}?v=cov',f'#/test/{D}',f'#/test/{D}?t=know',f'#/test/{D}?t=cards',f'#/test/{D}?id={TT}',f'#/notes/{D}',f'#/notes/{D}?n={N}',f'#/ask/{D}']+[f'#/settings?g={g}' for g in ['general','look','reading','shred','tools','ai','web','test','keys','privacy','storage','about']]
+R=['#/home','#/library','#/library?trash=1',f'#/shred/{D}',f'#/shred/{D}?v=res',f'#/shred/{M}?v=res',f'#/read/{D}',f'#/summary/{D}',f'#/arguments/{D}',f'#/numbers/{TB}?v=list',f'#/numbers/{TB}?v=check',f'#/numbers/{TB}?v=net',f'#/tables/{TB}?v=tables&t=2',f'#/tables/{M}?v=figs',f'#/tables/{TB}?v=work',f'#/map/{D}?v=str',f'#/map/{D}?v=args',f'#/map/{D}?v=cov',f'#/test/{D}',f'#/test/{D}?t=more',f'#/test/{D}?t=know',f'#/test/{D}?t=cards',f'#/test/{D}?id={TT}',f'#/notes/{D}',f'#/notes/{D}?n={N}',f'#/ask/{D}']+[f'#/settings?g={g}' for g in ['basic','general','look','reading','shred','tools','ai','web','test','keys','privacy','storage','about']]
 SKIP=r'Kalıcı|for good|Sil$|Remove$|^Clear|^Temizle|Kaydı temizle|log$'
-sel='.tool button, .rb button, .top button, .aip button'
+sel='.tool button, .rb button, .top button'
 def errs(): e=[x for x in a.errs if 'inline event' not in x];a.errs.clear();return e
 total=0;dead=[]
 def closeall():
@@ -37,7 +37,6 @@ if 'layout' not in sys.argv:
             if e: dead.append((lang,r,k,'ERR '+e[0][:200]))
             lng=pg.evaluate("()=>document.documentElement.lang")
             if lng!=lang: a.ev("l=>bridge.call('set','lang',l)",lang);pg.wait_for_timeout(200)
-            if pg.query_selector('.aip:not(.hide)') and 'ask' not in r: pg.evaluate("()=>document.querySelector('[data-id=ai]')?.click()");pg.wait_for_timeout(60)
         closeall()
     for k,v in(('layout',None),('view',None),('pageTheme',None),('split',None),('sideMin',None),('offline',None),('theme',None),('zoom',None),('toolHide',None)): a.ev("([k,v])=>bridge.call('set',k,v)",[k,v])
     pg.reload();pg.wait_for_selector('body[data-ready="1"]')
@@ -64,7 +63,7 @@ if 'click' not in sys.argv:
   # untranslated text
   size(1440,900);a.ev("l=>bridge.call('set','lang',l)",'en');pg.wait_for_timeout(300);un=[]
   for r in R:
-    a.nav(r,250);x=pg.evaluate("""()=>{const c=document.getElementById('app').cloneNode(true);c.querySelectorAll('.res,.pages,.card,.qt,.orig,.tl b,.docsw,td,.note,.msgs,.map,option,.pan .hd,.chip,[data-doc],input,.t.ls').forEach(e=>e.remove());return c.innerText||c.textContent}""")
+    a.nav(r,250);x=pg.evaluate("""()=>{const c=document.getElementById('app').cloneNode(true);c.querySelectorAll('.res,.dt,.rd,.ideas,.nar>h1,.chs summary,.hl0,.dr0,.tp,.pages,.card,.qt,.orig,.tl b,.docsw,td,.note,.msgs,.map,option,.pan .hd,.chip,[data-doc],input,.t.ls').forEach(e=>e.remove());return c.innerText||c.textContent}""")
     for w in re.findall(r'[^\s]*[ğışİĞŞ][^\s]*',x):
         if 'Değişim' not in w and 'Başlangıç' not in w and w not in('Yazgaç','Türkçe','Yazgaç.'): un.append((r,w))
   t(not un,'Turkish left in English '+str(un[:10]))

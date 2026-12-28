@@ -40,6 +40,7 @@ class App:
             if d and d[0]['status'] in st: return d[0]
             time.sleep(.2)
         raise Exception('timeout '+name+str(d))
+    def pt(s,k): s.pg.click('[data-id=ptools]'); s.pg.click(f'.menu button:has-text("{k}")')
     def shot(s,n): s.pg.screenshot(path=f'{ROOT}/tests/out/{n}.png'); return n
     def nav(s,h,ms=350): s.ev("h=>{location.hash=h;dispatchEvent(new PopStateEvent('popstate'))}",h); s.pg.wait_for_timeout(ms)
     def close(s):

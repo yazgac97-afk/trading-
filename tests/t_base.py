@@ -39,28 +39,28 @@ def drag(x1,y1,x2,y2): pg.mouse.move(x1,y1);pg.mouse.down();pg.mouse.move((x1+x2
 drag(box[0]+2,box[1]+box[3]/2,box[0]+box[2]*.7,box[1]+box[3]/2);t(pg.query_selector('.selm') is not None,'selection menu');a.shot('b_sel');pg.click('[data-hl=g]');pg.wait_for_timeout(300);M=a.db('list','marks',{});t(len(M)==1 and M[0]['kind']=='hl' and M[0]['page']==1,'highlight saved');t(pg.query_selector('.hl:not(.cite)') is not None,'highlight drawn')
 drag(box[0]+2,box[1]+box[3]/2,box[0]+box[2]*.4,box[1]+box[3]/2);pg.click('[data-com]');pg.fill('.dlg textarea','Yorumum');pg.click('[data-id=ok]');pg.wait_for_timeout(300);t(pg.query_selector('.pin') is not None,'comment pin')
 drag(box[0]+2,box[1]+box[3]/2,box[0]+box[2]*.4,box[1]+box[3]/2);pg.click('[data-sel=note]');pg.wait_for_timeout(300);t(a.db('count','notes')==1,'selection to note')
-drag(box[0]+2,box[1]+box[3]/2,box[0]+box[2]*.4,box[1]+box[3]/2);pg.click('[data-sel=card]');pg.fill('.dlg textarea','Soru?');pg.click('[data-id=ok]');pg.wait_for_timeout(300);t(a.db('count','cards')==1,'selection to card')
-for m in ['Dikdörtgen seç','Serbest seç']:
-    pg.click(f'button[aria-label="{m}"]');r=pg.evaluate("()=>{const r=document.querySelector('.pgv').getBoundingClientRect();return [r.left,r.top]}")
-    if 'Dik' in m: drag(r[0]+80,r[1]+200,r[0]+600,r[1]+330)
+drag(box[0]+2,box[1]+box[3]/2,box[0]+box[2]*.4,box[1]+box[3]/2);pg.click('[data-sel=more]');pg.click('[data-sel=card]');pg.fill('.dlg textarea','Soru?');pg.click('[data-id=ok]');pg.wait_for_timeout(300);t(a.db('count','cards')==1,'selection to card')
+for m in ['Alan seç ve sor','Serbest seç']:
+    a.pt(m);r=pg.evaluate("()=>{const r=document.querySelector('.pgv').getBoundingClientRect();return [r.left,r.top]}")
+    if 'Alan' in m: drag(r[0]+80,r[1]+200,r[0]+600,r[1]+330)
     else:
         pg.mouse.move(r[0]+100,r[1]+200);pg.mouse.down();[pg.mouse.move(r[0]+x,r[1]+y,steps=3) for x,y in((500,190),(600,320),(300,380),(90,300))];pg.mouse.up();pg.wait_for_timeout(500)
-    t(pg.query_selector('.selm') is not None,'area menu '+m);t(pg.evaluate("()=>1")==1,'');pg.keyboard.press('Escape');pg.click('button[aria-label="Metin seç"]')
-pg.click('button[aria-label="Çiz"]');drag(r[0]+100,r[1]+500,r[0]+300,r[1]+560);t(any(x['kind']=='pen' for x in a.db('list','marks',{})),'drawing saved');pg.click('button[aria-label="Metin seç"]')
-pg.click('button[aria-label="Yer imi"]');pg.wait_for_timeout(200);t(any(x['kind']=='bm' for x in a.db('list','marks',{})),'bookmark')
-for m in ['İçindekiler','Küçük resimler','İşaretlerim']: pg.click(f'button[aria-label="{m}"]');pg.wait_for_timeout(500);t(len(pg.query_selector_all('.outl button, .thumbs button'))>=2,'side '+m);a.shot('b_'+m[:3])
-pg.click('button[aria-label="İşaretlerim"]')
+    t(pg.query_selector('.selm') is not None,'area menu '+m);t(pg.evaluate("()=>1")==1,'');pg.keyboard.press('Escape');pg.click('[data-id=drawdone]')
+a.pt('Çiz');drag(r[0]+100,r[1]+500,r[0]+300,r[1]+560);t(any(x['kind']=='pen' for x in a.db('list','marks',{})),'drawing saved');pg.click('[data-id=drawdone]')
+a.pt('Yer imi');pg.wait_for_timeout(200);t(any(x['kind']=='bm' for x in a.db('list','marks',{})),'bookmark')
+for m in ['İçindekiler','Küçük resimler','İşaretlerim']: (pg.click('.rb button[aria-label="İçindekiler"]') if m=='İçindekiler' else a.pt(m));pg.wait_for_timeout(500);t(len(pg.query_selector_all('.outl button, .thumbs button'))>=2,'side '+m);a.shot('b_'+m[:3])
+a.pt('İşaretlerim')
 for v,k in(('single','Tek sayfa'),('double','İki sayfa'),('cont','Sürekli')):
-    pg.click('button[aria-label="Görünüm"]');pg.click(f'.menu button:has-text("{k}")');pg.wait_for_timeout(500);t(pg.query_selector('.pgv canvas') is not None,'view '+v)
+    pg.click('[data-id=ptools]');pg.click(f'.menu button:has-text("{k}")');pg.wait_for_timeout(500);t(pg.query_selector('.pgv canvas') is not None,'view '+v)
     if v=='single': pg.keyboard.press('PageDown');pg.wait_for_timeout(500);t(pg.input_value('.pn')=='2','single next');pg.keyboard.press('PageUp');pg.wait_for_timeout(300)
-for k in('Sepya','Koyu','Beyaz'): pg.click('button[aria-label="Görünüm"]');pg.click(f'.menu button:has-text("{k}")');pg.wait_for_timeout(200)
-pg.click('button[aria-label="Görünüm"]');pg.click('.menu button:has-text("Sağa döndür")');pg.wait_for_timeout(700);a.shot('b_rot');w=pg.evaluate("()=>{const r=document.querySelector('.pgv').getBoundingClientRect();return r.width>r.height}");t(w,'rotated');[ (pg.click('button[aria-label="Görünüm"]'),pg.click('.menu button:has-text("Sağa döndür")'),pg.wait_for_timeout(200)) for _ in range(3)]
+for k in('Sepya','Koyu','Beyaz'): pg.click('[data-id=ptools]');pg.click(f'.menu button:has-text("{k}")');pg.wait_for_timeout(200)
+pg.click('[data-id=ptools]');pg.click('.menu button:has-text("Sağa döndür")');pg.wait_for_timeout(700);a.shot('b_rot');w=pg.evaluate("()=>{const r=document.querySelector('.pgv').getBoundingClientRect();return r.width>r.height}");t(w,'rotated');[ (pg.click('[data-id=ptools]'),pg.click('.menu button:has-text("Sağa döndür")'),pg.wait_for_timeout(200)) for _ in range(3)]
 # palette, language, zoom, themes, back
 pg.keyboard.press('Control+k');pg.keyboard.type('durasyon');pg.wait_for_timeout(600);t(len(pg.query_selector_all('.pal .it'))>=1,'palette finds text');a.shot('b_pal');pg.keyboard.press('Escape')
 pg.keyboard.press('Control+k');pg.keyboard.type('blue');pg.keyboard.press('Escape')
-pg.click('[data-v=en]');pg.wait_for_timeout(500);t('Library' in pg.inner_text('.nav'),'english');pg.click('[data-v=tr]');pg.wait_for_timeout(500);t('Kütüphane' in pg.inner_text('.nav'),'turkish')
+a.nav('#/settings',400);pg.click('[data-v=en]');pg.wait_for_timeout(500);t('Advanced settings' in pg.inner_text('.tool'),'english');pg.click('[data-v=tr]');pg.wait_for_timeout(500);t('Gelişmiş ayarlar' in pg.inner_text('.tool'),'turkish')
 pg.keyboard.press('Control+=');pg.wait_for_timeout(300);t('110' in pg.inner_text('.zv'),'app zoom');pg.keyboard.press('Control+0');pg.wait_for_timeout(300)
-a.nav('#/library',500);pg.click('[data-nav=settings]');pg.wait_for_timeout(300);pg.click('button[aria-label="Geri"]');pg.wait_for_timeout(400);t(a.ev('location.hash')=='#/library','back')
+a.nav('#/library',500);pg.click('[data-id=settings]');pg.wait_for_timeout(300);pg.keyboard.press('Alt+ArrowLeft');pg.wait_for_timeout(400);t(a.ev('location.hash')=='#/library','back')
 # search
 R=a.db('search','916,20',{});t(len(R)>=1 and R[0]['page']==1,'search TR number');t('916,20' in R[0]['snip'].replace('\x01','').replace('\x02',''),'snippet original '+R[0]['snip'] if R else '')
 t(len(a.db('search','İKİNCİL PİYASADA',{}))>=1,'search dotted capital I');t(len(a.db('search','ihracci',{}))>=1,'search without Turkish letters')

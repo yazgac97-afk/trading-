@@ -24,13 +24,13 @@ pg.click('.cmp button[aria-label="Bağlam ekle"]');pg.click('.menu button:has-te
 # history
 pg.click('[data-id=hist]');W(300);pg.fill('.dlg input','riskler');W(500);t(len(pg.query_selector_all('.dlg .tl'))==1,'search chats');pg.click('.dlg button[aria-label="Adını değiştir"]');pg.fill('.scr:last-child .dlg input','Tahvil sohbeti');pg.click('.scr:last-child [data-id=ok]');W(300);t('Tahvil sohbeti' in pg.inner_text('.dlg'),'rename chat');pg.keyboard.press('Escape');reload();t(a.db('count','msgs')>=8,'chat saved')
 # quick panel attached to the page
-a.nav('#/read/'+D,900);pg.keyboard.press('Control+j');W(500);t(pg.query_selector('.aip [data-chip=page]') is not None,'quick panel has the page chip');r1=pg.query_selector('.pages').bounding_box();r2=pg.query_selector('.aip').bounding_box();t(r1['x']+r1['width']<=r2['x']+1,'panel does not cover the page');pg.fill('.aip textarea','Bu sayfa ne diyor?');pg.keyboard.press('Enter');W(600);idle();W(300);t('p2]' not in json.dumps(last()['messages']),'only page 1 sent');a.shot('r_quick')
-pg.click('.aip button[data-v=chat]');W(300);t(pg.query_selector('.aip [data-chip=doc]') is not None,'chat mode uses the document');pg.keyboard.press('Control+j');W(200)
+a.nav('#/read/'+D,900);pg.keyboard.press('Control+j');W(600);t('#/ask/' in pg.url,'shortcut opens Ask');pg.click('[data-id=newchat]');W(400);pg.click('.cmp button[aria-label="Bağlam ekle"]');pg.click('.menu button:has-text("Bu sayfa")');W(200);t(pg.query_selector('.cmp [data-chip=page]') is not None,'page chip');pg.fill('.cmp textarea','Bu sayfa ne diyor?');pg.keyboard.press('Enter');W(600);idle();W(300);t('p2]' not in json.dumps(last()['messages']) and len(last()['system'])==1,'only page 1 sent')
+
 # image area question
-pg.click('button[aria-label="Dikdörtgen seç"]');r=pg.query_selector('.pgv').bounding_box();pg.mouse.move(r['x']+80,r['y']+200);pg.mouse.down();pg.mouse.move(r['x']+500,r['y']+330,steps=6);pg.mouse.up();W(600);pg.click('[data-sel=ask]');W(500);pg.fill('.aip textarea','Bu ne?');pg.keyboard.press('Enter');W(600);idle();t(any(c['type']=='image' for c in last()['messages'][-1]['content']),'drawn area sent as image');t('<material' in json.dumps(last()['messages'][-1]),'and as text');pg.click('button[aria-label="Metin seç"]');pg.keyboard.press('Control+j')
+a.nav('#/read/'+D,700);a.pt('Alan seç ve sor');W(200);r=pg.query_selector('.pgv').bounding_box();pg.mouse.move(r['x']+80,r['y']+200);pg.mouse.down();pg.mouse.move(r['x']+500,r['y']+330,steps=6);pg.mouse.up();W(600);pg.click('[data-sel=ask]');W(500);pg.fill('.cmp textarea','Bu ne?');pg.keyboard.press('Enter');W(600);idle();t(any(c['type']=='image' for c in last()['messages'][-1]['content']),'drawn area sent as image');t('<material' in json.dumps(last()['messages'][-1]),'and as text');t(pg.query_selector('[data-id=drawdone]') is None,'drawing ends after asking')
 # ---- tests, local
 def start(types,n=6,ai=False,**k):
-    a.nav('#/test/'+k.get('doc',D),500);pg.click('[data-mode=%s]'%k.get('mode','practice'));W(120)
+    a.nav('#/test/'+k.get('doc',D)+'?t=more',500);pg.click('[data-mode=%s]'%k.get('mode','practice'));W(120)
     s=pg.query_selector('button[aria-label="AI ile soru yaz"]');
     if (s.get_attribute('aria-checked')=='true')!=ai: s.click();W(120)
     for b in [x.get_attribute('data-qt') for x in pg.query_selector_all('[data-qt].on')]: pg.click(f'[data-qt={b}]')
@@ -52,7 +52,7 @@ for i in range(8):
     else: pg.fill('[data-ans-in]',d['ans'] if right else 'yanlış 99999');pg.click('[data-id=answer]')
     pg.wait_for_selector('[data-verdict]',timeout=8000);v=pg.query_selector('[data-verdict]').get_attribute('data-verdict');t((v=='1')==right,f'mark {q["type"]} {d["ans"]} right={right}')
     if i==1: a.shot('r_wrong');W(1300);t(pg.query_selector('[data-verdict]') is not None,'waits for Next after a wrong answer')
-    t(d['src']['p']>0 and pg.query_selector('.orig .cit') is not None,'question has its page');pg.click('[data-id=next]');W(300)
+    t(d['src']['p']>0 and pg.query_selector('.src .cit') is not None,'question has its page');pg.click('[data-id=next]');W(300)
 W(400);sc=pg.query_selector('[data-score]');t(sc is not None and abs(float(sc.get_attribute('data-score'))-.5)<.01,'score '+str(sc and sc.get_attribute('data-score')));t(len(m.log())==n0,'local test makes no request');a.shot('r_result');t(len(seenT)>=3,'types '+str(seenT))
 qs=a.db('list','questions',{});t(len({q['atom'] for q in qs})==len(qs),'no passage asked twice')
 start(['table'],3,doc=TB);q=cur();pg.fill('[data-ans-in]',q['data']['ans']);pg.click('[data-id=answer]');pg.wait_for_selector('[data-verdict="1"]');t(pg.query_selector('table.t') is not None,'table shown with its question')
@@ -79,7 +79,7 @@ for grp in (ALL[:5],ALL[5:10],ALL[10:]):
         elif k in('gap','table'): pg.fill('[data-ans-in]',str(d['ans']));pg.click('[data-id=answer]')
         else: pg.fill('[data-ans-in]','Kendi cümlelerimle anlatıyorum: ana fikir budur.');pg.click('[data-id=answer]')
         pg.wait_for_selector('[data-verdict]',timeout=9000);got[k]=pg.query_selector('[data-verdict]').inner_text()
-        if k=='short': a.shot('r_open');pg.click('button:has-text("Nota itiraz et")');pg.fill('.dlg textarea','itiraz: nedeni yazdım');pg.click('.dlg [data-id=ok]');W(900);t('8 / 10' in pg.inner_text('.tool'),'contest the mark')
+        if k=='short': a.shot('r_open');pg.click('.src summary:has-text("Nasıl")');pg.click('button:has-text("Nota itiraz et")');pg.fill('.dlg textarea','itiraz: nedeni yazdım');pg.click('.dlg [data-id=ok]');W(900);t('8 / 10' in pg.inner_text('.tool'),'contest the mark')
         pg.click('[data-id=next]');W(250)
 t(set(got)>=set(ALL),'all question types '+str(set(ALL)-set(got)));t(all('Doğru' in got[k] for k in('mc','tf','gap','calc','match','order') if k in got),'closed types marked right '+str(got))
 m.ctl(badq=True);start(['mc'],6,ai=True,only='all');n=a.db('list','tests',{'order':'-created','limit':1})[0];Qs=a.db('list','questions',{'where':{'id__in':n['data']['qs']}});t(all(q['data']['ans'] in q['data']['opts'] for q in Qs),'questions without a valid answer are dropped');m.ctl(badq=False)
@@ -87,11 +87,11 @@ m.ctl(badq=True);start(['mc'],6,ai=True,only='all');n=a.db('list','tests',{'orde
 a.nav('#/settings',200);start(['mc'],3,ai=True,mode='exam',only='all');t(':' in pg.inner_text('.ph'),'timer');t(pg.query_selector('button:has-text("İpucu")') is None,'no hints in the exam');pg.click('[data-o="0"]');pg.click('[data-id=next]');W(300);t(pg.query_selector('[data-verdict]') is None,'no answers during the exam');pg.click('[data-id=finish]');W(200);pg.click('.dlg [data-id=ok]');pg.wait_for_selector('[data-score]')
 # modes
 for k in('socratic','oral','debate'):
-    a.nav('#/test/'+D,400);pg.click(f'[data-mode={k}]');pg.click('[data-id=start]');W(400);pg.click('[data-id=send]');W(500);idle();W(200);t(pg.query_selector('.msg.assistant') is not None,'mode '+k)
+    a.nav('#/test/'+D+'?t=more',400);pg.click(f'[data-mode={k}]');pg.click('[data-id=start]');W(400);pg.click('[data-id=send]');W(500);idle();W(200);t(pg.query_selector('.msg.assistant') is not None,'mode '+k)
 t('opposite' in json.dumps(last()) ,'debate prompt')
-a.nav('#/test/'+D,400);pg.click('[data-mode=teach]');pg.click('[data-id=start]');W(400);pg.fill('[data-ans-in]','Tahvil fiyatı ile faiz ters yönde hareket eder çünkü iskonto oranı artar.');pg.click('[data-id=answer]');W(1200);t('/ 10' in pg.inner_text('.tool'),'teach back');a.shot('r_teach')
+a.nav('#/test/'+D+'?t=more',400);pg.click('[data-mode=teach]');pg.click('[data-id=start]');W(400);pg.fill('[data-ans-in]','Tahvil fiyatı ile faiz ters yönde hareket eder çünkü iskonto oranı artar.');pg.click('[data-id=answer]');W(1200);t('/ 10' in pg.inner_text('.tool'),'teach back');a.shot('r_teach')
 # cards
-a.nav('#/test/'+D,400);pg.click('[data-mode=cards]');W(200);pg.click('button:has-text("Belgeden kart üret")');W(900);n=a.db('count','cards');t(n>3,'cards made '+str(n));a.nav('#/test/'+D+'?t=cards',600);pg.keyboard.press('Space');W(150);t(pg.query_selector('[data-back]') is not None,'flip');a.shot('r_card');pg.click('[data-id=g2]');W(200);c=[x for x in a.db('list','cards',{}) if x['reps']==1];t(len(c)==1 and c[0]['ivl']==1 and c[0]['due']>time.time()*1000,'schedule');a.nav('#/test/'+D+'?t=know',500);t('%' in pg.inner_text('.tool'),'knowledge');a.shot('r_know')
+a.nav('#/test/'+D+'?t=more',400);pg.click('[data-mode=cards]');W(200);pg.click('button:has-text("Belgeden kart üret")');W(900);n=a.db('count','cards');t(n>3,'cards made '+str(n));a.nav('#/test/'+D+'?t=cards',600);pg.keyboard.press('Space');W(150);t(pg.query_selector('[data-back]') is not None,'flip');a.shot('r_card');pg.click('[data-id=g2]');W(200);c=[x for x in a.db('list','cards',{}) if x['reps']==1];t(len(c)==1 and c[0]['ivl']==1 and c[0]['due']>time.time()*1000,'schedule');a.nav('#/test/'+D+'?t=know',500);t('%' in pg.inner_text('.tool'),'knowledge');a.shot('r_know')
 # ---- notes
 a.nav('#/notes/'+D+'?new=1',600);pg.keyboard.type('Başlangıç ');pg.keyboard.press('/');W(250);t(pg.query_selector('.menu') is not None,'slash menu');pg.click('.menu button:has-text("Formül")');W(250);pg.fill('.dlg textarea','\\frac{a}{b}');pg.click('.dlg [data-id=ok]');W(400);t(pg.query_selector('.note .math .katex') is not None,'formula in note');pg.keyboard.type(' son ');pg.click('.ph button[aria-label="İşlemler"]') if 0 else None
 pg.click('button[aria-label="Tablo"]');W(200);pg.keyboard.type('x');pg.click('button[aria-label="Onay kutusu"]');W(1100);N=a.db('list','notes',{'order':'-updated'})[0];t('data-tex="\\frac{a}{b}"' in N['html'] and '<table' in N['html'] and 'katex' not in N['html'],'note stored clean '+N['html'][:200]);a.shot('r_note')
@@ -113,12 +113,13 @@ a.ev("([p,d])=>window.__shTest.anki(d,p)",[OUT+'/c.apkg',D]);z=zipfile.ZipFile(O
 # listen: no voices on this machine, so the message is what we can check
 # ---- layouts and second window
 a.nav('#/summary/'+D,700)
-for k in('tool','stack','side'): pg.click(f'[data-id=ly-{k}]');W(500);t(len(pg.query_selector_all('.ly'))==0 and pg.query_selector('.tool').is_visible(),'layout '+k);a.shot('r_ly_'+k)
+for k,v in(('tool',False),('side',True)): pg.click('[data-id=pages]');W(500);t(pg.is_visible('.pages')==v and pg.is_visible('.tool'),'layout '+k)
+a.ev("()=>bridge.call('set','layout','stack')");a.nav('#/summary/'+D,600);t(pg.query_selector('.body.stack') is not None,'layout stack');a.ev("()=>bridge.call('set','layout',null)");a.nav('#/summary/'+D,600)
 r=pg.query_selector('.div').bounding_box();pg.mouse.move(r['x']+2,r['y']+300);pg.mouse.down();pg.mouse.move(r['x']+160,r['y']+300,steps=5);pg.mouse.up();W(500);s1=a.db('get','settings','split')['v'];t(s1>55,'divider remembered '+str(s1))
-pg.click('[data-id=ly-window]');W(1800);pp=[p for c in a.b.contexts for p in c.pages if 'tool=1' in p.url];t(len(pp)==1,'second window')
+pg.click('[data-id=more]');pg.click('.menu button:has-text("Ayrı pencerede")');W(1800);pp=[p for c in a.b.contexts for p in c.pages if 'tool=1' in p.url];t(len(pp)==1,'second window')
 if pp:
-    q=pp[0];q.wait_for_selector('.res .cit');q.screenshot(path='tests/out/r_win2.png');cs=q.query_selector_all('.res .cit[data-p]');cs[-1].click();W(900);t(pg.query_selector('.pgv .hl.cite') is not None,'citation in the second window moves the pages');pg.click('[data-nav=arguments]');W(900);t('arguments' in q.evaluate('location.hash'),'menu drives the second window')
-pg.click('[data-id=ly-side]');W(700);t(len([p for c in a.b.contexts for p in c.pages if 'tool=1' in p.url])==0,'second window closes')
+    q=pp[0];q.wait_for_selector('.rd .cit');q.screenshot(path='tests/out/r_win2.png');cs=q.query_selector_all('.rd .cit[data-p]');cs[-1].click();W(900);t(pg.query_selector('.pgv .hl.cite') is not None,'citation in the second window moves the pages');pg.click('[data-id=more]');pg.click('.menu button:has-text("Argümanlar")');W(900);t('arguments' in q.evaluate('location.hash'),'menu drives the second window')
+pg.click('[data-id=more]');pg.click('.menu button:has-text("Tek pencereye")');W(700);t(len([p for c in a.b.contexts for p in c.pages if 'tool=1' in p.url])==0,'second window closes')
 # linked scrolling
 a.ev("()=>bridge.call('set','linkScroll',true)");a.nav('#/summary/'+D,700);pg.evaluate("()=>{const s=document.querySelector('.rs');s.scrollTop=s.scrollHeight}");W(900);v=pg.evaluate("()=>{const t=document.querySelector('.tool').getBoundingClientRect();const c=[...document.querySelectorAll('.tool .cit[data-p]')].find(x=>x.getBoundingClientRect().top>t.top);return c&&c.dataset.p}");t(v in('2','1'),'linked scroll '+str(v));a.ev("()=>bridge.call('set','linkScroll',null)")
 # ---- backup, restore
