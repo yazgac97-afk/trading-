@@ -1,13 +1,12 @@
 // Phone and tablet behaviour: drawer, back gesture, touch selection, pinch, background work. Only in the Android build.
-import { L, h, on, emit } from './lib.js'; import { get, put, docs } from './store.js'; import { A, ui, nav, back, side, toggleAI, render } from './app.js'; import { live, progText } from './runs.js'; import { jobs } from './engine.js';
+import { L, h, on, emit } from './lib.js'; import { get, put, docs } from './store.js'; import { A, ui, nav, back, side, render } from './app.js'; import { live, progText } from './runs.js'; import { jobs } from './engine.js';
 const N = window.Native; document.documentElement.classList.add('and'); const cls = () => document.documentElement.classList.toggle('fon', innerWidth < 600); cls(); addEventListener('resize', cls);
 /* back gesture: close what is on top, then go back, then leave the app */
-export const drawer = v => { const o = v ?? !ui.root.classList.contains('dr-on'); ui.root.classList.toggle('dr-on', o); document.querySelector('.veil')?.remove(); if (o) ui.root.append(h('div.veil', { onclick: () => drawer(false) })); };
 window.__back = () => {
   const top = s => [...document.querySelectorAll('#layer ' + s)].pop(); const esc = () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); return true; };
-  if (ui.root?.classList.contains('dr-on')) { drawer(false); return true; } if (top('.menu')) { top('.menu').remove(); return true; } if (top('.selm')) { getSelection().removeAllRanges(); top('.selm').remove(); return true; }
+  if (top('.menu')) { top('.menu').remove(); return true; } if (top('.selm')) { getSelection().removeAllRanges(); top('.selm').remove(); return true; }
   if (top('.scr')) return esc(); if (top('.pre')) { top('.pre').remove(); return true; } const R = A.reader, vis = R && !ui.pages.classList.contains('hide'); if (vis && R.findBox) { R.closeFind(); return true; } if (vis && R.draw) { R.setDraw(R.draw); return true; }
-  if (get('aiOpen') && innerWidth <= 760 && A.route.name !== 'ask') { toggleAI(false); return true; } if (vis && R.leftMode && innerWidth < 600) { R.side(R.leftMode); return true; }
+  if (vis && R.leftMode && innerWidth < 600) { R.side(R.leftMode); return true; }
   if ((history.state?.k ?? 0) > 0) { back(); return true; } if (A.route.name !== 'home') { nav('home', {}, { replace: true }); return true; } return false;
 };
 /* selection: the same menu as on the desktop, opened when the handles come to rest */
@@ -20,7 +19,7 @@ addEventListener('touchmove', e => { if (p && e.touches.length === 2) { e.preven
 const endPinch = () => { const R = A.reader, q = p; p = null; R.inner.style.transform = ''; if (Math.abs(q.f - 1) < 0.03) return; const k0 = R.k; R.zoom(q.f); const f = R.k / k0; R.sc.scrollLeft = (q.l + q.mx) * f - q.mx; R.sc.scrollTop = (q.t + q.my) * f - q.my; };
 addEventListener('touchend', e => { if (p && e.touches.length < 2) endPinch(); else if (sw && !e.touches.length) { const R = A.reader, c = e.changedTouches[0], dx = c.clientX - sw.x, dy = c.clientY - sw.y; if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy) && Math.abs(R.sc.scrollLeft - sw.l) < 5 && getSelection().isCollapsed) R.step(dx < 0 ? 1 : -1); sw = null; } }, { passive: true }); addEventListener('touchcancel', () => { if (p) endPinch(); sw = null; }, { passive: true });
 /* long work keeps going with the screen off: Android shows a notification meanwhile */
-let last = ''; const work = () => { let s = '', v = -1; if (live.busy) { s = progText() || L('Parçalanıyor', 'Shredding'); if (live.p?.of) v = Math.round((live.p.n || 0) / live.p.of * 100); } else { const j = [...jobs.values()].find(x => x.st === 'run' || x.st === 'build'); if (j) { s = L('İnceleniyor: ', 'Analysing: ') + (docs.get(j.id)?.title || ''); if (j.of) v = Math.round(j.n / j.of * 100); } } const k = s + v; if (k !== last) { last = k; N.busy(s, v); } }; let wt = 0; const wk = () => { if (!wt) wt = setTimeout(() => { wt = 0; work(); }, 700); }; on('job', wk); on('foot', wk); on('run:idle', wk);
+let last = ''; const work = () => { let s = '', v = -1; if (live.busy) { s = progText() || L('Belge çözümleniyor', 'Analysing the document'); if (live.p?.of) v = Math.round((live.p.n || 0) / live.p.of * 100); } else { const j = [...jobs.values()].find(x => x.st === 'run' || x.st === 'build'); if (j) { s = L('İnceleniyor: ', 'Analysing: ') + (docs.get(j.id)?.title || ''); if (j.of) v = Math.round(j.n / j.of * 100); } } const k = s + v; if (k !== last) { last = k; N.busy(s, v); } }; let wt = 0; const wk = () => { if (!wt) wt = setTimeout(() => { wt = 0; work(); }, 700); }; on('job', wk); on('foot', wk); on('run:idle', wk);
 /* text fields keep Android's own cut, copy and paste */
 const fld = e => N.editing(!!e?.matches?.('input,textarea,[contenteditable],[contenteditable] *')); addEventListener('focusin', e => fld(e.target)); addEventListener('focusout', () => fld(null));
 void put; void side; void render;
