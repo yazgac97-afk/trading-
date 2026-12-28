@@ -17,12 +17,14 @@ a.nav('#/shred/'+D);pg.click('[data-id=go]');pg.wait_for_timeout(300);t(len(a.re
 a.nav('#/settings?g=ai');t('Android' in pg.inner_text('.tool') and 'Windows' not in pg.inner_text('.tool'),'wording');pg.fill('input[type=password]',KEY);pg.click('.tool .btn.pri');pg.wait_for_timeout(600);t(a.call('boot')['key']==True,'key saved');t(KEY not in pg.content() and not a.ev("k=>Object.values(localStorage).join().includes(k)",KEY),'key not in page')
 pg.click('text=Bağlantıyı dene');pg.wait_for_timeout(800);t('model kullanılabilir' in pg.inner_text('#layer'),'connection test')
 # summary run
-a.req('/ctl',{'slow':250});a.nav('#/shred/'+D);pg.click('[data-id=go]');pg.wait_for_timeout(300);pg.query_selector('.dlg [data-id=ok]') and pg.click('.dlg [data-id=ok]');r=fin();a.req('/ctl',{'slow':0});t(r['status']=='done','run '+r['status']);t(len(res(D,'summary'))==1,'summary stored');a.nav('#/summary/'+D,900);a.shot('q1')
+a.req('/ctl',{'slow':250});a.nav('#/summary/'+D);pg.click('[data-id=go]');pg.wait_for_timeout(300);pg.query_selector('.dlg [data-id=ok]') and pg.click('.dlg [data-id=ok]');r=fin();a.req('/ctl',{'slow':0});t(r['status']=='done','run '+r['status']);t(len(res(D,'summary'))==1 and len(res(D,'ideas'))==1,'summary and ideas stored');a.nav('#/summary/'+D,900);a.shot('q1')
 pg.wait_for_timeout(1000);b=a.state()['busy'];t(any('zet' in x[0] for x in b) and b[-1][0]=='','notice during AI run '+str(b[-4:]))
 # citation, flip, back gesture
-a.ev("()=>bridge.call('set','layout','tool')");a.nav('#/summary/'+D,700);pg.tap('.cit >> nth=2');pg.wait_for_timeout(900);t('#/read/' in pg.url and pg.query_selector('.hl.cite') is not None,'citation opens the page');a.shot('q2');pg.tap('[data-id=flip]');pg.wait_for_timeout(500);t('#/summary/' in pg.url,'flip back');t(a.ev('()=>__back()')==True,'back 1');pg.wait_for_timeout(500);t('#/read/' in pg.url,'back goes one step');a.ev("()=>bridge.call('set','layout',null)")
-pg.tap('.top .btn >> nth=0');pg.wait_for_timeout(300);t(pg.query_selector('.dr-on') is not None,'menu button opens');pg.tap('.side [data-nav=tables]');pg.wait_for_timeout(500);t('#/tables' in pg.url and not pg.query_selector('.dr-on'),'menu navigates')
-pg.tap('[data-id=pal]');pg.wait_for_timeout(300);t(pg.query_selector('.pal') is not None,'search opens');t(a.ev('()=>__back()') and not pg.query_selector('.pal'),'back closes the dialog')
+a.ev("()=>bridge.call('set','layout','tool')");a.nav('#/summary/'+D,700);pg.tap('.pgs .cit >> nth=2');pg.wait_for_timeout(900);t('#/read/' in pg.url and pg.query_selector('.hl.cite') is not None,'citation opens the page');a.shot('q2');pg.tap('[data-tab-to=summary]');pg.wait_for_timeout(500);t('#/summary/' in pg.url,'flip back');t(a.ev('()=>__back()')==True,'back 1');pg.wait_for_timeout(500);t('#/read/' in pg.url,'back goes one step');a.ev("()=>bridge.call('set','layout',null)")
+pg.tap('[data-id=more]');pg.wait_for_timeout(300);t(pg.query_selector('.menu') is not None,'more menu opens');pg.tap('.menu button:has-text("Tablolar")');pg.wait_for_timeout(500);t('#/tables' in pg.url,'menu navigates')
+pg.tap('[data-id=more]');pg.tap('.menu button:has-text("Uygulamada ara")');pg.wait_for_timeout(300);t(pg.query_selector('.pal') is not None,'search opens');t(a.ev('()=>__back()') and not pg.query_selector('.pal'),'back closes the dialog')
+for k in('summary','test','ask','read'): pg.tap(f'[data-tab-to={k}]');pg.wait_for_timeout(500);t(f'#/{k}/' in pg.url,'tab '+k);a.shot('q_'+k)
+pg.tap('[data-id=home]');pg.wait_for_timeout(500);t('#/home' in pg.url,'home');a.shot('q_home')
 # selection by touch
 a.nav('#/read/'+D,1300);a.ev("()=>{const s=[...document.querySelectorAll('.textLayer span')].filter(e=>e.textContent.length>30)[1];const r=document.createRange();r.selectNodeContents(s);getSelection().removeAllRanges();getSelection().addRange(r)}");pg.wait_for_timeout(700);t(pg.query_selector('.selm') is not None,'selection menu');a.shot('q3');pg.tap('.selm [data-hl=g]');pg.wait_for_timeout(500);t(len(a.db('list','marks',{'where':{'doc':D}}))==1,'highlight');
 # pinch
@@ -31,7 +33,7 @@ for d in range(45,100,5): tp('touchMove',d);pg.wait_for_timeout(15)
 tp('touchEnd',0);pg.wait_for_timeout(700);k1=a.ev("()=>document.querySelector('.pgv').offsetWidth");t(k1>k0*1.7,f'pinch {k0} {k1}');a.shot('q4')
 # rectangle and AI question
 a.nav('#/read/'+TB,1200);a.nav('#/ask/'+D,700);pg.fill('.cmp textarea','Durasyon nedir?');pg.tap('.cmp [data-id=send]');pg.wait_for_selector('.msg.assistant .cit',timeout=9000);t(True,'chat');a.shot('q5')
-pg.tap('[data-id=ai]') if '#/ask' not in pg.url else None;a.nav('#/numbers/'+TB,600);pg.tap('[data-id=ai]');pg.wait_for_timeout(600);a.shot('q6');t(a.ev("()=>document.querySelector('.aip').getBoundingClientRect().height<innerHeight*.75"),'AI panel leaves the page visible');k=a.ev('()=>__back()');pg.wait_for_timeout(300);t(k and a.ev("()=>document.querySelector('.aip').classList.contains('hide')"),'back closes AI')
+a.nav('#/test/'+D,600);pg.tap('.seg [data-v="10"]');pg.tap('[data-id=start]');pg.wait_for_selector('[data-q]',timeout=30000);pg.wait_for_timeout(300);a.shot('q6');t(a.ev('()=>__back()'),'back leaves the test');pg.wait_for_timeout(500);t(pg.query_selector('[data-id=resume]') is not None,'unfinished test can be continued')
 # speech, export, anki, print, clipboard
 a.nav('#/summary/'+D,700)
 for f in('docx','xlsx','md','html'): a.ev("f=>__shTest.report(f)",f)

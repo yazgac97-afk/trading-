@@ -5,8 +5,8 @@ src=open('tests/t_crawl.py').read();AUD=re.search(r'AUD=r"""([\s\S]*?)"""',src).
 d='/tmp/andl';shutil.rmtree(d,ignore_errors=True);os.makedirs(d+'/files');z=zipfile.ZipFile('tests/windows.shredder');open(d+'/mirror.db','wb').write(z.read('shredder.db'))
 for n in z.namelist():
     if n.startswith('files/'): open(d+'/'+n,'wb').write(z.read(n))
-t=T();a=And(d,port=8140,mock=8141,keep=True);pg=a.pg;D={x['name']:x['id'] for x in a.db('list','docs',{})};A,B=D['digital_tr.pdf'],D['tables.pdf'];a.call('set','navHide',None);a.call('set','layout',None)
-R=['#/home','#/library',f'#/shred/{A}',f'#/shred/{A}?v=res',f'#/read/{A}',f'#/summary/{A}',f'#/arguments/{A}',f'#/arguments/{A}?v=map',f'#/numbers/{B}?v=list',f'#/numbers/{B}?v=check',f'#/tables/{B}',f'#/tables/{B}?v=work',f'#/map/{A}',f'#/test/{A}',f'#/test/{A}?t=know',f'#/notes/{A}','#/notes',f'#/ask/{A}']+['#/settings?g='+g for g in('general','look','reading','shred','tools','ai','web','test','privacy','storage','about')]
+t=T();a=And(d,port=8140,mock=8141,keep=True);pg=a.pg;D={x['name']:x['id'] for x in a.db('list','docs',{})};A,B=D['digital_tr.pdf'],D['tables.pdf'];a.call('set','layout',None)
+R=['#/home','#/library',f'#/shred/{A}',f'#/shred/{A}?v=res',f'#/read/{A}',f'#/summary/{A}',f'#/arguments/{A}',f'#/arguments/{A}?v=map',f'#/numbers/{B}?v=list',f'#/numbers/{B}?v=check',f'#/tables/{B}',f'#/tables/{B}?v=work',f'#/map/{A}',f'#/test/{A}',f'#/test/{A}?t=more',f'#/test/{A}?t=know',f'#/notes/{A}','#/notes',f'#/ask/{A}']+['#/settings?g='+g for g in('basic','general','look','reading','shred','tools','ai','web','test','privacy','storage','about')]
 bad={};n=0;c=pg.context.new_cdp_session(pg)
 SZ=[(344,840,1),(384,900,1),(412,960,1),(412,960,1.25),(412,560,1),(900,412,1),(800,740,1),(860,960,1),(860,960,1.4),(960,860,1),(600,960,1)]
 for lang in('tr','en'):

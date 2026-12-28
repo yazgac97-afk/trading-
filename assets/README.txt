@@ -1,10 +1,10 @@
-﻿SHREDDER 1.0.3  (Windows 10 / 11, 64 bit)
+﻿SHREDDER 2.0.0  (Windows 10 / 11, 64 bit)
 
 TÜRKÇE
 1. Zip dosyasına sağ tıkla, "Extract All" seç. Uygulamayı zip'in içinden çalıştırma.
 2. Çıkan klasörde Shredder.exe dosyasını aç. Kurulum ve yönetici izni gerekmez.
 3. Windows mavi bir uyarı gösterirse: "More info", sonra "Run anyway". Uygulama imzalı değildir.
-4. AI için: Ayarlar > AI ve maliyet, Claude API anahtarını ekle. Anahtar olmadan okuma, arama,
+4. PDF ekle, Özetle düğmesine bas. AI anahtarı ilk seferde orada sorulur. Anahtar olmadan okuma, arama,
    tablolar, rakamlar ve notlar çalışır; hiçbir şey internete gönderilmez.
 Kütüphanen %APPDATA%\Shredder klasöründedir. Yeni sürüm aynı kütüphaneyi açar.
 
@@ -12,7 +12,7 @@ ENGLISH
 1. Right-click the zip and choose "Extract All". Do not run the app from inside the zip.
 2. Open Shredder.exe in the extracted folder. No installation or administrator rights needed.
 3. If Windows shows a blue warning: "More info", then "Run anyway". The app is not signed.
-4. For AI: Settings > AI and cost, add your Claude API key. Without a key, reading, search,
+4. Add a PDF and press Summarise. The AI key is asked for there, once. Without a key, reading, search,
    tables, numbers and notes work and nothing is sent to the internet.
 Your library is in %APPDATA%\Shredder. A new version opens the same library.
 
