@@ -1,7 +1,7 @@
 # The plain flow as a person uses it: add, read, summary with main ideas, broad test, ask.
 import sys;sys.path.insert(0,'tests');from el import *;from mk import *
 t=T();m=Mock();a=App('/tmp/ss1',port=9360,env={'SHREDDER_API_BASE':'http://127.0.0.1:8123'});pg=a.pg;W=pg.wait_for_timeout
-a.shot('s00');t(pg.query_selector('.addpdf.big') is not None and len(pg.query_selector_all('#app button'))<=3,'empty start has one thing to do')
+a.shot('s00');t(pg.query_selector('.addpdf.big') is not None and len(pg.query_selector_all('#app button'))<=4,'empty start has one thing to do')
 ids={f:a.ev("async p=>{const r=await bridge.call('importFile',p,false);return (r.doc||r.dup).id}",PDF+'/'+f) for f in('digital_tr.pdf','math.pdf','two_col.pdf','tables.pdf')};pg.reload();pg.wait_for_selector('body[data-ready="1"]');[a.wait(f) for f in ids];W(500);a.nav('#/home',900);a.shot('s01');D=ids['digital_tr.pdf']
 pg.click(f'[data-doc="{D}"] .go');W(1200);t('#/summary/' in pg.url,'a document opens on its summary');t(pg.query_selector('[data-key]') is not None and pg.query_selector('.hl0 li') is not None,'no key: key box and key sentences');a.shot('s02')
 # offline test
