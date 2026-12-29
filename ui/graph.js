@@ -1,6 +1,6 @@
 // One SVG graph for argument maps, concept maps, cause chains and number networks.
-import { h, L, ib } from './lib.js'; const NS = 'http://www.w3.org/2000/svg'; const s = (t, a = {}, ...c) => { const e = document.createElementNS(NS, t); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); e.append(...c); return e; };
-const wrapT = (t, n) => { const w = String(t).split(/\s+/), o = ['']; for (const x of w) { const c = o[o.length - 1]; if ((c + ' ' + x).trim().length <= n || !c) o[o.length - 1] = (c + ' ' + x).trim(); else if (o.length < 3) o.push(x); else { o[2] = o[2].replace(/…?$/, '…'); break; } } return o.map(l => l.length > n + 3 ? l.slice(0, n + 1) + '…' : l); };
+import { h, L, ib } from './lib.js'; import { texPlain } from '../core/text.js'; const NS = 'http://www.w3.org/2000/svg'; const s = (t, a = {}, ...c) => { const e = document.createElementNS(NS, t); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); e.append(...c); return e; };
+const wrapT = (t, n) => { const w = texPlain(t).split(/\s+/), o = ['']; for (const x of w) { const c = o[o.length - 1]; if ((c + ' ' + x).trim().length <= n || !c) o[o.length - 1] = (c + ' ' + x).trim(); else if (o.length < 3) o.push(x); else { o[2] = o[2].replace(/…?$/, '…'); break; } } return o.map(l => l.length > n + 3 ? l.slice(0, n + 1) + '…' : l); };
 export const KCOL = { supports: 'var(--grn)', attacks: 'var(--red)', 'depends on': 'var(--blu)', results: 'var(--acc)', sum: 'var(--blu)', growth: 'var(--grn)', diff: 'var(--grn)', share: 'var(--vio)', same: 'var(--mu)', conflict: 'var(--red)', '-': 'var(--red)', '+': 'var(--grn)' };
 /** nodes: [{id,t,c?,w?}], edges: [{a,b,t?,k?}], o: {mode:'layers'|'force', onpick(node), height} */
 export function graph(nodes, edges, o = {}) {

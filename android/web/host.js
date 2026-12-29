@@ -55,7 +55,7 @@ const H = {
   save: async (o, data) => { const t = await toTmp(data); return ask('saveAs', t, o.name, mimeOf(o.name)); },
   pdf: async (o, html) => { const t = await toTmp(html); N.print(t, o.name.replace(/\.pdf$/, '')); return null; },
   apkg: async (o, name, cards) => { const id = 'apkg' + ++seq; await raw('$apkg', [name, cards], id); return ask('saveAs', id, o.name, 'application/octet-stream'); },
-  reveal: f => N.openUri(String(f)), clip: o => { N.clip(o.text || '', o.html || '', o.png ? o.png.split(',')[1] : ''); return true; },
+  reveal: f => N.openUri(String(f)), paste: () => JSON.parse(N.paste()), clip: o => { N.clip(o.text || '', o.html || '', o.png ? o.png.split(',')[1] : ''); return true; },
   backup: async () => { const id = 'bk' + ++seq, r = await raw('$export', [], id), st = await db('stats'); return ask('backup', id, `Shredder backup ${new Date().toISOString().slice(0, 10)}.shredder`, JSON.stringify({ app: 'Shredder', version: info.version, at: Date.now(), stats: st, db: r.v }), r.size); },
   backupPick: async () => { const r = await ask('backupPick'); if (!r) return null; if (!r.manifest) throw new Error('NOT_BACKUP'); const m = JSON.parse(r.manifest); if (m.app !== 'Shredder') throw new Error('NOT_BACKUP'); if (m.db > set.__ver) throw new Error('NEWER_DB'); return { path: 'x', info: m }; },
   restore: async () => { await ask('restoreUnpack'); const c = await raw('$check', ['/tmp/restore.db']); if (!c.ok) throw new Error('BAD_BACKUP'); dirty = true; await mirror(true); await mw; if (!N.restoreKeep()) throw new Error('restore'); await raw('$replace', ['/tmp/restore.db']); N.restoreDone(); return true; },

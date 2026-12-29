@@ -85,3 +85,8 @@ table.t{border-collapse:collapse;width:100%;font-size:13px}table.t th,table.t td
 @media(max-width:699px){.out{flex-direction:column-reverse}.aip{flex:0 0 58%;border-top:2px solid var(--acc)}.aip+.air{display:none}.top .aib{padding:3px 9px;min-height:34px;margin:2px 0}}
 @media(max-width:699px) and (max-height:560px){.aif>.aip:not(.hide){flex:1 1 0}.aif>.aip:not(.hide)~.body{display:none}.out:not(.aif)>.aip{display:none}}
 @container tool (max-width:430px){.cmp [data-id=send],.cmp [data-id=stop]{font-size:0;gap:0;width:40px;padding:0;justify-content:center}}
+
+/* ---- ask inside an output, pictures in the message box ---- */
+.th{height:34px;max-width:90px;object-fit:cover;background:#fff;border-radius:3px}.tls{gap:2px}.tls .btn{color:var(--mu);font-size:12.5px;padding:3px 7px}.sim{align-self:flex-end;max-width:80%;max-height:190px;background:#fff;border-radius:5px;object-fit:contain}
+.ah{margin:10px 0 4px}.ahb{color:var(--acc);border-color:var(--ln2);background:none}.ah.on>.ahb{background:var(--sel)}.mini{margin-top:9px;border:1px solid var(--ln2);border-left:3px solid var(--acc);border-radius:7px;background:var(--bg2);overflow:hidden;font-weight:400}.mini .msgs{overflow:visible;flex:none;padding:11px 13px}.mini .msgs:empty{display:none}.mini .qk{padding:11px 11px 0;gap:6px}.mini .cmp{border-top:0;background:none}.mini .msg ul,.mini .msg ol{list-style:revert}.pkr{text-align:left;min-height:38px;cursor:pointer}
+.msg .bb .mth.d,.rd .mth.d,.ideas .mth.d{display:block;overflow-x:auto;overflow-y:hidden;padding:6px 0 8px;scrollbar-width:thin}

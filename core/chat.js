@@ -1,10 +1,10 @@
 // Chat answers: marked-up prose -> verified statements; context building with a size limit.
-import { chatSystem, material, findingsText } from './prompts.js'; import { Verifier } from './verify.js';
+import { chatSystem, material, findingsText } from './prompts.js'; import { Verifier } from './verify.js'; import { fixTex } from './text.js';
 const MK = /\s*\[(D|I|W|S)\s*:\s*([^\]]*)\]/g;
 export function parseAnswer(text) {
-  const out = []; let table = null; for (let line of String(text || '').replace(/\r/g, '').split('\n')) {
-    const tr = line.match(/^\s*\|(.+)\|\s*$/); if (tr) { if (/^[\s|:\-]+$/.test(tr[1])) continue; if (!table) out.push((table = { k: 'table', rows: [] })); table.rows.push(tr[1].split('|').map(c => seg(c.trim()))); continue; } table = null; if (!line.trim()) { out.push({ k: 'gap' }); continue; }
-    const h = line.match(/^#{1,4}\s+(.*)/), li = line.match(/^\s*(?:[-*•]|(\d+)[.)])\s+(.*)/); out.push(h ? { k: 'h', s: seg(h[1]) } : li ? { k: li[1] ? 'ol' : 'li', s: seg(li[2]) } : { k: 'p', s: seg(line) });
+  const out = []; let table = null; const src = fixTex(String(text || '').replace(/\r\n/g, '\n')).replace(/\$\$[\s\S]+?\$\$|\\\([\s\S]+?\\\)|\$(?!\s)(?:\\\$|[^$\n])+?\$/g, m => m.replace(/\|/g, '\u0001')); const back = l => l.map(x => ({ ...x, t: x.t.replace(/\u0001/g, '|') })); for (let line of src.split('\n')) {
+    const tr = line.match(/^\s*\|(.+)\|\s*$/); if (tr) { if (/^[\s|:\-]+$/.test(tr[1])) continue; if (!table) out.push((table = { k: 'table', rows: [] })); table.rows.push(tr[1].split('|').map(c => back(seg(c.trim())))); continue; } table = null; if (!line.trim()) { out.push({ k: 'gap' }); continue; }
+    const h = line.match(/^#{1,4}\s+(.*)/), li = line.match(/^\s*(?:[-*•]|(\d+)[.)])\s+(.*)/); out.push(h ? { k: 'h', s: back(seg(h[1])) } : li ? { k: li[1] ? 'ol' : 'li', s: back(seg(li[2])) } : { k: 'p', s: back(seg(line)) });
   } return out.filter((x, i) => x.k !== 'gap' || (i && out[i - 1].k !== 'gap'));
 }
 function seg(line) { const o = []; let i = 0; for (const m of line.matchAll(MK)) { const t = line.slice(i, m.index).trim(); i = m.index + m[0].length; const a = m[2].trim(); const s = { t, l: m[1], e: [] }; if (m[1] === 'D' || m[1] === 'I') s.e = (a.match(/(?:[A-J]-)?a\d+/g) || []); else if (m[1] === 'W') s.u = a; else s.c = /low|medium|high/.exec(a)?.[0] || 'low'; if (!t && o.length) { const p = o[o.length - 1]; if (p.l === s.l) p.e.push(...s.e); else if ('DI'.includes(p.l)) p.e.push(...s.e); if (s.u && !p.u) p.u = s.u; continue; } if (t) o.push(s); } const r = line.slice(i).replace(/\s*\[(?:D|I|W|S)?(?::[^\]]*)?$/, '').trim(); if (r && !/^[.,;:!?]$/.test(r)) o.push({ t: r, l: '', e: [] }); else if (r && o.length) o[o.length - 1].t += r; return o; }

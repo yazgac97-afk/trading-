@@ -111,3 +111,20 @@ export function sentences(text) {
   if (text.slice(st).trim()) out.push({ a: st, b: text.length });
   return out;
 }
+
+/** Repairs what models and JSON do to formulas: lost backslashes, line breaks inside a formula, bare environments, code fences. */
+export function fixTex(t) {
+  t = String(t ?? ''); if (!/[$\\\f\x08]/.test(t)) return t;
+  t = t.replace(/\f(?=[a-z])/g, '\\f').replace(/\x08(?=[a-z])/g, '\\b').replace(/```(?:latex|math|tex)\s*\n([\s\S]*?)```/g, (m, x) => '$$' + x.trim().replace(/^\$\$|\$\$$/g, '') + '$$');
+  t = t.replace(/\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?!\s)(?:\\\$|[^$\n])+?\$/g, m => m.replace(/\t(?=(?:imes|ext|heta|au|o|an|ilde|op|frac|riangle)(?![a-z])|ext)/g, '\\t').replace(/\r(?=(?:ho|ight|angle|m)(?![a-z]))/g, '\\r').replace(/\n(?=(?:eq|u|abla|e|ot|eg)(?![a-z]))/g, '\\n').replace(/\s*\n\s*/g, ' '));
+  if (/\\begin\{/.test(t)) { const P = t.split(/(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?!\s)(?:\\\$|[^$\n])+?\$)/); t = P.map((x, i) => i % 2 ? x : x.replace(/\\begin\{(equation|align|aligned|gather|cases|[bpvB]?matrix)(\*?)\}[\s\S]*?\\end\{\1\2\}/g, m => '$$' + m.replace(/\s*\n\s*/g, ' ') + '$$')).join(''); }
+  return t;
+}
+/** Numbered environments would print a meaningless (1) beside every line. */
+export const plainEnv = x => x.replace(/\\(begin|end)\{(align|gather|equation|alignat)\*?\}/g, (m, k, e) => `\\${k}{${e === 'gather' ? 'gathered' : 'aligned'}}`);
+/** While an answer is still being written, a formula that is not closed yet is held back. */
+export function holdTex(t) { if ((t.match(/\$\$/g) || []).length % 2) return t.slice(0, t.lastIndexOf('$$')); const g = t.lastIndexOf('\\begin{'); if (g >= 0 && !/\\end\{[a-zA-Z*]+\}/.test(t.slice(g))) return t.slice(0, g); const e = t.match(/\\(?:b(?:e(?:g(?:i(?:n)?)?)?)?)?$/); if (e) t = t.slice(0, e.index); const o = t.lastIndexOf('\\['); if (o > t.lastIndexOf('\\]')) return t.slice(0, o); const l = t.slice(t.lastIndexOf('\n') + 1).replace(/\\\$/g, '  ').replace(/\$\$/g, '  '), n = (l.match(/\$/g) || []).length; if (n % 2 && /[\\^_={]/.test(l.slice(l.lastIndexOf('$')))) return t.slice(0, t.lastIndexOf('\n') + 1 + l.lastIndexOf('$')); return t; }
+
+const UNI = { alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', Delta: 'Δ', epsilon: 'ε', theta: 'θ', lambda: 'λ', mu: 'μ', nu: 'ν', pi: 'π', rho: 'ρ', sigma: 'σ', Sigma: 'Σ', tau: 'τ', phi: 'φ', Phi: 'Φ', omega: 'ω', Omega: 'Ω', sum: '∑', int: '∫', prod: '∏', sqrt: '√', times: '×', cdot: '·', le: '≤', leq: '≤', ge: '≥', geq: '≥', ne: '≠', neq: '≠', approx: '≈', to: '→', rightarrow: '→', infty: '∞', pm: '±', partial: '∂', ln: 'ln', log: 'log', exp: 'exp', max: 'max', min: 'min' };
+/** Formulas in places that can hold only plain characters (labels in the idea map, chat names). */
+export function texPlain(t) { t = fixTex(t); return t.replace(/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$(?!\s)((?:\\\$|[^$\n])+?)(?<!\s)\$(?!\d)/g, (m, a, b, c, d) => { let x = a || b || c || d; for (let i = 0; i < 4; i++) x = x.replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, (q, u, v) => (/^[\w.]+$/.test(u) ? u : `(${u})`) + '/' + (/^[\w.]+$/.test(v) ? v : `(${v})`)).replace(/\\(?:text|mathrm|mathbf|operatorname)\{([^{}]*)\}/g, '$1'); return x.replace(/\\(left|right|,|;|!|quad)/g, '').replace(/\\([A-Za-z]+)/g, (q, n) => UNI[n] || n).replace(/[{}]/g, '').replace(/\\/g, ''); }); }
