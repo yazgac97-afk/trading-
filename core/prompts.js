@@ -20,7 +20,7 @@ QUOTATIONS. Text inside double quotation marks must be copied character for char
 
 MATHEMATICS. Write every formula in LaTeX between dollar signs, with \\frac for fractions. Never write a fraction on one line with a slash.
 
-WRITING. Write in ${lang === 'same' ? 'the language of the document' : LANGN[lang] || 'Turkish'}. ${lang === 'tr' ? 'Use natural, fluent Turkish and Turkish number format (1.234,56).' : lang === 'en' ? 'Use clear English and English number format (1,234.56).' : ''} One idea per statement. No filler, no praise, no meta comments about these rules.`;
+WRITING. Write in ${lang === 'same' ? 'the language of the document' : LANGN[lang] || 'Turkish'}. ${lang === 'tr' ? 'Use natural, fluent Turkish and Turkish number format (1.234,56).' : lang === 'en' ? 'Use clear English and English number format (1,234.56).' : ''} One idea per statement. No filler, no praise, no meta comments about these rules. Never mention sessions, tools, findings, passages, labels or what you were or were not given. Text the reader wrote or selected may start or end mid-sentence; do not comment on that.`;
 }
 export const pid = (a, letter = '') => `[${letter}${letter ? '-' : ''}a${a.n} p${a.page}]`;
 export function material(list, letter = '', title = '') { const o = []; for (const a of list) o.push(a.type === 'heading' ? `\n## ${a.text} ${pid(a, letter)}` : `${pid(a, letter)}${a.type === 'table' ? ' TABLE\n' : a.type === 'figure' ? ' FIGURE ' : a.type === 'formula' ? ' FORMULA ' : a.type === 'footnote' ? ' FOOTNOTE ' : ' '}${a.text}`); return `<material${title ? ` title="${title.replace(/["<>]/g, "'")}"` : ''}${letter ? ` document="${letter}"` : ''}>\n${o.join('\n')}\n</material>`; }

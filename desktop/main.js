@@ -1,4 +1,5 @@
 const { app, BrowserWindow, ipcMain, protocol, dialog, safeStorage, shell, session, net, Menu, clipboard, ClipboardItem, screen } = require('electron');
+app.commandLine.appendSwitch('enable-unsafe-swiftshader'); // 3D pictures also on computers without a usable graphics card; only the app's own drawing code runs there
 const { Worker } = require('node:worker_threads'); const fs = require('node:fs'), fsp = fs.promises, path = require('node:path'), crypto = require('node:crypto'); const { Readable } = require('node:stream');
 const makeAI = require('./ai.js');
 const T0 = Date.now(), ROOT = path.join(__dirname, '..'), TEST = !!process.env.SHREDDER_TEST;
@@ -44,7 +45,7 @@ if (!app.requestSingleInstanceLock()) { app.quit(); } else {
     w.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://shredder/')) { e.preventDefault(); if (/^https?:\/\//.test(url) && !set.offline) shell.openExternal(url); } });
     w.webContents.on('will-attach-webview', e => e.preventDefault());
   }
-  const bg = () => ({ 'tt-black': '#000000', 'tt-bluegrid': '#0d1522', 'tt-slate': '#1b1f24' })[set.theme] || '#101215';
+  const bg = () => ({ 'tt-black': '#000000', 'tt-bluegrid': '#0d1522', 'tt-slate': '#1b1f24', forest: '#0f1613', white: '#f5f6f8', paper: '#f4eee1', silver: '#e0e3e8' })[set.theme] || '#101215';
   const pref = () => ({ preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false, spellcheck: false, backgroundThrottling: false, v8CacheOptions: 'bypassHeatCheck' });
   async function createWindow() {
     let s = {}; try { s = JSON.parse(fs.readFileSync(WINF, 'utf8')); } catch { /* first start */ } const wa = screen.getPrimaryDisplay().workAreaSize; const vis = s.x != null && screen.getAllDisplays().some(d => s.x >= d.bounds.x - 50 && s.y >= d.bounds.y - 50 && s.x < d.bounds.x + d.bounds.width - 100 && s.y < d.bounds.y + d.bounds.height - 100);

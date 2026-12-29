@@ -1,8 +1,13 @@
-Shredder 2.2.0, Android sürümü.
+Shredder 2.3.0, Android sürümü.
 
-**Kurulum:** Telefonda `Shredder-2.2.0.apk` dosyasını indir ve aç. İlk kurulumda Android "bilinmeyen kaynaklara izin ver" diye sorar. Sonraki sürümler bunun üzerine kurulur, kütüphanen ve ayarların kalır.
+**Kurulum:** Telefonda `Shredder-2.3.0.apk` dosyasını indir ve aç. İlk kurulumda Android "bilinmeyen kaynaklara izin ver" diye sorar. Sonraki sürümler bunun üzerine kurulur, kütüphanen ve ayarların kalır.
 
-**2.2.0 ile gelen:** Özetin girişinde, her ana fikirde, her bölümde, analizlerde ve test açıklamalarında "AI'a sor" düğmesi; cevap tam orada açılır. AI kutusunda Bölge seç, Foto, Kamera ve Yapıştır düğmeleri. Çok satırlı denklemler, matrisler ve tablo içindeki formüller düzgün çizilir; formüllü metin kopyalanınca formül bozulmaz.
+**2.3.0 ile gelen:**
+- **Görsel** sekmesi: belgenin en önemli yerini, bir ana fikri, bir bölümü ya da seçtiğin yeri 3 veya 2 boyutlu sahneye çevirir ve adım adım, istersen sesli anlatır.
+- **Notlar** sekmesi: vurguladığın her yer bölümü, sayfası ve konusuyla buraya düşer. Ekleme, düzenleme, silme, gruplama ve Word/PDF olarak kaydetme var.
+- 8 tema, vurgu rengi ve "sistemle aynı" seçeneği (Diğer > Görünüm ve tema). Telefonda sekmeler altta.
+- Özetin, ana fikirlerin, bölümlerin ve test açıklamalarının içinde "AI'a sor". AI kutusunda Bölge seç, Foto, Kamera, Yapıştır.
+- "İnternetten kontrol et" deyince gerçekten arar. Çok satırlı denklemler ve tablo içindeki formüller düzgün çizilir.
 
 **İlk adım:** PDF ekle düğmesine bas ya da herhangi bir uygulamadan bir PDF'i Shredder ile paylaş. Özetle düğmesine bas; Claude API anahtarın ilk seferde orada sorulur. Anahtar olmadan okuma, arama, tablolar, rakamlar ve notlar çalışır; hiçbir şey internete gönderilmez.
 

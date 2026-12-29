@@ -10,7 +10,7 @@ class App:
         disp=100+port%1000; s.x=subprocess.Popen(['Xvfb',f':{disp}','-screen','0',size],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(.6); e['DISPLAY']=f':{disp}'
         for k in list(e):
             if k.lower() in('https_proxy','http_proxy','all_proxy','no_proxy'): e.pop(k)
-        s.t0=time.time(); s.p=subprocess.Popen([exe or ROOT+'/node_modules/electron/dist/electron','--no-sandbox','--disable-gpu','--password-store=basic',f'--remote-debugging-port={port}']+([] if exe else [ROOT])+list(args),env=e,stdout=open(data+'/out.log','w'),stderr=subprocess.STDOUT,preexec_fn=os.setsid)
+        s.t0=time.time(); s.p=subprocess.Popen([exe or ROOT+'/node_modules/electron/dist/electron','--no-sandbox',*(['--use-angle=swiftshader'] if os.environ.get('GL') else ['--disable-gpu']),'--password-store=basic',f'--remote-debugging-port={port}']+([] if exe else [ROOT])+list(args),env=e,stdout=open(data+'/out.log','w'),stderr=subprocess.STDOUT,preexec_fn=os.setsid)
         s.pw=sync_playwright().start(); s.errs=[]
         import urllib.request
         for i in range(400):

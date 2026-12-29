@@ -160,7 +160,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void log(String m) { Log.i(TAG, scrub(m)); }
         @JavascriptInterface public void offline(boolean v) { offline = v; if (v) for (HttpURLConnection c : calls.values()) io.execute(c::disconnect); }
         @JavascriptInterface public void editing(boolean v) { edit = v; }
-        @JavascriptInterface public void look(String theme, String lang) { int bar = theme.equals("tt-black") ? 0xFF070707 : theme.equals("tt-bluegrid") ? 0xFF111C2C : theme.equals("tt-slate") ? 0xFF21262C : 0xFF15181C; ui.post(() -> { root.setBackgroundColor(bar); getWindow().setStatusBarColor(Color.TRANSPARENT); getWindow().setNavigationBarColor(Color.TRANSPARENT); }); }
+        @JavascriptInterface public void look(String theme, String lang) {
+            boolean auto = theme.equals("auto"), day = auto && (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) != android.content.res.Configuration.UI_MODE_NIGHT_YES; String k = auto ? (day ? "white" : "") : theme; boolean light = k.equals("white") || k.equals("paper") || k.equals("silver");
+            int bar = switch (k) { case "tt-black" -> 0xFF070707; case "tt-bluegrid" -> 0xFF111C2C; case "tt-slate" -> 0xFF21262C; case "forest" -> 0xFF141D19; case "white" -> 0xFFFFFFFF; case "paper" -> 0xFFFAF5EA; case "silver" -> 0xFFE6E9ED; default -> 0xFF15181C; };
+            ui.post(() -> { root.setBackgroundColor(bar); getWindow().setStatusBarColor(Color.TRANSPARENT); getWindow().setNavigationBarColor(Color.TRANSPARENT); WindowInsetsController w = getWindow().getInsetsController(); int m = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS; if (w != null) w.setSystemBarsAppearance(light ? m : 0, m); });
+        }
         @JavascriptInterface public long memory() { Debug.MemoryInfo m = new Debug.MemoryInfo(); Debug.getMemoryInfo(m); return m.getTotalPss() / 1024; }
         @JavascriptInterface public void busy(String s, int p) { ui.post(() -> work(s, p)); }
         @JavascriptInterface public String cfg(String v) throws IOException { File f = new File(getFilesDir(), "models.json"); if (!v.isEmpty()) try (OutputStream o = new FileOutputStream(f)) { o.write(v.getBytes(StandardCharsets.UTF_8)); } return f.isFile() ? new String(read(new FileInputStream(f)), StandardCharsets.UTF_8) : ""; }

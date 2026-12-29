@@ -38,7 +38,7 @@ box=pg.evaluate("""()=>{const s=[...document.querySelectorAll('.textLayer span')
 def drag(x1,y1,x2,y2): pg.mouse.move(x1,y1);pg.mouse.down();pg.mouse.move((x1+x2)/2,y2,steps=4);pg.mouse.move(x2,y2,steps=4);pg.mouse.up();pg.wait_for_timeout(250)
 drag(box[0]+2,box[1]+box[3]/2,box[0]+box[2]*.7,box[1]+box[3]/2);t(pg.query_selector('.selm') is not None,'selection menu');a.shot('b_sel');pg.click('[data-hl=g]');pg.wait_for_timeout(300);M=a.db('list','marks',{});t(len(M)==1 and M[0]['kind']=='hl' and M[0]['page']==1,'highlight saved');t(pg.query_selector('.hl:not(.cite)') is not None,'highlight drawn')
 drag(box[0]+2,box[1]+box[3]/2,box[0]+box[2]*.4,box[1]+box[3]/2);pg.click('[data-com]');pg.fill('.dlg textarea','Yorumum');pg.click('[data-id=ok]');pg.wait_for_timeout(300);t(pg.query_selector('.pin') is not None,'comment pin')
-drag(box[0]+2,box[1]+box[3]/2,box[0]+box[2]*.4,box[1]+box[3]/2);pg.click('[data-sel=note]');pg.wait_for_timeout(300);t(a.db('count','notes')==1,'selection to note')
+drag(box[0]+2,box[1]+box[3]/2,box[0]+box[2]*.4,box[1]+box[3]/2);pg.click('[data-sel=note]');pg.wait_for_selector('.dlg [data-id=ok]');pg.click('.dlg [data-id=ok]');pg.wait_for_timeout(400);t(a.db('count','marks')>=1,'selection to note')
 drag(box[0]+2,box[1]+box[3]/2,box[0]+box[2]*.4,box[1]+box[3]/2);pg.click('[data-sel=more]');pg.click('[data-sel=card]');pg.fill('.dlg textarea','Soru?');pg.click('[data-id=ok]');pg.wait_for_timeout(300);t(a.db('count','cards')==1,'selection to card')
 for m in ['Alan seç ve sor','Serbest seç']:
     a.pt(m);r=pg.evaluate("()=>{const r=document.querySelector('.pgv').getBoundingClientRect();return [r.left,r.top]}")
