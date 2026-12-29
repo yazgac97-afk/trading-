@@ -26,7 +26,7 @@ class App:
             if pp: break
             time.sleep(.05)
         s.pg=pp[0]; s.pg.on('pageerror',lambda x:s.errs.append('PAGEERR '+str(x)[:400])); s.pg.on('console',lambda m:s.errs.append('CONSOLE '+m.text[:400]) if m.type=='error' and not re.search('Estimating resolution|Image too small|Line cannot be rec',m.text) else None)
-        s.pg.set_default_timeout(6000); s.pg.wait_for_selector('body[data-ready="1"]',timeout=20000); s.ready=time.time()-s.t0
+        s.pg.set_default_timeout(6000); s.pg.wait_for_selector('body[data-ready="1"]',timeout=20000); s.ready=time.time()-s.t0; s.pg.evaluate("async()=>{const b=await bridge.call('boot');if(b.settings.aiOpen===undefined)await bridge.call('set','aiOpen',false)}")
     def ev(s,js,a=None): return s.pg.evaluate(js,a) if a is not None else s.pg.evaluate(js)
     def db(s,*a): return s.ev("a=>bridge.call('db',...a)",list(a))
     def imp(s,name,wait=True,t=120):

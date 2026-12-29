@@ -1,11 +1,11 @@
 // Phone and tablet behaviour: drawer, back gesture, touch selection, pinch, background work. Only in the Android build.
-import { L, h, on, emit } from './lib.js'; import { get, put, docs } from './store.js'; import { A, ui, nav, back, side, render } from './app.js'; import { live, progText } from './runs.js'; import { jobs } from './engine.js';
+import { L, h, on, emit } from './lib.js'; import { get, put, docs } from './store.js'; import { A, ui, nav, back, side, render, panelOn, setPanel } from './app.js'; import { live, progText } from './runs.js'; import { jobs } from './engine.js';
 const N = window.Native; document.documentElement.classList.add('and'); const cls = () => document.documentElement.classList.toggle('fon', innerWidth < 600); cls(); addEventListener('resize', cls);
 /* back gesture: close what is on top, then go back, then leave the app */
 window.__back = () => {
   const top = s => [...document.querySelectorAll('#layer ' + s)].pop(); const esc = () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); return true; };
   if (top('.menu')) { top('.menu').remove(); return true; } if (top('.selm')) { getSelection().removeAllRanges(); top('.selm').remove(); return true; }
-  if (top('.scr')) return esc(); if (top('.pre')) { top('.pre').remove(); return true; } const R = A.reader, vis = R && !ui.pages.classList.contains('hide'); if (vis && R.findBox) { R.closeFind(); return true; } if (vis && R.draw) { R.setDraw(R.draw); return true; }
+  if (top('.scr')) return esc(); if (innerWidth < 700 && panelOn()) { document.activeElement?.blur(); setPanel(false); return true; } if (top('.pre')) { top('.pre').remove(); return true; } const R = A.reader, vis = R && !ui.pages.classList.contains('hide'); if (vis && R.findBox) { R.closeFind(); return true; } if (vis && R.draw) { R.setDraw(R.draw); return true; }
   if (vis && R.leftMode && innerWidth < 600) { R.side(R.leftMode); return true; }
   if ((history.state?.k ?? 0) > 0) { back(); return true; } if (A.route.name !== 'home') { nav('home', {}, { replace: true }); return true; } return false;
 };
