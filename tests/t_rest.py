@@ -115,7 +115,7 @@ a.ev("([p,d])=>window.__shTest.anki(d,p)",[OUT+'/c.apkg',D]);z=zipfile.ZipFile(O
 a.nav('#/summary/'+D,700)
 for k,v in(('tool',False),('side',True)): pg.click('[data-id=pages]');W(500);t(pg.is_visible('.pages')==v and pg.is_visible('.tool'),'layout '+k)
 a.ev("()=>bridge.call('set','layout','stack')");a.nav('#/summary/'+D,600);t(pg.query_selector('.body.stack') is not None,'layout stack');a.ev("()=>bridge.call('set','layout',null)");a.nav('#/summary/'+D,600)
-r=pg.query_selector('.div').bounding_box();pg.mouse.move(r['x']+2,r['y']+300);pg.mouse.down();pg.mouse.move(r['x']+160,r['y']+300,steps=5);pg.mouse.up();W(500);s1=a.db('get','settings','split')['v'];t(s1>55,'divider remembered '+str(s1))
+r=pg.query_selector('.body>.div').bounding_box();pg.mouse.move(r['x']+2,r['y']+300);pg.mouse.down();pg.mouse.move(r['x']+160,r['y']+300,steps=5);pg.mouse.up();W(500);s1=a.db('get','settings','split')['v'];t(s1>55,'divider remembered '+str(s1))
 pg.click('[data-id=more]');pg.click('.menu button:has-text("Ayrı pencerede")');W(1800);pp=[p for c in a.b.contexts for p in c.pages if 'tool=1' in p.url];t(len(pp)==1,'second window')
 if pp:
     q=pp[0];q.wait_for_selector('.rd .cit');q.screenshot(path='tests/out/r_win2.png');cs=q.query_selector_all('.rd .cit[data-p]');cs[-1].click();W(900);t(pg.query_selector('.pgv .hl.cite') is not None,'citation in the second window moves the pages');pg.click('[data-id=more]');pg.click('.menu button:has-text("Argümanlar")');W(900);t('arguments' in q.evaluate('location.hash'),'menu drives the second window')
