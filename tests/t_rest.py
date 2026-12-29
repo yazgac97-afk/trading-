@@ -87,7 +87,7 @@ m.ctl(badq=True);start(['mc'],6,ai=True,only='all');n=a.db('list','tests',{'orde
 a.nav('#/settings',200);start(['mc'],3,ai=True,mode='exam',only='all');t(':' in pg.inner_text('.ph'),'timer');t(pg.query_selector('button:has-text("İpucu")') is None,'no hints in the exam');pg.click('[data-o="0"]');pg.click('[data-id=next]');W(300);t(pg.query_selector('[data-verdict]') is None,'no answers during the exam');pg.click('[data-id=finish]');W(200);pg.click('.dlg [data-id=ok]');pg.wait_for_selector('[data-score]')
 # modes
 for k in('socratic','oral','debate'):
-    a.nav('#/test/'+D+'?t=more',400);pg.click(f'[data-mode={k}]');pg.click('[data-id=start]');W(400);pg.click('[data-id=send]');W(500);idle();W(200);t(pg.query_selector('.msg.assistant') is not None,'mode '+k)
+    a.nav('#/test/'+D+'?t=more',400);pg.click(f'[data-mode={k}]');pg.click('[data-id=start]');W(400);pg.click('.tool [data-id=send]');W(500);idle();W(200);t(pg.query_selector('.tool .msg.assistant') is not None,'mode '+k)
 t('opposite' in json.dumps(last()) ,'debate prompt')
 a.nav('#/test/'+D+'?t=more',400);pg.click('[data-mode=teach]');pg.click('[data-id=start]');W(400);pg.fill('[data-ans-in]','Tahvil fiyatı ile faiz ters yönde hareket eder çünkü iskonto oranı artar.');pg.click('[data-id=answer]');W(1200);t('/ 10' in pg.inner_text('.tool'),'teach back');a.shot('r_teach')
 # cards
