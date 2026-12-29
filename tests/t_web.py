@@ -1,0 +1,16 @@
+# Asking for the internet: the search is written from what the reader sees, and the outcome is always told.
+import sys,base64;sys.path.insert(0,'tests');from el import *;from mk import *
+t=T();m=Mock();a=App('/tmp/sw',port=9375,env={'SHREDDER_API_BASE':'http://127.0.0.1:8123'});pg=a.pg;W=pg.wait_for_timeout;a.ev("k=>bridge.call('keySet',k)",KEY)
+D=a.ev("async p=>{const r=await bridge.call('importFile',p,false);return r.doc.id}",PDF+'/digital_tr.pdf');pg.reload();pg.wait_for_selector('body[data-ready="1"]');a.wait('digital_tr.pdf');a.nav('#/read/'+D,1200);pg.click('[data-id=ai]');W(400);P='.aip .cmp textarea'
+def idle():
+    q=0
+    for i in range(150):
+        W(100);q=0 if pg.query_selector('[data-id=stop]') else q+1
+        if q>=5: return
+from PIL import Image;Image.new('RGB',(300,200),(20,90,40)).save('/tmp/ph.png');u='data:image/png;base64,'+base64.b64encode(open('/tmp/ph.png','rb').read()).decode();a.ev("u=>bridge.call('clip',{png:u})",u);pg.click(P);pg.keyboard.press('Control+v');W(700)
+pg.fill(P,'internete baglan ve buradaki kavramlari tek te kaickla');pg.keyboard.press('Enter');W(500);idle();L=[x['body'] for x in m.log() if x['body']]
+q=[b for b in L if 'questions' in json.dumps(b.get('output_config',{}))][-1];c=q['messages'][0]['content'];t(any(x['type']=='image' for x in c) and 'Durasyon' in json.dumps(c,ensure_ascii=False),'the search is written from the open page and the picture');s=[b for b in L if b.get('tools')];t(len(s)==2 and 'Durasyon, ' not in json.dumps(s),'two searches, only the question goes out');f=L[-1];t('example.org/kaynak' in json.dumps(f['messages']) and 'searched the web' in json.dumps(f['messages']),'findings reach the answer');n=pg.inner_text('.aip .wnote');t('İnternette arandı, 1 kaynak' in n,'told '+n);pg.click('.aip .wnote summary');W(200);a.shot('web1');t('politika faizi' in pg.inner_text('.aip .wnote'),'shows what was searched')
+for mode,word in(('weboff','Settings > Capabilities'),('weberr','hata verdi'),('webidle','belgeye ve genel bilgiye')):
+    m.ctl(weboff=0,weberr=0,webidle=0);m.ctl(**{mode:1});pg.fill(P,'google da ara');pg.keyboard.press('Enter');W(500);idle();n=[x.inner_text() for x in pg.query_selector_all('.aip .wnote')][-1];t(word in n,f'{mode}: {n}');t(len(pg.query_selector_all('.aip .msg.assistant .bb'))>=1 and pg.query_selector_all('.aip .msg.assistant .bb')[-1].inner_text()!='','still answers')
+a.shot('web2');m.ctl(weboff=0,weberr=0,webidle=0);n0=len([1 for x in m.log() if x['body'] and x['body'].get('tools')]);pg.fill(P,'durasyon ne demek');pg.keyboard.press('Enter');W(400);idle();t(len([1 for x in m.log() if x['body'] and x['body'].get('tools')])==n0,'no search unless asked');pg.click('.aip [data-id=webon]');t(pg.get_attribute('.aip [data-id=webon]','aria-pressed')=='true','switch on');pg.fill(P,'durasyon ne demek');pg.keyboard.press('Enter');W(400);idle();t(len([1 for x in m.log() if x['body'] and x['body'].get('tools')])>n0,'searches while the switch is on')
+m.ctl(slow=400,chunks=20);pg.fill(P,'internetten bak');pg.keyboard.press('Enter');W(900);pg.click('.aip [data-id=stop]');W(1500);t(pg.query_selector('.aip [data-id=stop]') is None,'stop ends the search');t(not a.errs,str(a.errs[:3]));a.close();m.stop();t.end('web')

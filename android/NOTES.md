@@ -1,8 +1,10 @@
-Shredder 2.3.0, Android sürümü.
+Shredder 2.3.1, Android sürümü.
 
-**Kurulum:** Telefonda `Shredder-2.3.0.apk` dosyasını indir ve aç. İlk kurulumda Android "bilinmeyen kaynaklara izin ver" diye sorar. Sonraki sürümler bunun üzerine kurulur, kütüphanen ve ayarların kalır.
+**Kurulum:** Telefonda `Shredder-2.3.1.apk` dosyasını indir ve aç. İlk kurulumda Android "bilinmeyen kaynaklara izin ver" diye sorar. Sonraki sürümler bunun üzerine kurulur, kütüphanen ve ayarların kalır.
 
-**2.3.0 ile gelen:**
+**2.3.1:** "İnternete bağlan" dediğinde arama, baktığın sayfaya ve eklediğin resme göre yapılır; ne arandığı ve kaç kaynak bulunduğu cevabın üstünde yazar. AI kutusunda İnternet düğmesi.
+
+**2.3 ile gelen:**
 - **Görsel** sekmesi: belgenin en önemli yerini, bir ana fikri, bir bölümü ya da seçtiğin yeri 3 veya 2 boyutlu sahneye çevirir ve adım adım, istersen sesli anlatır.
 - **Notlar** sekmesi: vurguladığın her yer bölümü, sayfası ve konusuyla buraya düşer. Ekleme, düzenleme, silme, gruplama ve Word/PDF olarak kaydetme var.
 - 8 tema, vurgu rengi ve "sistemle aynı" seçeneği (Diğer > Görünüm ve tema). Telefonda sekmeler altta.
