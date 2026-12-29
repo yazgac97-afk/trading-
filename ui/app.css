@@ -136,3 +136,4 @@ table.t{border-collapse:collapse;width:100%;font-size:13px}table.t th,table.t td
 @container tool (max-width:560px){.vplay{padding:12px 13px}.clip{padding:11px 12px}}
 .ideas .ahs{margin-top:10px}.ideas .ahs+.ah{margin-top:6px}
 .v2 .tk[style]{paint-order:stroke;stroke:var(--bg2);stroke-width:4px;stroke-linejoin:round}
+@media(max-width:699px){.indoc .toasts,.fon .toasts{bottom:calc(var(--tb,0px) + 74px)}}
