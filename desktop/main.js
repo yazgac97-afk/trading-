@@ -1,7 +1,7 @@
-const { app, BrowserWindow, ipcMain, protocol, dialog, safeStorage, shell, session, net, Menu, clipboard, ClipboardItem, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, dialog, safeStorage, shell, session, net, Menu, clipboard, ClipboardItem, screen, Tray, Notification, powerSaveBlocker, powerMonitor } = require('electron');
 app.commandLine.appendSwitch('enable-unsafe-swiftshader'); // 3D pictures also on computers without a usable graphics card; only the app's own drawing code runs there
 const { Worker } = require('node:worker_threads'); const fs = require('node:fs'), fsp = fs.promises, path = require('node:path'), crypto = require('node:crypto'); const { Readable } = require('node:stream');
-const makeAI = require('./ai.js');
+const makeAI = require('./ai.js'), makeBbg = require('./bbg.js'), makeMail = require('./mail.js'), makeAlarm = require('./alarm.js');
 const T0 = Date.now(), ROOT = path.join(__dirname, '..'), TEST = !!process.env.SHREDDER_TEST;
 if (process.env.SHREDDER_DATA) app.setPath('userData', process.env.SHREDDER_DATA);
 const DATA = path.join(app.getPath('userData'), 'library'), FILES = path.join(DATA, 'files'), KEYF = path.join(app.getPath('userData'), 'key.bin'), CFGF = path.join(app.getPath('userData'), 'models.json'), WINF = path.join(app.getPath('userData'), 'window.json');
@@ -10,7 +10,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: t
 if (!app.requestSingleInstanceLock()) { app.quit(); } else {
   let win = null, tool = null, dbw, set = {}, blocked = 0; const pend = new Map(); let seq = 0; const openQ = [];
   const pdfArgs = a => a.slice(1).filter(x => /\.pdf$/i.test(x) && fs.existsSync(x)).map(x => path.resolve(x));
-  app.on('second-instance', (e, argv, cwd) => { const f = argv.slice(1).filter(x => /\.pdf$/i.test(x)).map(x => path.resolve(cwd, x)).filter(x => fs.existsSync(x)); if (win) { if (win.isMinimized()) win.restore(); win.focus(); if (f.length) win.webContents.send('open-files', f); } });
+  app.on('second-instance', (e, argv, cwd) => { const f = argv.slice(1).filter(x => /\.pdf$/i.test(x)).map(x => path.resolve(cwd, x)).filter(x => fs.existsSync(x)); if (win) { if (win.isMinimized()) win.restore(); win.focus(); if (f.length) win.webContents.send('open-files', f); } else if (alarm) { openQ.push(...f); createWindow(); } });
   openQ.push(...pdfArgs(process.argv));
 
   /* ---- database thread ---- */
@@ -20,7 +20,7 @@ if (!app.requestSingleInstanceLock()) { app.quit(); } else {
   /* ---- key: encrypted by the operating system ---- */
   let key = null, secure = false; const loadKey = async () => { try { secure = await safeStorage.isAsyncEncryptionAvailable(); if (secure && fs.existsSync(KEYF)) { const d = await safeStorage.decryptStringAsync(fs.readFileSync(KEYF)); key = d.result; if (d.shouldReEncrypt) fs.writeFileSync(KEYF, await safeStorage.encryptStringAsync(key)); } } catch { key = null; } };
   const bundled = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'models.json'), 'utf8')); let cfg; const loadCfg = () => { const b = bundled(); try { if (!fs.existsSync(CFGF)) fs.writeFileSync(CFGF, JSON.stringify(b, null, 2)); const u = JSON.parse(fs.readFileSync(CFGF, 'utf8')); cfg = { ...b, ...u, tiers: { ...b.tiers, ...u.tiers }, prices: u.prices || b.prices }; } catch (e) { cfg = { ...b, error: e.message }; } return cfg; };
-  let ai;
+  let ai, alarm, mail, tray = null, leaving = false, block = null, told = false; const HIDDEN = process.argv.includes('--hidden');
 
   /* ---- files ---- */
   const okId = id => { if (!/^[\w-]{6,64}$/.test(id)) throw new Error('bad id'); return id; };
@@ -52,16 +52,24 @@ if (!app.requestSingleInstanceLock()) { app.quit(); } else {
     win = new BrowserWindow({ width: Math.min(s.width || 1440, wa.width), height: Math.min(s.height || 900, wa.height), ...(vis ? { x: s.x, y: s.y } : {}), minWidth: 720, minHeight: 520, show: false, backgroundColor: bg(), autoHideMenuBar: true, title: 'Shredder', icon: path.join(ROOT, process.platform === 'win32' ? 'icon.ico' : 'icon.png'), webPreferences: pref() });
     Menu.setApplicationMenu(null); lock(win); if (s.max) win.maximize(); win.once('ready-to-show', () => win.show());
     const save = () => { if (win && !win.isDestroyed()) { const b = win.getNormalBounds(); try { fs.writeFileSync(WINF, JSON.stringify({ ...b, max: win.isMaximized() })); } catch { /* read-only disk */ } } };
-    win.on('close', save); win.on('closed', () => { win = null; if (tool && !tool.isDestroyed()) tool.close(); });
+    win.on('close', save); win.on('closed', () => { win = null; if (!leaving && alarm?.active() && !told) { told = true; say(tr('Shredder arka planda bekliyor', 'Shredder is waiting in the background'), tr('Alarmların çalışsın diye kapanmadı. Tamamen kapatmak için saatin yanındaki simgeye sağ tıkla.', 'It stays on so that your alarms work. To quit, right-click its icon next to the clock.')); } if (tool && !tool.isDestroyed()) tool.close(); });
     win.webContents.on('render-process-gone', (e, d) => { log('renderer gone ' + d.reason); if (d.reason !== 'clean-exit' && win) win.reload(); });
     if (TEST) win.webContents.on('console-message', e => { if (e.level === 'error') log('console: ' + e.message); });
     await win.loadURL('app://shredder/index.html');
   }
   const LOGF = path.join(app.getPath('userData'), 'shredder.log'); const log = m => { try { if (fs.existsSync(LOGF) && fs.statSync(LOGF).size > 1e6) fs.renameSync(LOGF, LOGF + '.old'); fs.appendFileSync(LOGF, new Date().toISOString() + ' ' + (ai ? ai.scrub(m) : m) + '\n'); } catch { /* ignore */ } };
 
+  /* ---- data alarms: icon next to the clock, notices, staying awake ---- */
+  const tr = (a, b) => (set.lang === 'en' ? b : a); const show = to => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); if (to) win.webContents.send('nav', to); } else { if (to) goTo = to; createWindow(); } }; let goTo = '';
+  const say = (title, body) => { log('notice ' + title); if (TEST) return; if (process.platform === 'win32' && tray) tray.displayBalloon({ iconType: 'custom', icon: path.join(ROOT, 'icon.png'), title: String(title).slice(0, 60), content: String(body || ' ').slice(0, 240) }); else if (Notification.isSupported()) new Notification({ title, body }).show(); };
+  const drawTray = () => { if (!alarm) return; const n = alarm.active(); if (!n) { if (tray) { tray.destroy(); tray = null; } return; } if (!tray) { try { tray = new Tray(path.join(ROOT, process.platform === 'win32' ? 'icon.ico' : 'icon.png')); } catch (e) { log('tray ' + e.message); return; } tray.on('click', () => show()); tray.on('balloon-click', () => show('#/alarms')); } const x = alarm.next(); tray.setToolTip(('Shredder: ' + (x ? x.title + ', ' + new Date(x.at).toLocaleString(set.lang === 'en' ? 'en-GB' : 'tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : tr('mail bekliyor', 'a mail is waiting'))).slice(0, 120)); tray.setContextMenu(Menu.buildFromTemplate([{ label: tr('Shredder’ı aç', 'Open Shredder'), click: () => show() }, { label: tr('Veri alarmları', 'Data alarms') + ` (${n})`, click: () => show('#/alarms') }, { type: 'separator' }, { label: tr('Çık (alarmlar durur)', 'Quit (alarms stop)'), click: () => leave() }])); };
+  const awake = on => { if (on && block == null) block = powerSaveBlocker.start('prevent-app-suspension'); else if (!on && block != null) { powerSaveBlocker.stop(block); block = null; } };
+  const leave = async () => { if (leaving) return; leaving = true; alarm?.stop(); if (tray) { tray.destroy(); tray = null; } try { await Promise.race([db('close'), new Promise(r => setTimeout(r, 2500))]); } catch { /* closing */ } app.quit(); };
+  const login = v => { if (process.platform !== 'win32' || TEST) return !!set.alarmCfg?.login; const o = { path: process.execPath, args: ['--hidden'] }; if (v !== undefined) app.setLoginItemSettings({ openAtLogin: !!v, ...o }); return app.getLoginItemSettings(o).openAtLogin; };
+
   /* ---- bridge ---- */
   const H = {
-    boot: async () => { set = await db('settings'); return { settings: set, version: app.getVersion(), key: !!key, cfg, secure, files: openQ.splice(0), t0: T0, data: app.getPath('userData'), test: TEST }; },
+    boot: async () => { set = await db('settings'); const { alarms: _, ...pub } = set; void _; const go = goTo; goTo = ''; return { go, settings: pub, version: app.getVersion(), key: !!key, cfg, secure, files: openQ.splice(0), t0: T0, data: app.getPath('userData'), test: TEST }; },
     db: (m, ...a) => { if (!['put', 'putMany', 'patch', 'get', 'list', 'count', 'del', 'sum', 'saveEngine', 'saveNumbers', 'search', 'stats'].includes(m)) throw new Error('not allowed'); return db(m, ...a); },
     set: async (k, v) => { if (v === undefined || v === null) { delete set[k]; await db('del', 'settings', k); } else { set[k] = v; await db('put', 'settings', { k, v }); } if (k === 'offline' && v) ai.cancelAll(); for (const w of BrowserWindow.getAllWindows()) w.webContents.send('setting', { k, v: v ?? null }); return true; },
     keySet: async v => { v = String(v || '').trim(); if (!v) { key = null; fs.rmSync(KEYF, { force: true }); return { ok: true, has: false }; } if (!secure) return { ok: false, why: 'nosecure' }; fs.writeFileSync(KEYF, await safeStorage.encryptStringAsync(v)); key = v; return { ok: true, has: true }; },
@@ -89,6 +97,12 @@ if (!app.requestSingleInstanceLock()) { app.quit(); } else {
     openData: () => TEST || shell.openPath(app.getPath('userData')), relaunch: () => { app.relaunch(); app.exit(0); },
     info: async () => ({ mem: app.getAppMetrics().map(m => ({ t: m.type, mb: Math.round(m.memory.workingSetSize / 1024) })), stats: await db('stats') }),
   };
+  const CFG = c => { const g = v => String(v ?? '').trim().slice(0, 200); return { user: g(c.user), to: g(c.to), host: g(c.host).toLowerCase(), port: Math.min(65535, Math.max(1, +c.port || 465)), prov: g(c.prov), mail: c.mail !== false, nums: c.nums !== false, survey: !!c.survey, login: !!c.login }; };
+  Object.assign(H, {
+    alarms: () => ({ ...alarm.list(), cfg: set.alarmCfg || null, login: login(), win: process.platform === 'win32' }), alarmPut: a => alarm.put(a), alarmDel: id => alarm.del(id), alarmClear: () => alarm.clearDone(), alarmCheck: id => alarm.check(id), alarmResend: id => alarm.resend(id), bbgTest: () => alarm.test(),
+    alarmFind: async items => { try { return { r: await alarm.find(items) }; } catch (e) { return { e: { code: e.code || 'error', message: alarm.list().why || e.message } }; } },
+    alarmCfg: async (c, pass) => { const v = CFG({ ...(set.alarmCfg || {}), ...c }); set.alarmCfg = v; await db('put', 'settings', { k: 'alarmCfg', v }); if (pass !== undefined && !(await mail.setPass(pass))) return { ok: false, why: 'nosecure' }; if (c.login !== undefined) login(v.login); alarm.tick(); return { ok: true, cfg: v }; }, mailTest: () => (set.offline ? { ok: false, code: 'offline' } : alarm.mailTest()),
+  });
   const SENDER = new Set(['zoom', 'full']);
   ipcMain.handle('b', async (e, m, ...a) => { if (!e.senderFrame || !e.senderFrame.url.startsWith('app://shredder/')) throw new Error('refused'); if (!Object.hasOwn(H, m)) throw new Error('unknown ' + m); try { return SENDER.has(m) ? await H[m](e, ...a) : await H[m](...a); } catch (x) { log(m + ': ' + x.message); throw new Error(x.message); } });
 
@@ -98,7 +112,9 @@ if (!app.requestSingleInstanceLock()) { app.quit(); } else {
         loadCfg(); await loadKey();
     ai = makeAI({ getKey: () => key, getCfg: () => cfg, db, settings: () => set, log, fetchFn: (u, o) => session.fromPartition('ai', { cache: false }).fetch(u, o), slow: TEST ? 0.02 : 1 });
     try { await startDb(); set = await db('settings'); } catch (e) { dialog.showErrorBox('Shredder', e.message === 'NEWER_DB' ? 'Bu kütüphane daha yeni bir Shredder sürümüyle açılmış. Lütfen yeni sürümü kullanın.\nThis library was opened by a newer version of Shredder. Please use the newer version.' : e.message); app.exit(1); return; }
-    await createWindow();
+    mail = makeMail({ file: path.join(app.getPath('userData'), 'mail.bin'), safeStorage, get: () => set.alarmCfg, test: TEST }); await mail.load();
+    alarm = makeAlarm({ bbg: makeBbg({ script: TEST && process.env.SHREDDER_BBG || path.join(ROOT, 'bbg.py'), log, fake: TEST && process.env.SHREDDER_BBG ? ['python3', []] : null }), mail, settings: () => set, read: async () => (await db('get', 'settings', 'alarms'))?.v, write: v => db('put', 'settings', { k: 'alarms', v }), notify: say, changed: () => { drawTray(); win?.webContents.send('alarm', 1); }, awake, log, pace: TEST ? +(process.env.SHREDDER_PACE || 1) : 1 }); await alarm.start(); drawTray(); powerMonitor.on('resume', () => alarm.tick()); if (set.alarmCfg?.login) login(true); /* a new version lives in a new folder */
+    if (HIDDEN && !alarm.active()) { leave(); return; } if (!HIDDEN) await createWindow();
   });
-  app.on('window-all-closed', async () => { try { await Promise.race([db('close'), new Promise(r => setTimeout(r, 2500))]); } catch { /* closing */ } app.quit(); });
+  app.on('window-all-closed', async () => { if (leaving) return; if (alarm?.active()) return; leaving = true; alarm?.stop(); try { await Promise.race([db('close'), new Promise(r => setTimeout(r, 2500))]); } catch { /* closing */ } app.quit(); });
 }

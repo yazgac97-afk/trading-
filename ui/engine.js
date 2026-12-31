@@ -20,7 +20,7 @@ async function next() {
 }
 async function fail(id, m) {
   const d = docs.get(id); if (m.name === 'PasswordException') { jobs.delete(id); cur?.w.terminate(); cur = null; await patchDoc(id, { status: 'locked' }); emit('job', id); next(); emit('need-password', id); return; }
-  const t = m.name === 'InvalidPDFException' ? L('Bu dosya bozuk, PDF olarak açılamıyor.', 'This file is damaged and cannot be opened as a PDF.') : m.name === 'MissingFile' ? L('PDF dosyası bulunamadı.', 'The PDF file was not found.') : L('İnceleme durdu: ', 'Analysis stopped: ') + m.message; toast((d ? d.title + ': ' : '') + t, 'err'); await end(id, 'error');
+  console.warn('analysis stopped: ' + m.name + ' ' + m.message); const t = m.name === 'InvalidPDFException' ? L('Bu dosya bozuk, PDF olarak açılamıyor.', 'This file is damaged and cannot be opened as a PDF.') : m.name === 'MissingFile' ? L('PDF dosyası bulunamadı.', 'The PDF file was not found.') : L('İnceleme durdu: ', 'Analysis stopped: ') + m.message; toast((d ? d.title + ': ' : '') + t, 'err'); await end(id, 'error');
 }
 export async function askPassword(id) { const d = docs.get(id); const p = await prompt_(L('Parola gerekli', 'Password needed'), '', { type: 'password', text: L(`“${d.title}” parola ile korunuyor. Parola kaydedilmez, yalnızca uygulama açıkken bellekte kalır.`, `“${d.title}” is protected. The password is not saved; it stays in memory while the app is open.`), yes: L('Aç', 'Open') }); if (!p) return false; pw.set(id, p); return true; }
 export async function importPaths(paths) {
