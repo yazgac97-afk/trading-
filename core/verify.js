@@ -1,6 +1,6 @@
 // Local checks on everything the model returns: ids, quotations, numbers, links. Nothing unverified keeps the label "Document".
 import { norm, fold, parseNum, findNumbers } from './text.js';
-const strip = t => String(t || '').replace(/\$[^$]*\$/g, ' ');
+const strip = t => String(t || '').replace(/\$\$[\s\S]+?\$\$|(?<![\\\d$])\$(?![\s'’.,;:)\/$])(?:\\\$|[^$\n])+?(?<!\\)\$(?!\d)/g, ' ');
 /** Every value a text could mean, whichever number style it uses. */
 export function valuesOf(text) { const o = new Set(); const add = v => { if (v != null && isFinite(v)) o.add(+Math.abs(v).toPrecision(9)); }; for (const st of ['tr', 'en']) for (const x of findNumbers(text, st)) { if (x.kind === 'date') { for (const d of x.raw.match(/\d+/g) || []) add(+d); continue; } add(x.value); for (const d of x.raw.match(/\d[\d.,]*\d|\d/g) || []) add(parseNum(d, st)); } for (const m of String(text).matchAll(/\d[\d.,]*\d|\d/g)) { add(parseNum(m[0], 'tr')); add(parseNum(m[0], 'en')); } return o; }
 const near = (v, set) => { if (set.has(v)) return true; for (const x of set) if (Math.abs(x - v) <= Math.abs(v) * 1e-6) return true; return false; };

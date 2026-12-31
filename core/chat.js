@@ -2,7 +2,7 @@
 import { chatSystem, material, findingsText } from './prompts.js'; import { Verifier } from './verify.js'; import { fixTex } from './text.js';
 const MK = /\s*\[(D|I|W|S)\s*:\s*([^\]]*)\]/g;
 export function parseAnswer(text) {
-  const out = []; let table = null; const src = fixTex(String(text || '').replace(/\r\n/g, '\n')).replace(/\$\$[\s\S]+?\$\$|\\\([\s\S]+?\\\)|\$(?!\s)(?:\\\$|[^$\n])+?\$/g, m => m.replace(/\|/g, '\u0001')); const back = l => l.map(x => ({ ...x, t: x.t.replace(/\u0001/g, '|') })); for (let line of src.split('\n')) {
+  const out = []; let table = null; const src = fixTex(String(text || '').replace(/\r\n/g, '\n')).replace(/\$\$[\s\S]+?\$\$|\\\([\s\S]+?\\\)|(?<![\\\d$])\$(?![\s'’.,;:)\/$])(?:\\\$|[^$\n])+?(?<!\\)\$/g, m => m.replace(/\|/g, '\u0001')); const back = l => l.map(x => ({ ...x, t: x.t.replace(/\u0001/g, '|') })); for (let line of src.split('\n')) {
     const tr = line.match(/^\s*\|(.+)\|\s*$/); if (tr) { if (/^[\s|:\-]+$/.test(tr[1])) continue; if (!table) out.push((table = { k: 'table', rows: [] })); table.rows.push(tr[1].split('|').map(c => back(seg(c.trim())))); continue; } table = null; if (!line.trim()) { out.push({ k: 'gap' }); continue; }
     const h = line.match(/^#{1,4}\s+(.*)/), li = line.match(/^\s*(?:[-*•]|(\d+)[.)])\s+(.*)/); out.push(h ? { k: 'h', s: back(seg(h[1])) } : li ? { k: li[1] ? 'ol' : 'li', s: back(seg(li[2])) } : { k: 'p', s: back(seg(line)) });
   } return out.filter((x, i) => x.k !== 'gap' || (i && out[i - 1].k !== 'gap'));
