@@ -89,4 +89,4 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           cp -r ci /tmp/ci; cd /tmp/ci; git init -q -b shredder-ci17; git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          echo "${{ github.sha }} ${{ job.status }}" > status.txt; git add -A; git commit -qm "Test report for ${{ github.sha }}"; git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shredder-ci1717
+          echo "${{ github.sha }} ${{ job.status }}" > status.txt; git add -A; git commit -qm "Test report for ${{ github.sha }}"; git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shredder-ci17
