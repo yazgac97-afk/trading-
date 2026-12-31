@@ -42,7 +42,7 @@ export function frame() {
 }
 /** Moving and sizing with the pointer: the title bar moves a loose panel, its edges and corners size it; on a phone the title bar makes the sheet taller or shorter. */
 function grips(el) {
-  const EDGE = 9; const where = e => { if (!el.classList.contains('flt')) return ''; const r = el.getBoundingClientRect(); return (e.clientY - r.top < EDGE ? 'n' : r.bottom - e.clientY < EDGE ? 's' : '') + (e.clientX - r.left < EDGE ? 'w' : r.right - e.clientX < EDGE ? 'e' : ''); };
+  const where = e => { if (!el.classList.contains('flt')) return ''; const r = el.getBoundingClientRect(), t = e.clientY - r.top, b = r.bottom - e.clientY, l = e.clientX - r.left, q = r.right - e.clientX, y = Math.min(t, b), x = Math.min(l, q), corner = x < 18 && y < 18; return (y < (corner ? 18 : 7) ? (t < b ? 'n' : 's') : '') + (x < (corner ? 18 : 7) ? (l < q ? 'w' : 'e') : ''); };
   el.addEventListener('pointermove', e => { if (!el.dataset.grip) el.style.cursor = { n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', ne: 'nesw-resize', sw: 'nesw-resize', nw: 'nwse-resize', se: 'nwse-resize' }[where(e)] || ''; });
   el.addEventListener('pointerdown', e => {
     if (e.button) return; const g = where(e), bar = e.target.closest('.chh') && !e.target.closest('button,input'); const phone = innerWidth < 700; if (!g && !(bar && (el.classList.contains('flt') || phone))) return; e.preventDefault(); const b = box_(), x0 = e.clientX, y0 = e.clientY, h0 = el.getBoundingClientRect().height, H = ui.out.clientHeight; el.dataset.grip = g || 'm'; el.setPointerCapture(e.pointerId);

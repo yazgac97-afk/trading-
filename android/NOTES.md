@@ -1,6 +1,8 @@
-Shredder 2.3.2, Android sürümü.
+Shredder 2.4.0, Android sürümü.
 
-**Kurulum:** Telefonda `Shredder-2.3.2.apk` dosyasını indir ve aç. İlk kurulumda Android "bilinmeyen kaynaklara izin ver" diye sorar. Sonraki sürümler bunun üzerine kurulur, kütüphanen ve ayarların kalır.
+**Kurulum:** Telefonda `Shredder-2.4.0.apk` dosyasını indir ve aç. İlk kurulumda Android "bilinmeyen kaynaklara izin ver" diye sorar. Sonraki sürümler bunun üzerine kurulur, kütüphanen ve ayarların kalır.
+
+**2.4.0:** AI yanıtlarının altında tıklanabilir üç soru önerisi. İnternet artık otomatik: AI gerekince kendisi arar, daha çok kaynağa bakar, kaynakları gösterir. Seçtiğin yeri grafiğe dökme; her rakam kaynağıyla karşılaştırılır. Semboller her yerde gerçek denklem. Her çıktıda OneNote düğmesi. AI panelinin yüksekliği ve yazı boyutu ayarlanır. Açık Fold'da bütün bölümler sabit sol menüde. Android 17'de taranmış PDF okuma düzeltildi. Yeni ikon. Kütüphanen, notların ve ayarların aynen kalır.
 
 **2.3.2:** Galaxy Z Fold 8'in kısa ve geniş kapak ekranına, yatay açılan iç ekranına göre düzenlendi; klavye açıkken not formu ve düğmeler görünür kalır.
 

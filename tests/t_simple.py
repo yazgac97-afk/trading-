@@ -1,7 +1,7 @@
 # The plain flow as a person uses it: add, read, summary with main ideas, broad test, ask.
 import sys;sys.path.insert(0,'tests');from el import *;from mk import *
 t=T();m=Mock();a=App('/tmp/ss1',port=9360,env={'SHREDDER_API_BASE':'http://127.0.0.1:8123'});pg=a.pg;W=pg.wait_for_timeout
-a.shot('s00');t(pg.query_selector('.addpdf.big') is not None and len([b for b in pg.query_selector_all('#app button') if b.is_visible()])<=5,'empty start has one thing to do')
+a.shot('s00');t(pg.query_selector('.addpdf.big') is not None and len([b for b in pg.query_selector_all('#app button') if b.is_visible() and b.is_enabled()])<=7,'empty start has one thing to do')
 ids={f:a.ev("async p=>{const r=await bridge.call('importFile',p,false);return (r.doc||r.dup).id}",PDF+'/'+f) for f in('digital_tr.pdf','math.pdf','two_col.pdf','tables.pdf')};pg.reload();pg.wait_for_selector('body[data-ready="1"]');[a.wait(f) for f in ids];W(500);a.nav('#/home',900);a.shot('s01');D=ids['digital_tr.pdf']
 pg.click(f'[data-doc="{D}"] .go');W(1200);t('#/summary/' in pg.url,'a document opens on its summary');t(pg.query_selector('[data-key]') is not None and pg.query_selector('.hl0 li') is not None,'no key: key box and key sentences');a.shot('s02')
 # offline test
@@ -46,7 +46,7 @@ while pg.query_selector('[data-q]') and n<22:
 pg.wait_for_selector('[data-score]');W(300);a.shot('s15');pg.click('[data-id=redo]');pg.wait_for_selector('[data-q]');t(True,'mistakes can be redone')
 # ask
 pg.click('[data-tab-to=ask]');W(500);a.shot('s16');pg.fill('.cmp textarea','Ana fikir ne?');pg.keyboard.press('Enter');pg.wait_for_selector('.msg.assistant .bb p',timeout=9000);W(900);a.shot('s17');pg.click('[data-tab-to=summary]');W(400);pg.click('[data-tab-to=ask]');W(500);t(pg.query_selector('.msg.assistant') is not None,'the chat is still there after switching tabs')
-pg.click('.cmp [aria-label="Bağlam ekle"]');W(200);a.shot('s18');pg.keyboard.press('Escape');pg.click('[data-id=more]');W(200);a.shot('s19');t(len(pg.query_selector_all('.menu button'))==10 and len(pg.query_selector_all('.menu .lb'))==3,'one menu for the rest');pg.keyboard.press('Escape')
+pg.click('.cmp [aria-label="Bağlam ekle"]');W(200);a.shot('s18');pg.keyboard.press('Escape');pg.click('[data-id=more]');W(200);a.shot('s19');t(len(pg.query_selector_all('.menu button'))==4 and len(pg.query_selector_all('.menu .lb'))==2 and len(pg.query_selector_all('.rail button'))==14,'one menu for the rest');pg.keyboard.press('Escape')
 pg.click('[data-id=ptools]');W(200);a.shot('s20');pg.keyboard.press('Escape');pg.click('[data-id=pages]');W(500);a.shot('s21');t(not pg.is_visible('.pages'),'pages can be hidden');pg.click('[data-id=pages]');W(400)
-pg.click('[data-id=more]');pg.click('.menu button:has-text("Ayarlar")');W(500);a.shot('s22');pg.click('[data-tab-to=read]') if pg.query_selector('[data-tab-to=read]') else a.nav('#/read/'+D,700);W(700);a.shot('s23')
+pg.click('.rail [data-id=settings]');W(500);a.shot('s22');pg.click('[data-tab-to=read]') if pg.query_selector('[data-tab-to=read]') else a.nav('#/read/'+D,700);W(700);a.shot('s23')
 t(not a.errs,'console '+str(a.errs[:4]));a.close();m.stop();t.end('simple')
