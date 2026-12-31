@@ -23,3 +23,7 @@ let last = ''; const work = () => { let s = '', v = -1; if (live.busy) { s = pro
 /* text fields keep Android's own cut, copy and paste */
 const fld = e => N.editing(!!e?.matches?.('input,textarea,[contenteditable],[contenteditable] *')); addEventListener('focusin', e => fld(e.target)); addEventListener('focusout', () => fld(null));
 void put; void side; void render;
+
+/* A form field that the keyboard would cover is brought back into view; on short screens the form keeps room for it. */
+const reveal = () => { const e = document.activeElement; if (e?.closest?.('.dlg .bd') && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName)) e.scrollIntoView({ block: 'center' }); };
+addEventListener('resize', () => { requestAnimationFrame(reveal); setTimeout(reveal, 160); }); addEventListener('focusin', () => setTimeout(reveal, 60));

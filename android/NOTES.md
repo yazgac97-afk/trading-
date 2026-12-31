@@ -1,6 +1,8 @@
-Shredder 2.3.1, Android sürümü.
+Shredder 2.3.2, Android sürümü.
 
-**Kurulum:** Telefonda `Shredder-2.3.1.apk` dosyasını indir ve aç. İlk kurulumda Android "bilinmeyen kaynaklara izin ver" diye sorar. Sonraki sürümler bunun üzerine kurulur, kütüphanen ve ayarların kalır.
+**Kurulum:** Telefonda `Shredder-2.3.2.apk` dosyasını indir ve aç. İlk kurulumda Android "bilinmeyen kaynaklara izin ver" diye sorar. Sonraki sürümler bunun üzerine kurulur, kütüphanen ve ayarların kalır.
+
+**2.3.2:** Galaxy Z Fold 8'in kısa ve geniş kapak ekranına, yatay açılan iç ekranına göre düzenlendi; klavye açıkken not formu ve düğmeler görünür kalır.
 
 **2.3.1:** "İnternete bağlan" dediğinde arama, baktığın sayfaya ve eklediğin resme göre yapılır; ne arandığı ve kaç kaynak bulunduğu cevabın üstünde yazar. AI kutusunda İnternet düğmesi.
 

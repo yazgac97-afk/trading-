@@ -47,3 +47,46 @@ jobs:
         run: |
           cp -r ci /tmp/ci; cd /tmp/ci; git init -q -b shredder-ci; git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           echo "${{ github.sha }} ${{ job.status }}" > status.txt; git add -A; git commit -qm "Test report for ${{ github.sha }}"; git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shredder-ci
+  android17:
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - name: Web part
+        run: mkdir -p ci && npm ci 2>&1 | tail -5 && node build-android.mjs 2>&1 | tee ci/web.txt
+      - name: APK
+        working-directory: android
+        run: |
+          chmod +x gradlew; ./gradlew assembleDebug assembleRelease --no-daemon --console=plain > ../ci/gradle.txt 2>&1 || { grep -nE "error:|What went wrong|> " ../ci/gradle.txt | tail -40; exit 1; }
+          B=$(ls -d $ANDROID_HOME/build-tools/* | tail -1); cp $B/lib/apksigner.jar ../ci/; cp app/build/outputs/apk/release/app-release-unsigned.apk ../ci/; $B/aapt2 dump badging app/build/outputs/apk/release/app-release-unsigned.apk | head -12 > ../ci/badging.txt
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Newest system image
+        id: img
+        run: |
+          L=$($ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --list 2>/dev/null | grep -oE 'system-images;android-3[67][^;]*;google_apis[^;]*;x86_64' | sort -u); echo "$L" | tee ci/images.txt; I=$(echo "$L" | grep 'android-37' | grep ';google_apis;\|google_apis_ps16k' | tail -1); echo "image=$I" | tee -a $GITHUB_OUTPUT; echo "level=$(echo $I | cut -d';' -f2 | sed 's/android-//')" | tee -a $GITHUB_OUTPUT; echo "target=$(echo $I | cut -d';' -f3)" | tee -a $GITHUB_OUTPUT
+      - name: Test on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ steps.img.outputs.level }}
+          arch: x86_64
+          target: ${{ steps.img.outputs.target }}
+          profile: pixel_7
+          ram-size: 4096M
+          disk-size: 8000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
+          script: timeout 1500 node tests/device.mjs
+      - name: Save the test report
+        if: ${{ !cancelled() }}
+        run: |
+          cp -r ci /tmp/ci; cd /tmp/ci; git init -q -b shredder-ci17; git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo "${{ github.sha }} ${{ job.status }}" > status.txt; git add -A; git commit -qm "Test report for ${{ github.sha }}"; git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shredder-ci1717
