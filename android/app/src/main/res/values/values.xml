@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#101215</color><color name="icon_bg">#15181C</color>
+    <color name="bg">#101215</color><color name="icon_bg">#000000</color>
     <style name="App" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg</item><item name="android:statusBarColor">#15181C</item><item name="android:navigationBarColor">#101215</item><item name="android:colorAccent">#FFAB00</item>
         <item name="android:windowLayoutInDisplayCutoutMode">always</item>

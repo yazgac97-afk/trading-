@@ -66,7 +66,7 @@ export function schemaOf(tool) {
 export const LEAF = { ...obj({ blocks: BLOCKS, skip: { type: 'array', items: obj({ e: { type: 'array', items: str() }, why: str('a few words') }) } }), $defs: DEFS };
 export const LAYERS = { ...obj({ line: st, para: { type: 'array', items: st }, page: BLOCKS }), $defs: DEFS };
 export const ARGLINKS = obj({ links: { type: 'array', items: obj({ a: str('argument id'), b: str('argument id'), k: { type: 'string', enum: ['supports', 'attacks', 'depends on'] }, why: str() }) } });
-export const WEBQ = obj({ questions: { type: 'array', items: obj({ q: str('a self-contained search question'), about: str('what it checks') }) } });
+export const WEBQ = obj({ need: { type: 'boolean', description: 'whether the web makes the answer better' }, questions: { type: 'array', items: obj({ q: str('a self-contained search question'), about: str('what it checks') }) } });
 
 /* ---------- dials and presets ---------- */
 const D = (k, tr, en, def, list, dtr, den) => ({ k, tr, en, def, list, dtr, den });
