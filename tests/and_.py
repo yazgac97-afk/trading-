@@ -10,8 +10,8 @@ class And:
         s.m=sp.Popen(['node','tests/mock.mjs',str(mock)],stdout=sp.DEVNULL);s.h=sp.Popen(['node','tests/android_host.mjs',str(port),data,f'http://127.0.0.1:{mock}']);time.sleep(1);s.mock=mock
         s.pw=sync_playwright().start();s.c=s.pw.chromium.launch_persistent_context(data+'/profile',viewport={'width':size[0],'height':size[1]},device_scale_factor=dpr,has_touch=True,is_mobile=True,args=['--no-proxy-server']);s.errs=[]
         s.pg=s.c.pages[0];s.pg.on('pageerror',lambda e:s.errs.append('PAGE '+str(e)[:300]));s.pg.on('console',lambda m:s.errs.append('CON '+m.text[:300]) if m.type=='error' else None);s.pg.set_default_timeout(8000);s.go()
-    def go(s): s.pg.goto(f'http://127.0.0.1:{s.port}/');s.pg.wait_for_selector('body[data-ready="1"]',timeout=20000)
-    def ev(s,j,a=None): return s.pg.evaluate(j,a)
+    def go(s): s.pg.goto(f'http://127.0.0.1:{s.port}/');s.pg.wait_for_selector('body[data-ready="1"]',timeout=20000);os.environ.get('SHREDDER_CHECK') or s.ev("async()=>{const b=await bridge.call('boot');if(b.settings.askCheck===undefined)await bridge.call('set','askCheck','off')}")
+    def ev(s,j,a=None): return s.pg.evaluate(j,a) if a is not None else s.pg.evaluate(j)
     def call(s,*a): return s.ev("a=>bridge.call(...a)",list(a))
     def db(s,*a): return s.call('db',*a)
     def imp(s,n): return s.call('importFile',f'{ROOT}/tests/pdf/{n}')

@@ -1,6 +1,8 @@
-Shredder 2.6.0, Android sürümü.
+Shredder 2.7.1, Android sürümü.
 
-**Kurulum:** Telefonda `Shredder-2.6.0.apk` dosyasını indir ve aç. İlk kurulumda Android "bilinmeyen kaynaklara izin ver" diye sorar. Sonraki sürümler bunun üzerine kurulur, kütüphanen ve ayarların kalır.
+**Kurulum:** Telefonda `Shredder-2.7.1.apk` dosyasını indir ve aç. İlk kurulumda Android "bilinmeyen kaynaklara izin ver" diye sorar. Sonraki sürümler bunun üzerine kurulur, kütüphanen ve ayarların kalır.
+
+**2.7.1:** Bir çıktının içinde sorduğun sorunun cevabı tam o satırın altında açılır, sohbetin sonuna karışmaz. Notlar yenilendi: kalın, renkli, başlık, liste, yapılacaklar, formül, resim ve uzun notlar için Defter. AI hesapları hesap makinesiyle yapar; teknik cevapları en güçlü model ikinci kez denetler (Ayarlar > AI > Teknik denetim). Klasik temalar eklendi: TT Klasik, TT Dark, TT Siyah, TT Beyaz, TT Gece, Yüksek kontrast. Belgeler arasında hızlı geçerken sayfanın boş kalması düzeltildi.
 
 **2.6.0:** AI gerektiğinde EVDS'ye, açık API'lere, GitHub'daki açık repolara ve web sayfalarına kendisi bağlanır. MCP sunucuları eklenebilir (Ayarlar > Bağlantılar). Sohbette isteğe bağlı "Derin araştırma" düğmesi: sayfaları açıp okur, önemli rakamları ikinci kaynaktan doğrular. Anahtarlar telefonda şifreli saklanır, yedeğe ve AI'a gitmez.
 

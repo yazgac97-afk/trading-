@@ -21,7 +21,7 @@ a.req('/ctl',{'slow':250});a.nav('#/summary/'+D);pg.click('[data-id=go]');pg.wai
 pg.wait_for_timeout(1000);b=a.state()['busy'];t(any('zet' in x[0] for x in b) and b[-1][0]=='','notice during AI run '+str(b[-4:]))
 # citation, flip, back gesture
 a.ev("()=>bridge.call('set','layout','tool')");a.nav('#/summary/'+D,700);pg.tap('.pgs .cit >> nth=2');pg.wait_for_timeout(900);t('#/read/' in pg.url and pg.query_selector('.hl.cite') is not None,'citation opens the page');a.shot('q2');pg.tap('[data-tab-to=summary]');pg.wait_for_timeout(500);t('#/summary/' in pg.url,'flip back');t(a.ev('()=>__back()')==True,'back 1');pg.wait_for_timeout(500);t('#/read/' in pg.url,'back goes one step');a.ev("()=>bridge.call('set','layout',null)")
-pg.tap('[data-id=more]');pg.wait_for_timeout(300);t(pg.query_selector('.menu') is not None,'more menu opens');pg.tap('.menu button:has-text("Tablolar")');pg.wait_for_timeout(500);t('#/tables' in pg.url,'menu navigates')
+pg.tap('[data-id=more]');pg.wait_for_timeout(300);t(pg.query_selector('.menu') is not None,'more menu opens');pg.tap('.menu button:has-text("Ayarlar")');pg.wait_for_timeout(500);t('#/settings' in pg.url,'menu navigates');a.nav('#/summary/'+D,600)
 pg.tap('[data-id=more]');pg.tap('.menu button:has-text("Uygulamada ara")');pg.wait_for_timeout(300);t(pg.query_selector('.pal') is not None,'search opens');t(a.ev('()=>__back()') and not pg.query_selector('.pal'),'back closes the dialog')
 for k in('summary','test','ask','read'): pg.tap(f'[data-tab-to={k}]');pg.wait_for_timeout(500);t(f'#/{k}/' in pg.url,'tab '+k);a.shot('q_'+k)
 pg.tap('[data-id=home]');pg.wait_for_timeout(500);t('#/home' in pg.url,'home');a.shot('q_home')
