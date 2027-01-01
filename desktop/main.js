@@ -46,7 +46,7 @@ if (!app.requestSingleInstanceLock()) { app.quit(); } else {
     w.webContents.on('will-attach-webview', e => e.preventDefault());
     w.webContents.on('did-create-window', c => { c.setMenu(null); c.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); c.webContents.on('will-navigate', e => e.preventDefault()); });
   }
-  const bg = () => ({ 'tt-black': '#000000', 'tt-bluegrid': '#0d1522', 'tt-slate': '#1b1f24', forest: '#0f1613', white: '#f5f6f8', paper: '#f4eee1', silver: '#e0e3e8' })[set.theme] || '#101215';
+  const bg = () => ({ ttc: '#4b4b4b', ttd: '#2b2b2b', ttk: '#0c0c0c', ttw: '#e4e4e4', ttn: '#14181e', hc: '#000000', 'tt-black': '#000000', 'tt-bluegrid': '#0d1522', 'tt-slate': '#1b1f24', forest: '#0f1613', white: '#f5f6f8', paper: '#f4eee1', silver: '#e0e3e8' })[set.theme] || '#101215';
   const pref = () => ({ preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false, spellcheck: false, backgroundThrottling: false, v8CacheOptions: 'bypassHeatCheck' });
   async function createWindow() {
     let s = {}; try { s = JSON.parse(fs.readFileSync(WINF, 'utf8')); } catch { /* first start */ } const wa = screen.getPrimaryDisplay().workAreaSize; const vis = s.x != null && screen.getAllDisplays().some(d => s.x >= d.bounds.x - 50 && s.y >= d.bounds.y - 50 && s.x < d.bounds.x + d.bounds.width - 100 && s.y < d.bounds.y + d.bounds.height - 100);

@@ -12,7 +12,7 @@ a.nav('#/summary/'+D,900);pg.click('[data-id=go]');W(400);pg.query_selector('.dl
 # contrast in every theme and accent
 C="""([p,w])=>{const g=getComputedStyle(document.documentElement),c=x=>{const d=document.createElement('canvas').getContext('2d');d.fillStyle=g.getPropertyValue(x).trim();d.fillRect(0,0,1,1);return [...d.getImageData(0,0,1,1).data].slice(0,3).map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4})},L=x=>{const [r,g,b]=c(x);return .2126*r+.7152*g+.0722*b},a=L(p),b=L(w);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)}"""
 pg.click('[data-id=more]');pg.click('.menu button:has-text("Görünüm")');low=[];n=0
-for th in('tt-dark','tt-black','tt-bluegrid','tt-slate','forest','white','paper','silver'):
+for th in('ttc','ttd','ttk','ttw','ttn','hc','tt-dark','tt-black','tt-bluegrid','tt-slate','forest','white','paper','silver'):
     pg.click(f'[data-theme-pick={th}]');W(80);t(a.ev("()=>document.documentElement.dataset.theme")==th,th)
     for ac in('none','amber','blue','teal','green','violet','red'):
         pg.click(f'[data-acc-pick={ac}]');W(40)
