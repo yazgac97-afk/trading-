@@ -1,4 +1,5 @@
 // The Android counterpart of desktop/main.js: same bridge methods, on top of the small Java shell (window.Native).
+import { makeWire, makeNet } from './net.js';
 const N = window.Native, info = JSON.parse(N.info()); globalThis.__env = { SHREDDER_API_BASE: info.api || '' }; globalThis.__android = info; const TEST = !!info.test;
 globalThis.Buffer = { byteLength: s => new TextEncoder().encode(s).length };
 /* ---- native events ---- */
@@ -9,6 +10,11 @@ window.__n = (t, id, d) => {
   if (t === 'r') { const w = waits.get(id); waits.delete(id); if (w) d && d.error ? w[1](new Error(d.error)) : w[0](d); }
   else if (t === 'h') http.get(id)?.(d); else if (t === 'tts') window.speechSynthesis.__ev(id, d); else if (t === 'files') emit('open-files', d); else if (t === 'hide') mirror(true); else if (t === 'metrics') { info.w = d.w; setZoom(zoom); for (const t of [250, 800]) setTimeout(() => dispatchEvent(new Event('resize')), t); }
 };
+/* ---- data sources, web pages and MCP servers ---- */
+const safeStorage = { isAsyncEncryptionAvailable: async () => N.vaultOk(), encryptStringAsync: async s => s, decryptStringAsync: async s => ({ result: String(s) || '{}' }) };
+const vault = require('../../desktop/vault.js')({ file: 'vault', safeStorage }); const wires = makeWire(N, http, nid); let netMap = null; try { netMap = TEST && info.map ? JSON.parse(info.map) : null; } catch { /* none */ }
+const drawPage = (u, sig) => new Promise((r, j) => { const ab = () => { N.drawStop(); j(new DOMException('aborted', 'AbortError')); }; sig.addEventListener('abort', ab, { once: true }); ask('draw', u).then(r, j).finally(() => sig.removeEventListener('abort', ab)); }); const netw = makeNet({ wire: wires.wire, vault, settings: () => set, draw: (u, s) => { const p = drawing.then(() => drawPage(u, s)); drawing = p.catch(() => {}); return p; }, map: netMap }); let drawing = Promise.resolve();
+const tr = (a, b) => (set.lang === 'en' ? b : a); const mcp = require('../../desktop/mcp.js')({ vault, servers: () => set.mcp || [], offline: () => !!set.offline, version: info.version, log: m => N.log(m), changed: () => emit('mcp', 1), noEval: true, host: { fetchFn: wires.fetch, open: u => { if (!/^https?:\/\//.test(u)) return; N.link(u); }, wait: async () => { const port = N.loopStart(); if (!port) throw new Error('no free port'); emit('wait', tr('Tarayıcıda giriş bekleniyor', 'Waiting for the sign-in in the browser')); const code = ask('loopWait', tr('Bağlandı', 'Connected') + '|' + tr('Bu sekmeyi kapatıp Shredder’a dönebilirsin.', 'You can close this tab and go back to Shredder.'), tr('Bağlanamadı', 'Not connected') + '|' + tr('Shredder’a dönüp yeniden dene.', 'Go back to Shredder and try again.')).then(r => { if (r.code) return r.code; throw Object.assign(new Error(r.error || 'refused'), { code: r.error === 'late' ? 'late' : 'auth' }); }); code.catch(() => {}); return { redirect: `http://127.0.0.1:${port}/done`, code: () => code, close: () => { N.loopStop(); emit('wait', ''); } }; } } });
 const bytes = b => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
 /** fetch() for the AI module. The request leaves from Java, which adds the key; this page never holds it. */
 function nfetch(url, o = {}) {
@@ -40,7 +46,7 @@ async function toTmp(data) { const id = nid(); const b = new Blob([data]); if (!
 const H = {
   boot: async () => { await ready; { const v = set.__ver; set = await db('settings'); Object.defineProperty(set, '__ver', { value: v }); } N.offline(!!set.offline); return { settings: set, version: info.version, key: hasKey, cfg, secure: true, files: queued.splice(0), t0: performance.timeOrigin, data: '', test: TEST, android: info }; },
   db: (m, ...a) => { if (!['put', 'putMany', 'patch', 'get', 'list', 'count', 'del', 'sum', 'saveEngine', 'saveNumbers', 'search', 'stats'].includes(m)) throw new Error('not allowed'); return db(m, ...a); },
-  set: async (k, v) => { if (v === undefined || v === null) { delete set[k]; await db('del', 'settings', k); } else { set[k] = v; await db('put', 'settings', { k, v }); } if (k === 'offline') { N.offline(!!v); if (v) ai.cancelAll(); } if (k === 'theme' || k === 'lang') N.look(String(set.theme || ''), String(set.lang || 'tr')); emit('setting', { k, v: v ?? null }); return true; },
+  set: async (k, v) => { if (v === undefined || v === null) { delete set[k]; await db('del', 'settings', k); } else { set[k] = v; await db('put', 'settings', { k, v }); } if (k === 'offline') { N.offline(!!v); if (v) { ai.cancelAll(); mcp.closeAll(); } } if (k === 'theme' || k === 'lang') N.look(String(set.theme || ''), String(set.lang || 'tr')); emit('setting', { k, v: v ?? null }); return true; },
   keySet: async v => { v = String(v || '').trim(); if (!N.keySet(v)) return { ok: false, why: 'nosecure' }; hasKey = !!v; return { ok: true, has: hasKey }; },
   cfg: loadCfg, cfgOpen: () => true, cfgSet: async p => { const u = { ...cfg, ...p }; delete u.error; N.cfg(JSON.stringify(u, null, 2)); return loadCfg(); },
   ai: async (id, req) => { try { return { r: await ai.send(id, req, (type, data) => emit('ai', { id, type, data })) }; } catch (e) { if (e.code !== 'aborted') N.log('ai ' + e.code + ' ' + (e.status || '')); return { e: { code: e.code || 'server', message: ai.scrub(e.message) } }; } },
@@ -61,6 +67,7 @@ const H = {
   restore: async () => { await ask('restoreUnpack'); const c = await raw('$check', ['/tmp/restore.db']); if (!c.ok) throw new Error('BAD_BACKUP'); dirty = true; await mirror(true); await mw; if (!N.restoreKeep()) throw new Error('restore'); await raw('$replace', ['/tmp/restore.db']); N.restoreDone(); return true; },
   zoom: z => { setZoom(Math.max(0.5, Math.min(2, z))); return zoom; }, full: () => false, toolWin: () => false, toolClose: () => true,
   link: u => { if (/^https?:\/\//.test(u) && !set.offline) { N.link(u); return true; } return false; }, openData: () => true, relaunch: () => location.reload(),
+  ...require('../../desktop/links.js')({ set: () => set, save: async (k, v) => { set[k] = v; await db('put', 'settings', { k, v }); emit('setting', { k, v }); }, vault: () => vault, netw: () => netw, mcp, nid: p => p + [...crypto.getRandomValues(new Uint8Array(5))].map(x => x.toString(16).padStart(2, '0')).join('') }),
   info: async () => ({ mem: [{ t: 'app', mb: N.memory() }], stats: await db('stats') }),
 };
 window.bridge = {
@@ -77,5 +84,5 @@ let voices = null, cur = null; const lsn = []; const SS = {
 Object.defineProperty(window, 'speechSynthesis', { value: SS, configurable: true }); window.SpeechSynthesisUtterance = Utter;
 /* Drawing goes on while the app is in the background, where animation frames stop, and when a frame is late. */
 const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = f => { if (document.hidden) return setTimeout(() => f(performance.now()), 16); let done = false; const g = t => { if (!done) { done = true; f(t); } }; setTimeout(() => g(performance.now()), 400); return raf(g); };
-const ready = (async () => { await loadCfg(); await startDb(); const s = await db('settings'); ai = require('../../desktop/ai.js')({ getKey: () => (hasKey ? '[key]' : null), getCfg: () => cfg, db, settings: () => set, log: m => N.log(m), fetchFn: nfetch, slow: TEST ? 0.02 : 1 }); set = s; Object.defineProperty(set, '__ver', { value: (await raw('$ver', [])), enumerable: false }); N.look(String(s.theme || ''), String(s.lang || 'tr')); navigator.storage?.persist?.().catch(() => {}); })();
+const ready = (async () => { await loadCfg(); await vault.load(); await startDb(); const s = await db('settings'); ai = require('../../desktop/ai.js')({ getKey: () => (hasKey ? '[key]' : null), getCfg: () => cfg, db, settings: () => set, log: m => N.log(m), fetchFn: nfetch, slow: TEST ? 0.02 : 1 }); set = s; Object.defineProperty(set, '__ver', { value: (await raw('$ver', [])), enumerable: false }); N.look(String(s.theme || ''), String(s.lang || 'tr')); navigator.storage?.persist?.().catch(() => {}); })();
 ready.catch(e => { const m = e.message === 'NEWER_DB' ? 'Bu kütüphane daha yeni bir Shredder sürümüyle açılmış. This library was opened by a newer version.' : 'Shredder: ' + e.message; N.log(m); document.getElementById('app').textContent = m; });

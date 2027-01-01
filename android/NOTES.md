@@ -1,6 +1,8 @@
-Shredder 2.5.0, Android sürümü.
+Shredder 2.6.0, Android sürümü.
 
-**Kurulum:** Telefonda `Shredder-2.5.0.apk` dosyasını indir ve aç. İlk kurulumda Android "bilinmeyen kaynaklara izin ver" diye sorar. Sonraki sürümler bunun üzerine kurulur, kütüphanen ve ayarların kalır.
+**Kurulum:** Telefonda `Shredder-2.6.0.apk` dosyasını indir ve aç. İlk kurulumda Android "bilinmeyen kaynaklara izin ver" diye sorar. Sonraki sürümler bunun üzerine kurulur, kütüphanen ve ayarların kalır.
+
+**2.6.0:** AI gerektiğinde EVDS'ye, açık API'lere, GitHub'daki açık repolara ve web sayfalarına kendisi bağlanır. MCP sunucuları eklenebilir (Ayarlar > Bağlantılar). Sohbette isteğe bağlı "Derin araştırma" düğmesi: sayfaları açıp okur, önemli rakamları ikinci kaynaktan doğrular. Anahtarlar telefonda şifreli saklanır, yedeğe ve AI'a gitmez.
 
 **2.5.0:** Yüzen not penceresi: okurken açık kalır, yazdığın her kelime kendiliğinden kaydolur. Seçim ve vurgulama harfi harfine oturur; vurgunun iki ucu sonradan çekilebilir. Fosforlu kalem. Menüler altı bölüme indirildi.
 

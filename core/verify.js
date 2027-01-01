@@ -20,6 +20,7 @@ export class Verifier {
   st(s) {
     if (!s || !String(s.t || '').trim()) return null; this.stats.total++; const o = { t: String(s.t).trim(), l: 'DIWS'.includes(s.l) ? s.l : 'S', e: this.cite(s.e) }; if (s.r) o.r = String(s.r); if (s.c) o.c = s.c; const warn = []; let low = false;
     if (o.l === 'W') { const f = this.urls.get(String(s.u || '').trim().replace(/[/#?]+$/, '')); if (f) { o.u = f.url; o.ut = f.title; o.ud = f.at; } else { this.stats.badLinks++; o.l = 'S'; o.c = 'low'; o.r = o.r || ''; warn.push('link'); low = true; } }
+    if (o.l === 'W') { const f = this.urls.get(o.u.replace(/[/#?]+$/, '')); if (f?.data) { const have = valuesOf(f.text), miss = numbersMissing(o.t, have).filter(x => !rounded(x, have)); if (miss.length && !/[%‰]|yüzde|percent|kat\b|times|fark|difference|artı|azal|increase|decrease|ortalama|average/i.test(o.t)) { this.stats.badNums++; warn.push('number:' + miss.slice(0, 3).join(' · ')); } } }
     if (o.l === 'D' || o.l === 'I') { if (!o.e.length) { o.l = 'S'; o.c = o.c || 'low'; warn.push('evidence'); low = true; } }
     if (o.e.length) {
       const src = this.text(o.e), N = norm(src);

@@ -1,0 +1,2 @@
+// vault.js writes one file; on Android that file is kept by the shell, encrypted with a key that never leaves the key store.
+export const existsSync = () => true; export const readFileSync = () => window.Native.vaultLoad(); export const rmSync = () => { window.Native.vaultSave(''); }; export const writeFileSync = (f, s) => { if (!window.Native.vaultSave(s)) throw new Error('vault'); }; export default { existsSync, readFileSync, rmSync, writeFileSync };

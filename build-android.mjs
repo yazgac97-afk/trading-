@@ -7,7 +7,7 @@ const c = { bundle: true, minify: true, charset: 'utf8', logLevel: 'warning', le
 const legacy = { name: 'legacy', setup(b) { b.onResolve({ filter: /^pdfjs-dist\/build\// }, a => ({ path: path.resolve('node_modules', a.path.replace('/build/', '/legacy/build/')) })); } };
 await esbuild.build({ ...c, entryPoints: { app: 'ui/main.js' }, outdir: W, splitting: true, chunkNames: 'c/[name]-[hash]', external: ['/pdf/*'], plugins: [legacy] });
 await esbuild.build({ ...c, entryPoints: { engine: 'workers/engine.js' }, outdir: W, splitting: true, chunkNames: 'w/[name]-[hash]', plugins: [legacy] });
-await esbuild.build({ ...c, entryPoints: { host: 'android/web/host.js' }, outdir: W, define: { ...c.define, 'process.env': 'globalThis.__env' } });
+await esbuild.build({ ...c, entryPoints: { host: 'android/web/host.js' }, outdir: W, alias: { 'node:fs': sh('vaultfs.js') }, define: { ...c.define, 'process.env': 'globalThis.__env' } });
 await esbuild.build({ ...c, entryPoints: { db: 'android/web/db-worker.js' }, outdir: W, alias: { 'node:path': sh('path.js'), 'node:fs': sh('fs.js'), 'node:sqlite': sh('sqlite.js'), 'node:crypto': sh('crypto.js'), 'node:worker_threads': sh('worker_threads.js') } });
 await esbuild.build({ ...c, entryPoints: ['ui/app.css'], outdir: W, external: ['*.woff2'] });
 fs.copyFileSync('node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs', W + '/pdf/pdf.worker.min.mjs'); fs.mkdirSync(W + '/sqlite'); fs.copyFileSync('node_modules/@sqlite.org/sqlite-wasm/dist/sqlite3.wasm', W + '/sqlite/sqlite3.wasm'); fs.copyFileSync('dist/models.json', W + '/models.json'); fs.copyFileSync('dist/licenses.txt', W + '/licenses.txt');

@@ -1,5 +1,6 @@
 package com.eray.shredder;
 
+import android.annotation.SuppressLint;
 import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
@@ -62,7 +63,7 @@ public class MainActivity extends Activity {
     }
     private static void clean(File d) { File[] l = d.listFiles(); if (l != null) for (File f : l) f.delete(); d.mkdirs(); }
     private void open() {
-        loaded = false; if (web != null) { root.removeView(web); web.destroy(); } web = new Web(this); web.setBackgroundColor(0xFF101215); web.setOverScrollMode(View.OVER_SCROLL_NEVER); root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        vaultOpen = true; loaded = false; if (web != null) { root.removeView(web); web.destroy(); } web = new Web(this); web.setBackgroundColor(0xFF101215); web.setOverScrollMode(View.OVER_SCROLL_NEVER); root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setTextZoom(100); s.setUseWideViewPort(true); s.setLoadWithOverviewMode(false); s.setSupportZoom(false); s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW); s.setMediaPlaybackRequiresUserGesture(false); s.setCacheMode(WebSettings.LOAD_NO_CACHE); s.setGeolocationEnabled(false);
         web.addJavascriptInterface(new Api(), "Native"); web.setWebViewClient(client(true)); web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onConsoleMessage(ConsoleMessage m) { if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR || m.messageLevel() == ConsoleMessage.MessageLevel.WARNING && m.message().matches("(ocr|analysis) .*")) Log.w(TAG, "js " + scrub(m.message()) + " " + m.sourceId() + ":" + m.lineNumber()); return true; }
@@ -79,7 +80,7 @@ public class MainActivity extends Activity {
     /* ---- pages and files for the web view; nothing is ever loaded from the network ---- */
     private WebViewClient client(boolean main) {
         return new WebViewClient() {
-            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { try { return serve(r.getUrl()); } catch (IOException e) { return empty(404); } }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { if (main && r.isForMainFrame()) vaultOpen = true; try { return serve(r.getUrl()); } catch (IOException e) { return empty(404); } }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { String u = r.getUrl().toString(); if (HOST.equals(r.getUrl().getHost())) return false; if (main && u.startsWith("http") && !offline) view(r.getUrl(), null); return true; }
             @Override public void onPageFinished(WebView v, String u) { if (!main) { PrintManager m = getSystemService(PrintManager.class); String n = printName; m.print(n, v.createPrintDocumentAdapter(n), new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build()); } }
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { Log.w(TAG, "renderer gone, crash=" + d.didCrash()); if (main) { work("", -1); open(); } return true; }
@@ -144,7 +145,41 @@ public class MainActivity extends Activity {
     /* ---- key: encrypted with a key that never leaves Android's key store ---- */
     private File keyFile() { return new File(getFilesDir(), "key.bin"); }
     private SecretKey secret() throws Exception { KeyStore s = KeyStore.getInstance("AndroidKeyStore"); s.load(null); if (s.containsAlias("shredder")) return ((KeyStore.SecretKeyEntry) s.getEntry("shredder", null)).getSecretKey(); KeyGenerator g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore"); g.init(new KeyGenParameterSpec.Builder("shredder", KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build()); return g.generateKey(); }
-    private String loadKey() { try { byte[] b = read(new FileInputStream(keyFile())); Cipher c = Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.DECRYPT_MODE, secret(), new GCMParameterSpec(128, b, 0, 12)); return new String(c.doFinal(b, 12, b.length - 12), StandardCharsets.UTF_8); } catch (Exception e) { return ""; } }
+    private String loadKey() { return unseal(keyFile()); }
+    private String unseal(File f) { try { byte[] b = read(new FileInputStream(f)); Cipher c = Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.DECRYPT_MODE, secret(), new GCMParameterSpec(128, b, 0, 12)); return new String(c.doFinal(b, 12, b.length - 12), StandardCharsets.UTF_8); } catch (Exception e) { return ""; } }
+    private boolean seal(File f, String v) { if (v.isEmpty()) { f.delete(); return true; } try { Cipher c = Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE, secret()); byte[] x = c.doFinal(v.getBytes(StandardCharsets.UTF_8)); File t = new File(f.getPath() + ".new"); try (OutputStream o = new FileOutputStream(t)) { o.write(c.getIV()); o.write(x); } move(t, f); return true; } catch (Exception e) { Log.w(TAG, "key " + e.getClass().getSimpleName()); return false; } }
+    private volatile boolean vaultOpen; // the page may read the keys of its data sources once, when it starts
+
+    /* ---- web pages for the AI: public addresses only ---- */
+    static boolean inside(InetAddress a) { byte[] b = a.getAddress(); if (a.isLoopbackAddress() || a.isAnyLocalAddress() || a.isLinkLocalAddress() || a.isSiteLocalAddress() || a.isMulticastAddress()) return true; if (b.length == 4) { int x = b[0] & 255, y = b[1] & 255; return x == 0 || x == 100 && y >= 64 && y < 128 || x == 198 && (y == 18 || y == 19) || x == 192 && y == 0 && b[2] == 0 || x >= 224; } return (b[0] & 0xfe) == 0xfc || b[0] == 0 && b[1] == 0x64 && (b[2] & 255) == 0xff && (b[3] & 255) == 0x9b; }
+    private static void open(String host) throws IOException { for (InetAddress a : InetAddress.getAllByName(host)) if (inside(a)) throw new IOException("closed: this phone and the local network are closed"); }
+    private WebView page; private Runnable pageEnd;
+    /** Pages that build themselves with scripts are drawn behind the app, without any access to it, and then read. */
+    @SuppressLint("SetJavaScriptEnabled") private void drawPage(String id, String url) {
+        endPage(); final WebView w = new WebView(this); final int[] st = {200}; final boolean[] over = {false}; page = w; boolean plain = BuildConfig.DEBUG && !testApi.isEmpty(); WebSettings s = w.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setBlockNetworkImage(true); s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW); s.setMediaPlaybackRequiresUserGesture(true); s.setGeolocationEnabled(false); s.setSupportMultipleWindows(false); s.setUserAgentString(s.getUserAgentString().replace("; wv)", ")").replaceAll(" Version/[\\d.]+", "") + " Shredder");
+        ServiceWorkerController.getInstance().getServiceWorkerWebSettings().setBlockNetworkLoads(true); final Map<String, Boolean> seen = new ConcurrentHashMap<>();
+        w.setWebChromeClient(new WebChromeClient() { @Override public boolean onJsAlert(WebView v, String u, String m, JsResult r) { r.cancel(); return true; } @Override public boolean onJsConfirm(WebView v, String u, String m, JsResult r) { r.cancel(); return true; } @Override public boolean onJsPrompt(WebView v, String u, String m, String d, JsPromptResult r) { r.cancel(); return true; } @Override public boolean onConsoleMessage(ConsoleMessage m) { return true; } });
+        w.setWebViewClient(new WebViewClient() {
+            private boolean ok(Uri u) { String h = u.getHost(); if (offline || h == null || HOST.equals(h)) return false; if (plain && "127.0.0.1".equals(h)) return true; if (!"https".equals(u.getScheme())) return false; return seen.computeIfAbsent(h, x -> { try { open(x); return true; } catch (IOException e) { return false; } }); }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { String c = String.valueOf(r.getUrl().getScheme()); return c.equals("data") || c.equals("blob") || ok(r.getUrl()) ? null : empty(403); }
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { String c = String.valueOf(r.getUrl().getScheme()), h = String.valueOf(r.getUrl().getHost()); return offline || HOST.equals(h) || !(c.equals("https") || plain && h.equals("127.0.0.1")); }
+            @Override public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) { if (r.isForMainFrame()) st[0] = e.getStatusCode(); }
+            @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) { if (r.isForMainFrame() && !over[0]) { over[0] = true; failed(id, new IOException(String.valueOf(e.getDescription()))); endPage(); } }
+            @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { if (!over[0]) { over[0] = true; failed(id, new IOException("the page could not be drawn")); } endPage(); return true; }
+        });
+        pageEnd = () -> over[0] = true; root.addView(w, 0, new FrameLayout.LayoutParams(1280, 2200)); w.loadUrl(url); final int[] last = {-1, 0, 0};
+        ui.postDelayed(new Runnable() { @Override public void run() { if (over[0]) return; w.evaluateJavascript("document.readyState==='loading'||!document.body?0:document.body.innerText.length", r -> { if (over[0]) return; int n = 0; try { n = Integer.parseInt(r); } catch (NumberFormatException e) { /* not ready */ } last[1] = n == last[0] && n > 0 ? last[1] + 1 : 0; last[0] = n; if (last[1] >= 3 || ++last[2] > 46) w.evaluateJavascript("document.documentElement.outerHTML.slice(0,3e6)", h -> { if (over[0]) return; over[0] = true; try { result(id, "{\"status\":" + st[0] + ",\"url\":" + JSONObject.quote(String.valueOf(w.getUrl())) + ",\"html\":" + (h == null ? "\"\"" : h) + "}"); } finally { endPage(); } }); else ui.postDelayed(this, 400); }); } }, 700);
+    }
+    private void endPage() { if (pageEnd != null) { pageEnd.run(); pageEnd = null; } WebView w = page; page = null; if (w != null) { String u = w.getUrl(); root.removeView(w); w.stopLoading(); w.destroy(); CookieManager.getInstance().removeAllCookies(null); try { Uri x = Uri.parse(String.valueOf(u)); if (x.getHost() != null && !HOST.equals(x.getHost())) WebStorage.getInstance().deleteOrigin(x.getScheme() + "://" + x.getHost()); } catch (Exception e) { /* nothing was stored */ } } }
+
+    /* ---- the address a browser comes back to after a sign-in ---- */
+    private volatile ServerSocket loop;
+    private void loopEnd() { ServerSocket s = loop; loop = null; if (s != null) try { s.close(); } catch (IOException e) { /* closed */ } }
+    private void loopRun(String id, String yes, String no) {
+        ServerSocket sv = loop; long end = System.currentTimeMillis() + 300000; try { while (sv != null) { int left = (int) (end - System.currentTimeMillis()); if (left <= 0) throw new SocketTimeoutException(); sv.setSoTimeout(left); try (Socket c = sv.accept()) { c.setSoTimeout(5000); String l = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.ISO_8859_1)).readLine(); String[] p = l == null ? new String[0] : l.split(" "); boolean mine = p.length > 1 && p[1].startsWith("/done"); Uri u = Uri.parse("http://127.0.0.1" + (mine ? p[1] : "/")); String code = mine ? u.getQueryParameter("code") : null, bad = mine ? u.getQueryParameter("error_description") == null ? u.getQueryParameter("error") : u.getQueryParameter("error_description") : null; String[] t = (code != null ? yes : no).split("\\|", 2);
+            byte[] b = (mine ? "<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>Shredder</title><body style=\"font:18px system-ui;display:grid;place-items:center;height:90vh;text-align:center\"><div><h2>" + t[0] + "</h2><p>" + t[1] + "</p></div>" : "").getBytes(StandardCharsets.UTF_8); OutputStream o = c.getOutputStream(); o.write(("HTTP/1.1 " + (mine ? "200 OK" : "404 Not Found") + "\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + b.length + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1)); o.write(b); o.flush();
+            if (code != null) { result(id, new JSONObject().put("code", code).toString()); return; } if (bad != null) { result(id, new JSONObject().put("error", bad).toString()); return; } } catch (SocketTimeoutException e) { if (System.currentTimeMillis() >= end) throw e; } } } catch (SocketTimeoutException e) { result(id, "{\"error\":\"late\"}"); } catch (Exception e) { result(id, "{\"error\":\"closed\"}"); }
+    }
     static byte[] read(InputStream in) throws IOException { try (InputStream i = in) { ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[65536]; int n; while ((n = i.read(b)) > 0) o.write(b, 0, n); return o.toByteArray(); } }
     static void copy(InputStream in, OutputStream out) throws IOException { try (InputStream i = in; OutputStream o = out) { byte[] b = new byte[1 << 18]; int n; while ((n = i.read(b)) > 0) o.write(b, 0, n); } }
     private String nameOf(Uri u) { String n = null; try (Cursor c = getContentResolver().query(u, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) { if (c != null && c.moveToFirst()) n = c.getString(0); } catch (Exception e) { /* fall back to the address */ } if (n == null) n = u.getLastPathSegment(); if (n == null) n = "belge.pdf"; n = n.substring(n.lastIndexOf('/') + 1); return n.toLowerCase(Locale.ROOT).endsWith(".pdf") ? n : n + ".pdf"; }
@@ -158,7 +193,7 @@ public class MainActivity extends Activity {
             android.content.pm.PackageInfo w = WebView.getCurrentWebViewPackage(); JSONObject o = new JSONObject().put("version", BuildConfig.VERSION_NAME).put("key", !key.isEmpty()).put("os", Build.VERSION.RELEASE).put("web", w == null ? "" : w.versionName).put("test", BuildConfig.DEBUG && !testApi.isEmpty()).put("api", testApi).put("w", width()).put("top", root.getPaddingTop()); synchronized (queued) { o.put("files", new JSONArray(queued)); queued.clear(); } loaded = true; return o.toString();
         }
         @JavascriptInterface public void log(String m) { Log.i(TAG, scrub(m)); }
-        @JavascriptInterface public void offline(boolean v) { offline = v; if (v) for (HttpURLConnection c : calls.values()) io.execute(c::disconnect); }
+        @JavascriptInterface public void offline(boolean v) { offline = v; if (v) { for (HttpURLConnection c : calls.values()) io.execute(c::disconnect); ui.post(MainActivity.this::endPage); } }
         @JavascriptInterface public void editing(boolean v) { edit = v; }
         @JavascriptInterface public void look(String theme, String lang) {
             boolean auto = theme.equals("auto"), day = auto && (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) != android.content.res.Configuration.UI_MODE_NIGHT_YES; String k = auto ? (day ? "white" : "") : theme; boolean light = k.equals("white") || k.equals("paper") || k.equals("silver");
@@ -169,8 +204,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void busy(String s, int p) { ui.post(() -> work(s, p)); }
         @JavascriptInterface public String cfg(String v) throws IOException { File f = new File(getFilesDir(), "models.json"); if (!v.isEmpty()) try (OutputStream o = new FileOutputStream(f)) { o.write(v.getBytes(StandardCharsets.UTF_8)); } return f.isFile() ? new String(read(new FileInputStream(f)), StandardCharsets.UTF_8) : ""; }
         @JavascriptInterface public boolean keySet(String v) {
-            if (v.isEmpty()) { keyFile().delete(); key = ""; return true; } try { Cipher c = Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE, secret()); byte[] x = c.doFinal(v.getBytes(StandardCharsets.UTF_8)); try (OutputStream o = new FileOutputStream(keyFile())) { o.write(c.getIV()); o.write(x); } key = v; return true; } catch (Exception e) { Log.w(TAG, "key " + e.getClass().getSimpleName()); return false; }
+            if (!seal(keyFile(), v)) return false; key = v; return true;
         }
+        /* keys of data sources and MCP servers */
+        private File vaultFile() { return new File(getFilesDir(), "vault.bin"); }
+        @JavascriptInterface public boolean vaultOk() { try { secret(); return true; } catch (Exception e) { return false; } }
+        @JavascriptInterface public String vaultLoad() { if (!vaultOpen) return ""; vaultOpen = false; return unseal(vaultFile()); }
+        @JavascriptInterface public boolean vaultSave(String v) { return seal(vaultFile(), v); }
         /* network: only the AI service, only when not offline */
         @JavascriptInterface public void http(String id, String method, String url, String body) {
             io.execute(() -> {
@@ -183,6 +223,22 @@ public class MainActivity extends Activity {
                 } catch (Throwable e) { if (!stopped.contains(id)) send("h", id, "{\"err\":" + JSONObject.quote(scrub(String.valueOf(e.getMessage()))) + "}"); } finally { calls.remove(id); stopped.remove(id); if (c != null) c.disconnect(); }
             });
         }
+        /** Web pages, open APIs and MCP servers. With guard, addresses inside the phone and the local network are refused. The AI key is never added here. */
+        @JavascriptInterface public void fetch(String id, String method, String url, String headers, String body, boolean guard) {
+            io.execute(() -> {
+                HttpURLConnection c = null; try {
+                    if (offline) throw new IOException("offline"); URL u = new URL(url); if (!u.getProtocol().equals("https") && !(BuildConfig.DEBUG && !testApi.isEmpty())) throw new IOException("closed: only https addresses"); if (guard) open(u.getHost()); c = (HttpURLConnection) u.openConnection(); calls.put(id, c); if (stopped.contains(id)) return; c.setInstanceFollowRedirects(false); c.setConnectTimeout(20000); c.setReadTimeout(method.equals("GET") && !guard ? 0 : 120000); c.setUseCaches(false); c.setRequestMethod(method); JSONObject q = new JSONObject(headers); for (Iterator<String> i = q.keys(); i.hasNext(); ) { String k = i.next(); c.setRequestProperty(k, q.getString(k)); }
+                    if (!method.equals("GET") && !method.equals("DELETE")) { byte[] b = body.getBytes(StandardCharsets.UTF_8); c.setDoOutput(true); c.setFixedLengthStreamingMode(b.length); /* so that it can never be sent twice */ try (OutputStream o = c.getOutputStream()) { o.write(b); } }
+                    int s = c.getResponseCode(); JSONObject h = new JSONObject(); for (Map.Entry<String, List<String>> e : c.getHeaderFields().entrySet()) if (e.getKey() != null && !e.getKey().startsWith("X-Android") && !e.getKey().equalsIgnoreCase("set-cookie")) h.put(e.getKey().toLowerCase(Locale.ROOT), String.join(", ", e.getValue())); send("h", id, new JSONObject().put("s", s).put("h", h).toString());
+                    InputStream in = s >= 400 ? c.getErrorStream() : c.getInputStream(); if (in != null) { byte[] b = new byte[49152]; int n; while ((n = in.read(b)) > 0 && !stopped.contains(id)) part(id, b, n); in.close(); } send("h", id, "{\"end\":1}");
+                } catch (Throwable e) { if (!stopped.contains(id)) send("h", id, "{\"err\":" + JSONObject.quote(scrub(e instanceof UnknownHostException ? "the address was not found" : String.valueOf(e.getMessage()))) + "}"); } finally { calls.remove(id); stopped.remove(id); if (c != null) c.disconnect(); }
+            });
+        }
+        @JavascriptInterface public void draw(String id, String url) { ui.post(() -> drawPage(id, url)); }
+        @JavascriptInterface public void drawStop() { ui.post(MainActivity.this::endPage); }
+        @JavascriptInterface public int loopStart() { loopEnd(); for (int p = 41731; p < 41734; p++) try { ServerSocket s = new ServerSocket(); s.setReuseAddress(true); s.bind(new InetSocketAddress(InetAddress.getByAddress(new byte[]{127, 0, 0, 1}), p), 4); loop = s; return p; } catch (IOException e) { /* the next one */ } return 0; }
+        @JavascriptInterface public void loopWait(String id, String yes, String no) { io.execute(() -> loopRun(id, yes, no)); }
+        @JavascriptInterface public void loopStop() { loopEnd(); }
         private void part(String id, byte[] b, int n) { if (n > 0) send("h", id, "{\"b\":\"" + Base64.encodeToString(b, 0, n, Base64.NO_WRAP) + "\"}"); }
         @JavascriptInterface public void httpCancel(String id) { HttpURLConnection c = calls.get(id); if (c != null) { stopped.add(id); io.execute(c::disconnect); } }
         /* temporary files */
