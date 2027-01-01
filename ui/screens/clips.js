@@ -1,6 +1,6 @@
 // Notes made while reading: every highlight and every saved passage with its section, page and topic. Kept in the marks table, so highlights made in older versions are here too.
-import { h, L, S, B, db, btn, ib, icon, sel, seg, inp, clear, toast, menu, uid, when, on, emit, dialog, esc } from '../lib.js'; import { docs, data, get, put, results } from '../store.js'; import { A, nav, refresh } from '../app.js'; import { rich, citeBtn } from '../render.js'; import { askHere } from './ask.js'; import { aiSend, gate, errText, cfgM } from '../runs.js'; import { texPlain } from '../../core/text.js';
-const COL = { y: '#f2c230', g: '#4fc98a', b: '#5aa5ff', p: '#ff7fa8' }; const KINDS = ['hl', 'ul', 'com', 'clip'];
+import { h, L, S, B, db, btn, ib, icon, sel, seg, inp, clear, toast, menu, uid, when, on, emit, dialog, esc } from '../lib.js'; import { docs, data, get, put, results } from '../store.js'; import { A, nav, refresh, TOOLWIN } from '../app.js'; import { rich, citeBtn } from '../render.js'; import { askHere } from './ask.js'; import { aiSend, gate, errText, cfgM } from '../runs.js'; import { texPlain } from '../../core/text.js';
+export const COL = { y: '#f2c230', g: '#4fc98a', b: '#5aa5ff', p: '#ff7fa8' }; const KINDS = ['hl', 'ul', 'com', 'clip'];
 /** Where a passage stands: its section, and the main idea on the same page as a first topic. */
 export async function place(doc, page, atoms) {
   const [Se, At] = await Promise.all([data(doc, 'secs'), data(doc, 'atoms')]); let sec = null; const a = atoms?.length ? At[atoms[0] - 1] : null; if (a && Se[a.sec]) sec = a.sec; else { const f = At.find(x => x.page === page && Se[x.sec]); sec = f ? f.sec : Se.findLastIndex(s => s.p1 <= page); }
@@ -16,11 +16,13 @@ export async function clipForm(m, isNew) {
 }
 const sync = async doc => { if (A.reader?.id === doc) await A.reader.loadMarks(); emit('clips', doc); };
 /** From a selection: opens the form already filled in. */
-export async function clipFromSel(s) { const at = s.atoms?.length ? s.atoms : await (await import('./shred.js')).selAtoms(s); const p = await place(s.doc, s.page, at); const bx = s.boxes?.[s.page]; const inPage = bx?.length && s.type === 'text'; return clipForm({ id: 'k' + uid(), doc: s.doc, page: s.page, kind: inPage ? 'hl' : 'clip', color: 'y', created: Date.now(), data: { ...(inPage ? { b: bx } : { b: bx || [] }), q: s.text || '', ...(s.img ? { img: s.img } : {}), ...p, atoms: at.slice(0, 20) } }, true); }
+export async function clipFromSel(s) { const at = s.atoms?.length ? s.atoms : await (await import('./shred.js')).selAtoms(s); const p = await place(s.doc, s.page, at); const bx = s.boxes?.[s.page]; const inPage = bx?.length && s.type === 'text'; return take({ id: 'k' + uid(), doc: s.doc, page: s.page, kind: inPage ? 'hl' : 'clip', color: inPage && 'ygbp'.includes(S.penCol || 'x') ? S.penCol : 'y', created: Date.now(), data: { ...(inPage ? { b: bx } : { b: bx || [] }), q: s.text || '', ...(s.img ? { img: s.img } : {}), ...p, atoms: at.slice(0, 20) } }); }
 /** From an answer or a summary. */
-export async function clipFromText(doc, text, from) { const pg = A.reader?.id === doc ? A.reader.n : docs.get(doc)?.progress?.p || 1; return clipForm({ id: 'k' + uid(), doc, page: pg, kind: 'clip', color: 'b', created: Date.now(), data: { b: [], q: text, from, ...await place(doc, pg) } }, true); }
+export async function clipFromText(doc, text, from) { const pg = A.reader?.id === doc ? A.reader.n : docs.get(doc)?.progress?.p || 1; return take({ id: 'k' + uid(), doc, page: pg, kind: 'clip', color: 'b', created: Date.now(), data: { b: [], q: text, from, ...await place(doc, pg) } }); }
+/** Into the floating window; the second window of the app has no pages and keeps the form. */
+const take = async m => (TOOLWIN ? clipForm(m, true) : (await import('../notewin.js')).noteFrom(m));
 /* a highlight made on the page gets its section and topic by itself */
-on('markadd', async m => { if (!['hl', 'ul'].includes(m.kind) || m.data.sec !== undefined) return; try { const { selAtoms } = await import('./shred.js'); const p = await place(m.doc, m.page, await selAtoms({ doc: m.doc, pages: [m.page], boxes: { [m.page]: m.data.b } })); Object.assign(m.data, p); await db('put', 'marks', m); emit('clips', m.doc); toast(L('Notlarına eklendi: ', 'Added to your notes: ') + (p.sec || L('s.', 'p.') + m.page), 'ok', [L('Düzenle', 'Edit'), () => clipForm(m)]); } catch (e) { console.error(e); } });
+on('markadd', async m => { if (!['hl', 'ul'].includes(m.kind) || m.data.sec !== undefined) return; try { const { selAtoms } = await import('./shred.js'); const p = await place(m.doc, m.page, await selAtoms({ doc: m.doc, pages: [m.page], boxes: { [m.page]: m.data.b } })); Object.assign(m.data, p); await db('put', 'marks', m); emit('clips', m.doc); if (!get('noteOpen') && !A.reader?.pick.pen) toast(L('Notlarına eklendi: ', 'Added to your notes: ') + (p.sec || L('s.', 'p.') + m.page), 'ok', [L('Not yaz', 'Write a note'), async () => (await import('../notewin.js')).focusNote(m.id)]); } catch (e) { console.error(e); } });
 
 let grp = 'sec', q0 = '', col = '';
 export async function clips(box, all) {
@@ -37,5 +39,5 @@ export async function clips(box, all) {
   const off = on('clips', async d => { if (doc && d !== doc) return; if (document.querySelector('.scr')) return; l = await clipsOf(doc); draw(); }); return off;
 }
 /** A note without a passage. */
-export async function clipNew() { const pg = A.reader?.id === A.doc ? A.reader.n : docs.get(A.doc)?.progress?.p || 1; const n = await clipForm({ id: 'k' + uid(), doc: A.doc, page: pg, kind: 'clip', color: 'g', created: Date.now(), data: { b: [], q: '', ...await place(A.doc, pg), topic: '' } }, true); if (n) nav('notes', {}, { replace: true, force: true }); }
+export async function clipNew() { if (!TOOLWIN) { (await import('../notewin.js')).openNotes(true, true); return; } const pg = A.reader?.id === A.doc ? A.reader.n : docs.get(A.doc)?.progress?.p || 1; const n = await clipForm({ id: 'k' + uid(), doc: A.doc, page: pg, kind: 'clip', color: 'g', created: Date.now(), data: { b: [], q: '', ...await place(A.doc, pg), topic: '' } }, true); if (n) nav('notes', {}, { replace: true, force: true }); }
 void menu; void sel;

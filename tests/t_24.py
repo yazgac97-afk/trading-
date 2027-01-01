@@ -40,8 +40,13 @@ part=sys.argv[1] if len(sys.argv)>1 else 'all'
 # ---- navigation
 if part in('all','nav'):
     a.nav('#/summary/'+C,700);pos=lambda:a.ev("()=>[...document.querySelectorAll('.rail button')].map(b=>{const r=b.getBoundingClientRect();return [b.innerText.trim(),Math.round(r.x),Math.round(r.y)]})")
-    p0=pos();t(len(p0)==14,'14 sections '+str(len(p0)))
-    for s in ['read','ask','visual','numbers','tables','arguments','map','test','cards','notes','summary']:
+    p0=pos();t(len(p0)==9,'9 sections '+str(len(p0)))
+    go('.rail [data-tab-to=study]')
+    for s in ['numbers','tables','arguments','map','shred','visual']:
+        go(f'.subt [data-sub={s}]');t(s in a.ev('location.hash') and pg.locator(f'.subt [data-sub={s}].on').count()==1 and pg.locator('.subt .on').count()==1 and pg.locator('.rail [data-tab-to=study].on').count()==1,'part '+s)
+    go('.subt [data-sub=tables]');go('.rail [data-tab-to=read]');go('.rail [data-tab-to=study]');t('tables' in a.ev('location.hash'),'the last part is remembered');go('.rail [data-tab-to=test]')
+    for s in ['cards','more','know','test']: go(f'.subt [data-sub={s}]');t(pg.locator(f'.subt [data-sub={s}].on').count()==1 and pg.locator('.rail [data-tab-to=test].on').count()==1,'practise '+s)
+    for s in ['read','ask','study','test','notes','summary']:
         go(f'.rail [data-tab-to={s}]');t(pg.locator('.rail button.on').count()==1 and pg.locator(f'.rail [data-tab-to={s}].on').count()==1,'lit '+s);t(pos()==p0,'bar does not move on '+s);t(a.ev("()=>{const r=document.querySelector('[data-id=ai]').getBoundingClientRect();return r.x<20&&r.width>0}"),'AI button stays on '+s);t(pg.locator('.cr').count()==1,'place shown on '+s)
     go('[data-id=navback]');t('notes' in a.ev("location.hash"),'back');go('[data-id=navfwd]');t('summary' in a.ev("location.hash"),'forward');t(pg.locator('[data-id=navfwd]').is_disabled(),'forward off at the end')
     go('.rail [data-id=home]');t(pg.locator('[data-id=ret]').count()==1,'way back to the document');go('[data-id=ret]');t('summary/'+C in a.ev("location.hash"),'returned')

@@ -41,9 +41,10 @@ if (!app.requestSingleInstanceLock()) { app.quit(); } else {
 
   /* ---- windows ---- */
   function lock(w) {
-    w.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//.test(url) && !set.offline) shell.openExternal(url); return { action: 'deny' }; });
+    w.webContents.setWindowOpenHandler(({ url, frameName }) => { if (url === 'about:blank' && frameName === 'shnotes') return { action: 'allow', overrideBrowserWindowOptions: { alwaysOnTop: true, skipTaskbar: false, minWidth: 260, minHeight: 220, autoHideMenuBar: true, backgroundColor: bg(), title: 'Shredder', icon: path.join(ROOT, process.platform === 'win32' ? 'icon.ico' : 'icon.png'), webPreferences: pref() } }; if (/^https?:\/\//.test(url) && !set.offline) shell.openExternal(url); return { action: 'deny' }; });
     w.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://shredder/')) { e.preventDefault(); if (/^https?:\/\//.test(url) && !set.offline) shell.openExternal(url); } });
     w.webContents.on('will-attach-webview', e => e.preventDefault());
+    w.webContents.on('did-create-window', c => { c.setMenu(null); c.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); c.webContents.on('will-navigate', e => e.preventDefault()); });
   }
   const bg = () => ({ 'tt-black': '#000000', 'tt-bluegrid': '#0d1522', 'tt-slate': '#1b1f24', forest: '#0f1613', white: '#f5f6f8', paper: '#f4eee1', silver: '#e0e3e8' })[set.theme] || '#101215';
   const pref = () => ({ preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false, spellcheck: false, backgroundThrottling: false, v8CacheOptions: 'bypassHeatCheck' });

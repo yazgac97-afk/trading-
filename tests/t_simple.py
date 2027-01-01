@@ -46,7 +46,7 @@ while pg.query_selector('[data-q]') and n<22:
 pg.wait_for_selector('[data-score]');W(300);a.shot('s15');pg.click('[data-id=redo]');pg.wait_for_selector('[data-q]');t(True,'mistakes can be redone')
 # ask
 pg.click('[data-tab-to=ask]');W(500);a.shot('s16');pg.fill('.cmp textarea','Ana fikir ne?');pg.keyboard.press('Enter');pg.wait_for_selector('.msg.assistant .bb p',timeout=9000);W(900);a.shot('s17');pg.click('[data-tab-to=summary]');W(400);pg.click('[data-tab-to=ask]');W(500);t(pg.query_selector('.msg.assistant') is not None,'the chat is still there after switching tabs')
-pg.click('.cmp [aria-label="Bağlam ekle"]');W(200);a.shot('s18');pg.keyboard.press('Escape');pg.click('[data-id=more]');W(200);a.shot('s19');t(len(pg.query_selector_all('.menu button'))==4 and len(pg.query_selector_all('.menu .lb'))==2 and len(pg.query_selector_all('.rail button'))==14,'one menu for the rest');pg.keyboard.press('Escape')
+pg.click('.cmp [aria-label="Bağlam ekle"]');W(200);a.shot('s18');pg.keyboard.press('Escape');pg.click('[data-id=more]');W(200);a.shot('s19');t(len(pg.query_selector_all('.menu button'))==3 and len(pg.query_selector_all('.rail button'))==9,'one menu for the rest');pg.keyboard.press('Escape')
 pg.click('[data-id=ptools]');W(200);a.shot('s20');pg.keyboard.press('Escape');pg.click('[data-id=pages]');W(500);a.shot('s21');t(not pg.is_visible('.pages'),'pages can be hidden');pg.click('[data-id=pages]');W(400)
 pg.click('.rail [data-id=settings]');W(500);a.shot('s22');pg.click('[data-tab-to=read]') if pg.query_selector('[data-tab-to=read]') else a.nav('#/read/'+D,700);W(700);a.shot('s23')
 t(not a.errs,'console '+str(a.errs[:4]));a.close();m.stop();t.end('simple')

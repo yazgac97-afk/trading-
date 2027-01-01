@@ -31,7 +31,7 @@ export function segments(items, gapK = 1.15) {
     row.a.push(it); if (it.z >= row.z * 0.9 && it.s.trim().length > 2) { row.y0 = Math.min(row.y0, it.y); row.y1 = Math.max(row.y1, it.y + it.h); row.mid = (row.y0 + row.y1) / 2; row.z = Math.max(row.z, it.z); }
   }
   const segs = [];
-  for (const R of rows) { R.a.sort((a, b) => a.x - b.x); let cur = []; for (const it of R.a) { const p = cur[cur.length - 1]; if (p && it.x - (p.x + p.w) > gapK * Math.max(p.z, it.z)) { segs.push(mkSeg(cur)); cur = []; } cur.push(it); } if (cur.length) segs.push(mkSeg(cur)); }
+  for (const R of rows) { R.a.sort((a, b) => a.x - b.x); let cur = []; for (const it of R.a) { const p = cur[cur.length - 1]; const gap = p ? it.x - (p.x + p.w) : 0, z = p ? Math.max(p.z, it.z) : 0; if (p && (gap > gapK * z || (gap > 0.45 * z && p.q !== undefined && Math.abs(it.q - p.q) > 1))) { segs.push(mkSeg(cur)); cur = []; } cur.push(it); } if (cur.length) segs.push(mkSeg(cur)); }
   return segs;
 }
 
@@ -134,7 +134,7 @@ export function layoutPage(pg) {
   const body = med(segs.filter(s => s.t.length > 20).map(s => s.z)) || med(segs.map(s => s.z)) || 10;
   return { n: pg.n, w: pg.w, h: pg.h, body, order, tables, figs };
 }
-function readingOrder(objs, W) {
+export function readingOrder(objs, W) {
   if (objs.length < 2) return objs;
   const g = gutter(objs.filter(o => o.t !== undefined));
   const byLine = a => { const o = [...a].sort((p, q) => (p.base ?? p.y) - (q.base ?? q.y)); const rows = []; for (const s of o) { const R = rows[rows.length - 1]; const b = s.base ?? s.y; if (R && s.t !== undefined && R.t && Math.abs(R.b - b) < 0.5 * (s.z || 10)) R.a.push(s); else rows.push({ b, t: s.t !== undefined, a: [s] }); } return rows.flatMap(r => r.a.sort((p, q) => p.x - q.x)); };

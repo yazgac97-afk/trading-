@@ -1,6 +1,8 @@
-Shredder 2.4.1, Android sürümü.
+Shredder 2.5.0, Android sürümü.
 
-**Kurulum:** Telefonda `Shredder-2.4.1.apk` dosyasını indir ve aç. İlk kurulumda Android "bilinmeyen kaynaklara izin ver" diye sorar. Sonraki sürümler bunun üzerine kurulur, kütüphanen ve ayarların kalır.
+**Kurulum:** Telefonda `Shredder-2.5.0.apk` dosyasını indir ve aç. İlk kurulumda Android "bilinmeyen kaynaklara izin ver" diye sorar. Sonraki sürümler bunun üzerine kurulur, kütüphanen ve ayarların kalır.
+
+**2.5.0:** Yüzen not penceresi: okurken açık kalır, yazdığın her kelime kendiliğinden kaydolur. Seçim ve vurgulama harfi harfine oturur; vurgunun iki ucu sonradan çekilebilir. Fosforlu kalem. Menüler altı bölüme indirildi.
 
 **2.4.1:** İnternet araması düzeltildi (2.4.0'da "effort: Extra inputs are not permitted" hatası veriyordu). Yuvarlanmış ya da yan satırda duran rakamlar artık boş yere "sayıyı kontrol et" uyarısı almıyor. Dolar işaretli tutarlar formül sanılmıyor. Her belgenin son sohbeti açılışta geri geliyor.
 
