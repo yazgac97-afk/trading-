@@ -2,7 +2,7 @@
 import sys;sys.path.insert(0,'tests');from el import *;from mk import *
 t=T();m=Mock();a=App('/tmp/sp',port=9364,env={'SHREDDER_API_BASE':'http://127.0.0.1:8123'});pg=a.pg;W=pg.wait_for_timeout
 ids={f:a.ev("async p=>{const r=await bridge.call('importFile',p,false);return r.doc.id}",PDF+'/'+f) for f in('digital_tr.pdf','two_col.pdf')};pg.reload();pg.wait_for_selector('body[data-ready="1"]');[a.wait(f) for f in ids];D,E=ids['digital_tr.pdf'],ids['two_col.pdf']
-box=lambda s:pg.query_selector(s).bounding_box();vis=lambda:pg.is_visible('.aip');P='.aip .cmp textarea'
+box=lambda s:pg.query_selector(s).bounding_box();vis=lambda:pg.is_visible('.aip');P='.aip .cmp:not(.talk .cmp) textarea'
 def last(): return [x for x in m.log() if x['body'] and x['body'].get('stream') and not x['body'].get('output_config',{}).get('format')][-1]['body']
 def idle():
     for i in range(80):
@@ -16,13 +16,13 @@ pg.fill('.aip [data-key] input',KEY);pg.click('.aip [data-id=keysave]');W(900);t
 pg.click('[data-id=go]');W(400);pg.query_selector('.dlg [data-id=ok]') and pg.click('.dlg [data-id=ok]');pg.wait_for_selector('.ideas li',timeout=30000);W(2500)
 t(pg.query_selector('.aip [data-chip=scr]') is not None,'screen text attached');pg.fill(P,'Bu ne demek?');pg.keyboard.press('Enter');W(400);idle();x=json.dumps(last()['messages'][-1],ensure_ascii=False);t('on_screen' in x and 'Ana fikirler' in x,'what is on screen is sent');t(pg.query_selector('.aip .msg.assistant .bb p') is not None and '#/summary/' in pg.url,'answer in the panel, page stays');a.shot('p2')
 # part of the panel's own answer
-q=select('.aip .msg.assistant .bb p');a.shot('p3');pg.fill('.selm input','Bu kısım neden böyle?');pg.keyboard.press('Enter');pg.wait_for_selector('.aip .inl .bb',timeout=9000);W(500);b=json.dumps(last()['messages'][-1],ensure_ascii=False);t('selected_part' in b and q[:20] in b,'part of an answer asked');t(pg.query_selector('.aip .msg.assistant .bb .inl') is not None,'reply stands inside the answer');a.shot('p4')
+q=select('.aip .msg.assistant .bb p');a.shot('p3');pg.fill('.selm input','Bu kısım neden böyle?');pg.keyboard.press('Enter');pg.wait_for_selector('.aip .inl .bb',timeout=9000);W(500);b=json.dumps(last()['messages'][-1],ensure_ascii=False);t('selected this part' in b and q[:20] in b,'part of an answer asked');t(pg.query_selector('.aip .msg.assistant .bb .inl') is not None,'reply stands inside the answer');a.shot('p4')
 n=len(m.log());select('.aip .inl .bb',12);pg.click('.selm [data-sel=explain]');W(500);idle();W(600);t(len(pg.query_selector_all('.aip .inl'))==2,'a reply inside an answer can be asked about too');b=json.dumps(last()['messages'][-1],ensure_ascii=False);t('Bu kısım neden' in b,'earlier inline replies are known')
-pg.click('.aip .msg.assistant [aria-label="Bu yanıta soru sor"]');W(200);t(pg.query_selector('.aip [data-chip=sel]') is not None,'whole answer attached');pg.fill(P,'Kısalt');pg.keyboard.press('Enter');W(400);idle();t('selected_text' in json.dumps(last()['messages'][-1]),'whole answer sent as the subject')
+n1=pg.locator('.aip .talk').count();pg.locator('.aip [data-id=askans]').last.click();W(300);pg.keyboard.type('Kısalt');pg.keyboard.press('Enter');W(400);idle();W(200);t(pg.locator('.aip .talk').count()==n1+1 and 'Your answer' in json.dumps(last()['messages'][-1]),'question about a whole answer stays inside it')
 # the app's own output
-q=select('.ideas li p');pg.fill('.selm input','Örnek ver');pg.keyboard.press('Enter');W(400);idle();b=json.dumps(last()['messages'][-1],ensure_ascii=False);t(q[:20] in b and 'selected_text' in b,'part of a main idea asked in the panel');k=len(pg.query_selector_all('.aip .msg'))
+q=select('.ideas li p');pg.fill('.selm input','Örnek ver');pg.keyboard.press('Enter');W(400);idle();b=json.dumps(last()['messages'][-1],ensure_ascii=False);t(q[:20] in b and 'selected this part' in b,'part of a main idea asked');t(pg.locator('.ideas .talk .msg').count()==2,'answered under that idea');k=len(pg.query_selector_all('.aip .msg'))
 # keeps the talk on every screen
-for s in('read','test','ask','summary'): pg.click(f'[data-tab-to={s}]');W(600);t(len(pg.query_selector_all('.msg'))==k,f'same conversation on {s}');t(vis()==(s!='ask'),f'panel on {s}')
+for s in('read','test','ask','summary'): pg.click(f'[data-tab-to={s}]');W(600);t(pg.locator('.msg:not(.ideas .msg)').count()==k,f'same conversation on {s}');t(vis()==(s!='ask'),f'panel on {s}')
 m.ctl(slow=400);pg.fill(P,'Uzun soru');pg.keyboard.press('Enter');W(300);pg.click('[data-tab-to=test]');W(300);pg.click('[data-tab-to=ask]');m.ctl(slow=0);idle();W(300);t(len(pg.query_selector_all('.msg'))==k+2,'answer goes on while screens change')
 a.nav('#/test/'+D,600);pg.click('.seg [data-v="10"]');pg.click('[data-id=start]');pg.wait_for_selector('[data-q]',timeout=30000);W(300);qt=pg.inner_text('.qt')[:25];pg.fill(P,'Bu soruyu anlamadım');pg.keyboard.press('Enter');W(400);idle();t(qt in json.dumps(last()['messages'][-1],ensure_ascii=False),'the open question is known');t(pg.query_selector('[data-q]') is not None,'test stays open');a.shot('p5')
 pg.click('.aip [data-chip=scr] .x');W(100);pg.fill(P,'x');pg.keyboard.press('Enter');W(400);idle();t('on_screen' not in json.dumps(last()['messages'][-1]),'screen text can be left out')
