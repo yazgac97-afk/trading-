@@ -4,7 +4,7 @@ const { DatabaseSync } = require('node:sqlite');
 const fs = require('node:fs'), path = require('node:path');
 const { fold } = require('../core/text.js');
 const dir = workerData.dir, file = path.join(dir, 'shredder.db');
-const VERSION = 2;
+const VERSION = 3;
 let db;
 const TABLES = {
   docs: 'id TEXT PRIMARY KEY, hash TEXT, title TEXT, name TEXT, path TEXT, linked INT, size INT, pages INT, lang TEXT, folder TEXT, fav INT, tags JSON, added INT, opened INT, status TEXT, progress JSON, localonly INT, trashed INT, meta JSON',
@@ -28,12 +28,15 @@ const TABLES = {
   answers: 'id TEXT PRIMARY KEY, question TEXT, doc TEXT, test TEXT, score REAL, created INT, data JSON',
   tests: 'id TEXT PRIMARY KEY, doc TEXT, mode TEXT, status TEXT, created INT, cfg JSON, data JSON',
   cards: 'id TEXT PRIMARY KEY, doc TEXT, front TEXT, back TEXT, due INT, ivl REAL, ease REAL, reps INT, lapses INT, created INT, meta JSON',
+  topics: 'id TEXT PRIMARY KEY, doc TEXT, title TEXT, created INT, updated INT, due INT, ivl REAL, meta JSON',
+  tells: 'id TEXT PRIMARY KEY, topic TEXT, doc TEXT, kind TEXT, created INT, data JSON',
+  slips: 'id TEXT PRIMARY KEY, topic TEXT, doc TEXT, state TEXT, created INT, updated INT, data JSON',
   presets: 'id TEXT PRIMARY KEY, name TEXT, created INT, data JSON',
   requests: 'id TEXT PRIMARY KEY, at INT, doc TEXT, kind TEXT, model TEXT, scope TEXT, bytes INT, intok INT, outtok INT, cached INT, cost REAL, status TEXT, batch INT',
   settings: 'k TEXT PRIMARY KEY, v JSON',
 };
 const COLS = {}, JS = {}; for (const [t, d] of Object.entries(TABLES)) { const c = d.replace(/, PRIMARY KEY\(.*\)$/, '').split(', ').map(x => x.split(' ')); COLS[t] = c.map(x => x[0]); JS[t] = new Set(c.filter(x => x[1] === 'JSON').map(x => x[0])); }
-const IDX = ['atoms(doc,page)', 'nums(doc,page)', 'results(doc,tool)', 'results(run)', 'marks(doc,page)', 'notes(doc)', 'msgs(chat)', 'questions(doc)', 'answers(doc)', 'answers(question)', 'cards(due)', 'requests(at)', 'ledger(doc)', 'runs(doc)', 'steps(run)', 'docs(hash)'];
+const IDX = ['atoms(doc,page)', 'nums(doc,page)', 'results(doc,tool)', 'results(run)', 'marks(doc,page)', 'notes(doc)', 'msgs(chat)', 'questions(doc)', 'answers(doc)', 'answers(question)', 'cards(due)', 'requests(at)', 'ledger(doc)', 'runs(doc)', 'steps(run)', 'docs(hash)', 'topics(doc)', 'tells(topic)', 'slips(doc)'];
 
 function open() {
   fs.mkdirSync(dir, { recursive: true }); const existed = fs.existsSync(file);

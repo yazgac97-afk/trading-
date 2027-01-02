@@ -1,0 +1,4 @@
+// Fetches the native speech library from the npm registry; it is not kept in the repository.
+import { execFileSync } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+const V = '2.0.4', N = { 'win32-x64': ['sherpa-onnx-win-x64', ['sherpa-onnx.node', 'sherpa-onnx-c-api.dll', 'onnxruntime.dll']], 'linux-x64': ['sherpa-onnx-linux-x64', ['sherpa-onnx.node', 'libsherpa-onnx-c-api.so', 'libonnxruntime.so']] };
+export function get(plat) { const [p, files] = N[plat], t = fs.mkdtempSync(path.join(os.tmpdir(), 'sl-')); const f = execFileSync('npm', ['pack', `${p}@${V}`, '--silent'], { cwd: t }).toString().trim().split('\n').pop(); execFileSync('tar', ['xzf', f], { cwd: t }); fs.mkdirSync(`assets/speech/${plat}`, { recursive: true }); for (const x of files) fs.copyFileSync(path.join(t, 'package', x), `assets/speech/${plat}/${x}`); fs.rmSync(t, { recursive: true, force: true }); }

@@ -10,3 +10,5 @@ android/local.properties
 *.keystore
 ci
 __pycache__
+assets/speech/win32-x64
+assets/speech/linux-x64
