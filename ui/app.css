@@ -302,3 +302,4 @@ html:not(.and) .subt{flex-wrap:wrap;overflow:visible}
 @media(max-width:699px){.indoc .top .dt{max-width:none;flex:1 1 0;justify-content:flex-start}.indoc .top>.gr{display:none}}
 .and .cmp:not(.ed)>.tls .btn,.and .cmp:not(.ed)>.tls .btn:not([data-id=webon]){flex:0 1 auto;flex-direction:column;gap:2px;width:auto;min-width:44px;padding:4px 7px;font-size:11.5px;line-height:1.2}.and .cmp:not(.ed)>.cl>span:last-child .btn{font-size:0;gap:0;width:44px;padding:0;justify-content:center}.and .cmp:not(.ed)>.cl>.btn{width:38px}
 .noans{justify-content:flex-end;margin-top:2px}.msgs{overflow-x:hidden}.msgs>.msg{max-width:100%}.msgs .msg .bb{max-width:100%;min-width:0}.msg .bb :is(table,pre,.katex-display){max-width:100%;overflow-x:auto}
+.msg .ac{flex-wrap:wrap}.msg .ac>span{white-space:nowrap}
