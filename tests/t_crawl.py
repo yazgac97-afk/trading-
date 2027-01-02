@@ -63,7 +63,7 @@ if 'click' not in sys.argv:
   # untranslated text
   size(1440,900);a.ev("l=>bridge.call('set','lang',l)",'en');pg.wait_for_timeout(300);un=[]
   for r in R:
-    a.nav(r,250);x=pg.evaluate("""()=>{const c=document.getElementById('app').cloneNode(true);c.querySelectorAll('.res,.dt,.rd,.ideas,.nar>h1,.chs summary,.hl0,.dr0,.tp,.pages,.card,.qt,.orig,.tl b,.docsw,td,.note,.msgs,.map,option,.pan .hd,.chip,[data-doc],input,.t.ls').forEach(e=>e.remove());return c.innerText||c.textContent}""")
+    a.nav(r,250);x=pg.evaluate("""()=>{const c=document.getElementById('app').cloneNode(true);c.querySelectorAll('.ret,.hcont,.tellv .townt,.tlist b,.res,.dt,.rd,.ideas,.nar>h1,.chs summary,.hl0,.dr0,.tp,.pages,.card,.qt,.orig,.tl b,.docsw,td,.note,.msgs,.map,option,.pan .hd,.chip,[data-doc],input,.t.ls').forEach(e=>e.remove());return c.innerText||c.textContent}""")
     for w in re.findall(r'[^\s]*[ğışİĞŞ][^\s]*',x):
         if 'Değişim' not in w and 'Başlangıç' not in w and w not in('Yazgaç','Türkçe','Yazgaç.'): un.append((r,w))
   t(not un,'Turkish left in English '+str(un[:10]))

@@ -8,7 +8,7 @@ const ask = (m, ...a) => new Promise((r, j) => { const id = nid(); waits.set(id,
 const emit = (c, d) => { for (const f of L[c] || []) f(d); };
 window.__n = (t, id, d) => {
   if (t === 'r') { const w = waits.get(id); waits.delete(id); if (w) d && d.error ? w[1](new Error(d.error)) : w[0](d); }
-  else if (t === 'h') http.get(id)?.(d); else if (t === 'tts') window.speechSynthesis.__ev(id, d); else if (t === 'files') emit('open-files', d); else if (t === 'hide') mirror(true); else if (t === 'metrics') { info.w = d.w; setZoom(zoom); for (const t of [250, 800]) setTimeout(() => dispatchEvent(new Event('resize')), t); }
+  else if (t === 'h') http.get(id)?.(d); else if (t === 'tts') window.speechSynthesis.__ev(id, d); else if (t === 'files') emit('open-files', d); else if (t === 'ear') { const k = Object.keys(d)[0], v = d[k]; emit('speech', k === 'err' ? { type: 'error', id, code: v, message: v } : k === 'text' ? { type: 'text', id, text: v } : k === 'level' ? { type: 'level', id, v } : k === 'part' ? { type: 'part', id, text: v } : { type: k, id }); } else if (t === 'hide') mirror(true); else if (t === 'metrics') { info.w = d.w; setZoom(zoom); for (const t of [250, 800]) setTimeout(() => dispatchEvent(new Event('resize')), t); }
 };
 /* ---- data sources, web pages and MCP servers ---- */
 const safeStorage = { isAsyncEncryptionAvailable: async () => N.vaultOk(), encryptStringAsync: async s => s, decryptStringAsync: async s => ({ result: String(s) || '{}' }) };
@@ -50,6 +50,7 @@ const H = {
   keySet: async v => { v = String(v || '').trim(); if (!N.keySet(v)) return { ok: false, why: 'nosecure' }; hasKey = !!v; return { ok: true, has: hasKey }; },
   cfg: loadCfg, cfgOpen: () => true, cfgSet: async p => { const u = { ...cfg, ...p }; delete u.error; N.cfg(JSON.stringify(u, null, 2)); return loadCfg(); },
   ai: async (id, req) => { try { return { r: await ai.send(id, req, (type, data) => emit('ai', { id, type, data })) }; } catch (e) { if (e.code !== 'aborted') N.log('ai ' + e.code + ' ' + (e.status || '')); return { e: { code: e.code || 'server', message: ai.scrub(e.message) } }; } },
+  speechState: () => ({ can: N.earCan(), ready: N.earCan(), busy: null, size: 0, disk: 0 }), speechStart: lang => { const id = nid(); N.ear(id, lang === 'tr' || lang === 'en' ? lang : ''); return id; }, speechStop: id => { N.earStop(String(id)); return true; }, speechAbort: id => { N.earDrop(String(id)); return true; },
   aiCancel: id => ai.cancel(id), aiCount: () => ({ sent: ai.count(), blocked: 0 }),
   aiCall: async (m, ...a) => { try { if (!['models', 'batchCreate', 'batchGet', 'batchCancel', 'batchResults'].includes(m)) throw new Error('not allowed'); return { r: await ai[m](...a) }; } catch (e) { return { e: { code: e.code || 'server', message: ai.scrub(e.message) } }; } },
   pick: async o => (await ask('pick', !!o.folder, !!o.multi)) || [],

@@ -12,6 +12,7 @@ import android.os.*;
 import android.print.*;
 import android.provider.*;
 import android.security.keystore.*;
+import android.speech.*;
 import android.speech.tts.*;
 import android.util.Base64;
 import android.util.Log;
@@ -123,9 +124,40 @@ public class MainActivity extends Activity {
     }
     private void flush() { String s; synchronized (queued) { if (queued.isEmpty()) return; s = new JSONArray(queued).toString(); queued.clear(); } send("files", "", s); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); take(i); }
-    @Override protected void onPause() { super.onPause(); send("hide", "", "null"); }
+    @Override protected void onPause() { super.onPause(); send("hide", "", "null"); if (earOn) earStop(); }
+    /* speech to text: Android's own recogniser; it goes on over pauses until it is told to stop */
+    private SpeechRecognizer ear; private String earId = "", earLang = "", earNext = ""; private volatile boolean earOn; private long earLevel; private int earTry;
+    private void earSay(String id, String k, Object v) { try { send("ear", id, new JSONObject().put(k, v).toString()); } catch (JSONException e) { Log.w(TAG, "ear"); } }
+    @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) { super.onRequestPermissionsResult(code, p, r); if (code != 77) return; if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) earStart(earNext, earLang); else earSay(earNext, "err", "NotAllowedError"); }
+    private void earAsk(String id, String lang) { earLang = lang; earNext = id; if (checkSelfPermission("android.permission.RECORD_AUDIO") == PackageManager.PERMISSION_GRANTED) earStart(id, lang); else requestPermissions(new String[]{"android.permission.RECORD_AUDIO"}, 77); }
+    private void earStart(String id, String lang) {
+        earDrop(); earId = id; earLang = lang; earTry = 0; boolean local = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(this); if (offline && !local) { earSay(id, "err", "offline"); return; } if (!local && !SpeechRecognizer.isRecognitionAvailable(this)) { earSay(id, "err", "none"); return; }
+        ear = offline ? SpeechRecognizer.createOnDeviceSpeechRecognizer(this) : SpeechRecognizer.isRecognitionAvailable(this) ? SpeechRecognizer.createSpeechRecognizer(this) : SpeechRecognizer.createOnDeviceSpeechRecognizer(this); earOn = true;
+        ear.setRecognitionListener(new RecognitionListener() {
+            private String first(Bundle b) { ArrayList<String> l = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); return l == null || l.isEmpty() || l.get(0) == null ? "" : l.get(0).trim(); } private boolean mine() { return earId.equals(id); }
+            private void done(Bundle b) { String t = first(b); if (!t.isEmpty()) { earTry = 0; earSay(id, "text", t); } }
+            public void onReadyForSpeech(Bundle b) { if (mine()) earSay(id, "ready", 1); } public void onBeginningOfSpeech() { } public void onBufferReceived(byte[] b) { } public void onEndOfSpeech() { } public void onEvent(int t, Bundle b) { }
+            public void onRmsChanged(float v) { long n = SystemClock.uptimeMillis(); if (mine() && n - earLevel > 90) { earLevel = n; earSay(id, "level", Math.max(0, Math.min(1, (v + 1) / 11))); } }
+            public void onPartialResults(Bundle b) { String t = first(b); if (mine() && !t.isEmpty()) earSay(id, "part", t); }
+            public void onResults(Bundle b) { if (!mine()) return; done(b); again(0); }
+            @Override public void onSegmentResults(Bundle b) { if (mine()) done(b); } @Override public void onEndOfSegmentedSession() { if (mine()) again(0); }
+            private void again(int wait) { if (!earOn) { earEnd(id); return; } ui.postDelayed(() -> { if (earOn && mine()) earGo(); else if (mine()) earEnd(id); }, wait); }
+            public void onError(int c) { if (!mine()) return; if (!earOn) { earEnd(id); return; } if (c == SpeechRecognizer.ERROR_NO_MATCH || c == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) { again(50); return; } if ((c == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || c == SpeechRecognizer.ERROR_CLIENT || c == 11) && earTry++ < 4) { again(350); return; }
+                earSay(id, "err", c == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ? "NotAllowedError" : c == SpeechRecognizer.ERROR_AUDIO ? "NotReadableError" : c == SpeechRecognizer.ERROR_NETWORK || c == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || c == SpeechRecognizer.ERROR_SERVER ? "network" : c == 12 || c == 13 ? "language" : "code " + c); earDrop(); }
+        }); earGo();
+    }
+    private void earGo() {
+        String main = earLang.equals("en") ? "en-US" : "tr-TR"; Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE, main).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true).putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName()).putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, offline);
+        if (Build.VERSION.SDK_INT >= 33) i.putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY).putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS).putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 20000);
+        if (Build.VERSION.SDK_INT >= 34 && earLang.isEmpty()) { ArrayList<String> both = new ArrayList<>(Arrays.asList("tr-TR", "en-US")); i.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true).putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, both).putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_BALANCED).putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, both); }
+        try { ear.startListening(i); } catch (RuntimeException e) { earSay(earId, "err", "none"); earDrop(); }
+    }
+    /** The last words are still on their way when he stops; they are waited for, but not for ever. */
+    private void earStop() { if (!earOn) return; earOn = false; String id = earId; if (ear != null) ear.stopListening(); ui.postDelayed(() -> { if (earId.equals(id) && !earOn) earEnd(id); }, 5000); }
+    private void earEnd(String id) { earDrop(); earSay(id, "end", 1); }
+    private void earDrop() { earOn = false; earId = ""; SpeechRecognizer e = ear; ear = null; if (e != null) { e.cancel(); e.destroy(); } }
     @Override protected void onStop() { super.onStop(); send("hide", "", "null"); }
-    @Override protected void onDestroy() { if (tts != null) tts.shutdown(); stopService(new Intent(this, Work.class)); if (web != null) web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { earDrop(); if (tts != null) tts.shutdown(); stopService(new Intent(this, Work.class)); if (web != null) web.destroy(); super.onDestroy(); }
     /** The camera app writes the picture into Pictures/Shredder; an unused entry is removed again. */
     private void camera() {
         ContentValues v = new ContentValues(); v.put("_display_name", "Shredder_" + System.currentTimeMillis() + ".jpg"); v.put("mime_type", "image/jpeg"); v.put("relative_path", "Pictures/Shredder"); Uri u = null; try { u = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v); } catch (Exception e) { Log.w(TAG, "camera " + e.getMessage()); } final Uri f = u; ValueCallback<Uri[]> c = chooser; chooser = null; if (f == null) { c.onReceiveValue(null); return; }
@@ -211,6 +243,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean vaultOk() { try { secret(); return true; } catch (Exception e) { return false; } }
         @JavascriptInterface public String vaultLoad() { if (!vaultOpen) return ""; vaultOpen = false; return unseal(vaultFile()); }
         @JavascriptInterface public boolean vaultSave(String v) { return seal(vaultFile(), v); }
+        /* speech to text */
+        @JavascriptInterface public boolean earCan() { return SpeechRecognizer.isRecognitionAvailable(MainActivity.this) || Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(MainActivity.this); }
+        @JavascriptInterface public void ear(String id, String lang) { ui.post(() -> earAsk(id, lang)); }
+        @JavascriptInterface public void earStop(String id) { ui.post(() -> { if (earId.equals(id)) MainActivity.this.earStop(); }); }
+        @JavascriptInterface public void earDrop(String id) { ui.post(() -> { if (earId.equals(id)) MainActivity.this.earDrop(); }); }
         /* network: only the AI service, only when not offline */
         @JavascriptInterface public void http(String id, String method, String url, String body) {
             io.execute(() -> {
