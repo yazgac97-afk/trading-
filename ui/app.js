@@ -10,7 +10,7 @@ export const url = (name, doc, q) => `#/${name}${doc ? '/' + doc : ''}${q && Obj
 /** From 700 px: one bar at the top says where you are, and three columns stand below it: AI, the document, the work. */
 const WIDE = () => !TOOLWIN && innerWidth >= 700; const WORK = () => DOCS.has(A.route.name) && !!A.doc;
 /** The AI column leaves enough room for the pages and the work beside each other, as long as the window allows it. */
-const aiW = () => { const room = WORK() && innerWidth >= 940 ? innerWidth - 656 : innerWidth * 0.7; return Math.max(284, Math.min(Math.round(room), get('aiW') || (innerWidth < 1400 ? 340 : 400))); };
+const aiW = () => { const room = WORK() && innerWidth >= 940 ? innerWidth - 656 : innerWidth * 0.7; return Math.max(284, Math.min(Math.round(room), get('aiW') || (innerWidth < 1400 ? 340 : 424))); };
 /** The side window (notes, notebook, explaining) stands at the right edge when it is fixed there. */
 const sideW = () => (!TOOLWIN && A.sideW ? A.sideW() : 0); export const bodyW = () => innerWidth - dockW() - sideW(); export const freeW = () => innerWidth - dockW(); export const relay = async () => { if (layout() !== lastLy) await render(true); else top(); };
 /** Loose: the panel floats above the app and can be moved and sized freely. Docked: it stands on the left. */

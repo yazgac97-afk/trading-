@@ -1,4 +1,4 @@
-﻿SHREDDER 3.1.0  (Windows 10 / 11, 64 bit)
+﻿SHREDDER 3.1.1  (Windows 10 / 11, 64 bit)
 
 TÜRKÇE
 1. Zip dosyasına sağ tıkla, "Extract All" seç. Uygulamayı zip'in içinden çalıştırma.
