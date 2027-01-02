@@ -89,7 +89,7 @@ a.nav('#/settings',200);start(['mc'],3,ai=True,mode='exam',only='all');t(':' in 
 for k in('socratic','oral','debate'):
     a.nav('#/test/'+D+'?t=more',400);pg.click(f'[data-mode={k}]');pg.click('[data-id=start]');W(400);pg.click('.tool [data-id=send]');W(500);idle();W(200);t(pg.query_selector('.tool .msg.assistant') is not None,'mode '+k)
 t('opposite' in json.dumps(last()) ,'debate prompt')
-a.nav('#/test/'+D+'?t=more',400);pg.click('[data-mode=teach]');pg.click('[data-id=start]');W(400);pg.fill('[data-ans-in]','Tahvil fiyatı ile faiz ters yönde hareket eder çünkü iskonto oranı artar.');pg.click('[data-id=answer]');W(1200);t('/ 10' in pg.inner_text('.tool'),'teach back');a.shot('r_teach')
+a.nav('#/test/'+D+'?t=more',400);pg.click('[data-mode=teach]');W(700);t('#/tell' in a.ev('()=>location.hash'),'the old way in leads to the new section');pg.fill('.tta','Tahvil fiyatı ile faiz ters yönde hareket eder çünkü iskonto oranı artar.');pg.click('[data-id=tgo]');pg.wait_for_selector('.tent .tellout',timeout=20000);t('Eksik kalanlar' in pg.inner_text('.tool'),'teach back');a.shot('r_teach')
 # cards
 a.nav('#/test/'+D+'?t=more',400);pg.click('[data-mode=cards]');W(200);pg.click('button:has-text("Belgeden kart üret")');W(900);n=a.db('count','cards');t(n>3,'cards made '+str(n));a.nav('#/test/'+D+'?t=cards',600);pg.keyboard.press('Space');W(150);t(pg.query_selector('[data-back]') is not None,'flip');a.shot('r_card');pg.click('[data-id=g2]');W(200);c=[x for x in a.db('list','cards',{}) if x['reps']==1];t(len(c)==1 and c[0]['ivl']==1 and c[0]['due']>time.time()*1000,'schedule');a.nav('#/test/'+D+'?t=know',500);t('%' in pg.inner_text('.tool'),'knowledge');a.shot('r_know')
 # ---- notes
@@ -113,7 +113,7 @@ a.ev("([p,d])=>window.__shTest.anki(d,p)",[OUT+'/c.apkg',D]);z=zipfile.ZipFile(O
 # listen: no voices on this machine, so the message is what we can check
 # ---- layouts and second window
 a.nav('#/summary/'+D,700)
-for k,v in(('tool',False),('side',True)): pg.click('[data-id=pages]');W(500);t(pg.is_visible('.pages')==v and pg.is_visible('.tool'),'layout '+k)
+for k,v in(('sec',False),('side',True)): pg.click(f'[data-view={k}]');W(500);t(pg.is_visible('.pages')==v and pg.is_visible('.tool'),'layout '+k)
 a.ev("()=>bridge.call('set','layout','stack')");a.nav('#/summary/'+D,600);t(pg.query_selector('.body.stack') is not None,'layout stack');a.ev("()=>bridge.call('set','layout',null)");a.nav('#/summary/'+D,600)
 r=pg.query_selector('.body>.div').bounding_box();pg.mouse.move(r['x']+2,r['y']+300);pg.mouse.down();pg.mouse.move(r['x']+160,r['y']+300,steps=5);pg.mouse.up();W(500);s1=a.db('get','settings','split')['v'];t(s1>55,'divider remembered '+str(s1))
 pg.click('[data-id=more]');pg.click('.menu button:has-text("Ayrı pencerede")');W(1800);pp=[p for c in a.b.contexts for p in c.pages if 'tool=1' in p.url];t(len(pp)==1,'second window')

@@ -21,7 +21,7 @@ module.exports = function ({ dir, root, fork, fetchFn, offline, send, log, test 
   }
   const go = m => { clearTimeout(idle); proc().postMessage(m); }, base = () => ({ lib, model, vad, threads: Math.max(2, Math.min(8, Math.ceil(os.cpus().length * 0.6))) });
   return {
-    speechState: state, speechInstall: () => { install(); return true; }, speechCancel: () => { if (job) { job.off = true; job.ac?.abort(); if (job.no) { const n = job.no; kill(); n(err('cancelled')); } } return true; },
+    speechState: state, speechInstall: () => { install().catch(e => tell('failed', { code: e.code || 'error', message: e.message })); return true; }, speechCancel: () => { if (job) { job.off = true; job.ac?.abort(); if (job.no) { const n = job.no; kill(); n(err('cancelled')); } } return true; },
     speechRemove: async () => { if (job || cur) return state(); kill(); await fsp.rm(model, { recursive: true, force: true }); await fsp.rm(part, { force: true }); return state(); },
     speechWarm: () => { if (state().ready && !w) { go({ t: 'load', ...base() }); rest(); } return true; },
     speechStart: lang => { if (!state().ready) throw new Error('speech is not installed'); if (cur) go({ t: 'abort' }); cur = 's' + crypto.randomBytes(5).toString('hex'); go({ t: 'start', id: cur, lang, ...base() }); return cur; },

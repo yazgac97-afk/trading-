@@ -40,14 +40,14 @@ part=sys.argv[1] if len(sys.argv)>1 else 'all'
 # ---- navigation
 if part in('all','nav'):
     a.nav('#/summary/'+C,700);pos=lambda:a.ev("()=>[...document.querySelectorAll('.rail button')].map(b=>{const r=b.getBoundingClientRect();return [b.innerText.trim(),Math.round(r.x),Math.round(r.y)]})")
-    p0=pos();t(len(p0)==9,'9 sections '+str(len(p0)))
+    p0=pos();t(len(p0)==10,'10 sections '+str(len(p0)))
     go('.rail [data-tab-to=study]')
     for s in ['numbers','tables','arguments','map','shred','visual']:
         go(f'.subt [data-sub={s}]');t(s in a.ev('location.hash') and pg.locator(f'.subt [data-sub={s}].on').count()==1 and pg.locator('.subt .on').count()==1 and pg.locator('.rail [data-tab-to=study].on').count()==1,'part '+s)
     go('.subt [data-sub=tables]');go('.rail [data-tab-to=read]');go('.rail [data-tab-to=study]');t('tables' in a.ev('location.hash'),'the last part is remembered');go('.rail [data-tab-to=test]')
     for s in ['cards','more','know','test']: go(f'.subt [data-sub={s}]');t(pg.locator(f'.subt [data-sub={s}].on').count()==1 and pg.locator('.rail [data-tab-to=test].on').count()==1,'practise '+s)
     for s in ['read','ask','study','test','notes','summary']:
-        go(f'.rail [data-tab-to={s}]');t(pg.locator('.rail button.on').count()==1 and pg.locator(f'.rail [data-tab-to={s}].on').count()==1,'lit '+s);t(pos()==p0,'bar does not move on '+s);t(a.ev("()=>{const r=document.querySelector('[data-id=ai]').getBoundingClientRect();return r.x<20&&r.width>0}"),'AI button stays on '+s);t(pg.locator('.cr').count()==1,'place shown on '+s)
+        go(f'.rail [data-tab-to={s}]');t(pg.locator('.rail button.on').count()==1 and pg.locator(f'.rail [data-tab-to={s}].on').count()==1,'lit '+s);t(pos()==p0,'bar does not move on '+s);t(a.ev("()=>{const r=document.querySelector('[data-id=ai]').getBoundingClientRect();return r.x<20&&r.width>0}"),'AI button stays on '+s);t(pg.locator('.views button.on').count()==1,'view shown on '+s)
     go('[data-id=navback]');t('notes' in a.ev("location.hash"),'back');go('[data-id=navfwd]');t('summary' in a.ev("location.hash"),'forward');t(pg.locator('[data-id=navfwd]').is_disabled(),'forward off at the end')
     go('.rail [data-id=home]');t(pg.locator('[data-id=ret]').count()==1,'way back to the document');go('[data-id=ret]');t('summary/'+C in a.ev("location.hash"),'returned')
     go('.rail [data-id=settings]');a.nav('#/settings?g=general',500);a.ev("()=>{document.querySelector('.tool').scrollTop=260}");pg.wait_for_timeout(100);go('.rail [data-tab-to=summary]');a.shot('v_nav')
@@ -105,8 +105,8 @@ if part in('all','chat'):
 # ---- panel, selection, summary
 if part in('all','panel'):
     a.nav('#/summary/'+C,700);a.ev("()=>bridge.call('set','aiOpen',true)");reload();a.nav('#/summary/'+C,900);box=lambda:a.ev("()=>{const r=document.querySelector('.aip').getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(Math.round)}")
-    b0=box();t(b0[0]==76,'panel beside the bar');fs=lambda:a.ev("()=>document.querySelector('.aip .cmp textarea').getBoundingClientRect().height");f0=fs();go('[data-id=aizi]');go('[data-id=aizi]');t(fs()>f0*1.1,'panel text larger');go('[data-id=aizo]');t(a.ev("()=>bridge.call('db','get','settings','aiZ')")['v']==1.1,'zoom kept')
-    go('[data-id=aifl]');pg.click('.menu button:has-text("Ayrı: taşı")');pg.wait_for_timeout(500);b1=box();t(pg.locator('.aip.flt').count()==1 and a.ev("()=>document.querySelector('.body').getBoundingClientRect().x")==76,'loose panel gives its place back');h=a.ev("()=>{const r=document.querySelector('.aip .chh b').getBoundingClientRect();return [r.x+20,r.y+8]}")
+    b0=box();t(b0[0]==84,'panel beside the bar');fs=lambda:a.ev("()=>document.querySelector('.aip .cmp textarea').getBoundingClientRect().height");f0=fs();go('[data-id=aizi]');go('[data-id=aizi]');t(fs()>f0*1.1,'panel text larger');go('[data-id=aizo]');t(a.ev("()=>bridge.call('db','get','settings','aiZ')")['v']==1.1,'zoom kept')
+    go('[data-id=aifl]');pg.click('.menu button:has-text("Ayrı: taşı")');pg.wait_for_timeout(500);b1=box();t(pg.locator('.aip.flt').count()==1 and a.ev("()=>document.querySelector('.body').getBoundingClientRect().x")==84,'loose panel gives its place back');h=a.ev("()=>{const r=document.querySelector('.aip .chh b').getBoundingClientRect();return [r.x+20,r.y+8]}")
     pg.mouse.move(*h);pg.mouse.down();pg.mouse.move(h[0]+300,h[1]+60,steps=6);pg.mouse.up();pg.wait_for_timeout(200);b2=box();t(abs(b2[0]-b1[0]-300)<4 and abs(b2[1]-b1[1]-60)<4,'moved '+str(b1)+str(b2))
     pg.mouse.move(b2[0]+b2[2]-6,b2[1]+b2[3]-6);pg.mouse.down();pg.mouse.move(b2[0]+b2[2]+114,b2[1]+b2[3]-106,steps=6);pg.mouse.up();pg.wait_for_timeout(200);b3=box();t(abs(b3[2]-b2[2]-120)<6 and abs(b3[3]-b2[3]+100)<6,'wider and shorter '+str(b3));a.shot('v_float')
     # S anywhere: over the output, then over the page

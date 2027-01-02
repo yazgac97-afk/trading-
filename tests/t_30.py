@@ -28,7 +28,7 @@ a.shot('t30_say')
 # --- question about the output is answered inside it
 pg.click('.tent [data-id=askhere]');W(500);t(pg.is_visible('.tent .mini textarea'),'question box inside');pg.fill('.tent .mini textarea','Neden?');pg.keyboard.press('Enter');pg.wait_for_selector('.tent .mini .msg.assistant',timeout=15000);W(900);t(pg.locator('.tent .mini .msg.assistant').count()>=1,'answer inside')
 # --- mistakes
-t(pg.inner_text('.ttabs .cn')=='1','one open mistake counted');pg.click('[data-tt=slips]');W(600);t(pg.locator('.tslip').count()==1,'mistake book of the subject');a.shot('t30_slips')
+t(pg.inner_text('.ttabs .tcn')=='1','one open mistake counted');pg.click('[data-tt=slips]');W(600);t(pg.locator('.tslip').count()==1,'mistake book of the subject');a.shot('t30_slips')
 # --- a second explanation repeats the mistake: the book is not doubled; earlier text goes along
 pg.click('[data-tt=say]');W(500);m.ctl(tellghost=0,telltip=0,tellcalc=0);pg.fill('.tta','Yine söylüyorum: fiyat faizle aynı yönde gider.');n0=len(m.log());pg.click('[data-id=tgo]');W(300);pg.wait_for_function("()=>document.querySelectorAll('.tent .tellout').length===2",timeout=20000);W(500);S=a.db('list','slips',{});t(len(S)==1 and S[0]['data']['bad']==2,'same mistake counted, not doubled');bd=m.log()[n0]['body'];tx=json.dumps(bd,ensure_ascii=False);t('his_explanation_so_far' in tx and 'earlier_mistakes' in tx,'earlier text and mistakes go along')
 # --- test by writing
