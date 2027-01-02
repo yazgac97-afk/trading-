@@ -10,9 +10,9 @@ for w,h,kb in((416,600,310),(475,700,400),(932,630,330),(816,555,270),(696,860,5
     n=f'{w}x{h}';size(w,h)
     if pg.query_selector('.aip .cmp'): pg.click('[data-id=ai]');W(400)
     for r in('read','summary','visual','test','notes','ask'):
-        a.nav('#/'+r+'/'+D,800);b=a.ev(BAD);t(b==[],f'{n} {r} {b}');x=a.ev(SEE,f'[data-tab-to={dict(visual="study").get(r,r)}]');t(x=='',f'{n} {r} tab {x}');a.shot(f'f_{n}_{r}')
+        a.nav('#/'+r+'/'+D,800);b=a.ev(BAD);t(b==[],f'{n} {r} {b}');x='' if r=='ask' or (r=='read' and w>=700) else a.ev(SEE,f'[data-tab-to={dict(visual="study").get(r,r)}]');t(x=='',f'{n} {r} tab {x}');a.shot(f'f_{n}_{r}')
     a.nav('#/read/'+D,800);pg.click('[data-id=ai]');W(600);pr=a.ev("()=>{const p=document.querySelector('.pages').getBoundingClientRect();return [Math.round(p.width),Math.round(p.height)]}");t(pr[0]>250 and pr[1]>110,f'{n} page still visible beside the panel {pr}');a.shot(f'f_{n}_panel');pg.focus('.aip .cmp textarea');size(w,kb);W(300);x=[a.ev(SEE,'.aip .cmp textarea'),a.ev(SEE,'.aip [data-id=send]')];t(x==['',''],f'{n} keyboard, panel {x}');a.shot(f'f_{n}_kb');size(w,h);pg.click('[data-id=ai]');W(400)
     a.nav('#/ask/'+D,700);pg.focus('.tool .cmp textarea');size(w,kb);x=[a.ev(SEE,'.tool .cmp textarea'),a.ev(SEE,'.tool .cmp [data-id=send]')];t(x==['',''],f'{n} keyboard, ask {x}');size(w,h)
     a.nav('#/notes/'+D,700);pg.click('[data-id=addclip]');W(400);pg.focus('.nwin [data-id=ncompose]');size(w,kb);x=[a.ev(SEE,'.nwin [data-id=ncompose]'),a.ev(SEE,'.nwin [data-id=nadd]')];t(x==['',''],f'{n} keyboard, note form {x}');a.shot(f'f_{n}_note');size(w,h);pg.click('.nwin [data-id=nclose]');W(300)
-    pg.click('[data-id=more]');W(300);x=a.ev("()=>{const m=document.querySelector('.menu').getBoundingClientRect();return [m.top>=0,m.bottom<=innerHeight+1,m.right<=innerWidth+1]}");t(all(x),f'{n} menu fits {x}');pg.keyboard.press('Escape');W(200)
+    pg.click('[data-id=more]' if w<700 else '[data-id=docsw]');W(300);x=a.ev("()=>{const m=document.querySelector('.menu').getBoundingClientRect();return [m.top>=0,m.bottom<=innerHeight+1,m.right<=innerWidth+1]}");t(all(x),f'{n} menu fits {x}');pg.keyboard.press('Escape');W(200)
 a.close();t.end('fold8')

@@ -6,6 +6,10 @@ def t(c,n,x=''):
     if c: ok+=1
     else: bad+=1; print('FAIL',n,str(x)[:800])
 a=And('/tmp/and27',port=8150,mock=8151); pg=a.pg; W=pg.wait_for_timeout; D=a.imp('digital_tr.pdf')['doc']['id']; a.call('keySet',KEY); a.call('set','askCheck','off'); a.go(); a.wait(D)
+def NW():
+    if pg.query_selector('[data-id=notewin]'): pg.tap('[data-id=notewin]');return
+    pg.tap('[data-tab-to=notes]');pg.wait_for_timeout(700);pg.tap('[data-id=colout]');pg.wait_for_timeout(500)
+
 def back(): r=a.ev("()=>__back()"); W(300); return r
 def idle(): pg.wait_for_function("()=>!document.querySelector('[data-id=stop]')",timeout=30000); W(300)
 def size(w,h): pg.set_viewport_size({'width':w,'height':h}); a.ev("w=>window.__n('metrics','',{w})",w); W(350)
@@ -21,7 +25,7 @@ for w,h in ((416,600),(412,900),(816,700)):
 size(412,900); a.nav('#/summary/'+D,1200); pg.click('[data-id=go]'); W(400); pg.query_selector('.dlg [data-id=ok]') and pg.click('.dlg [data-id=ok]'); pg.wait_for_selector('.ideas li',timeout=30000); W(1500)
 pg.click('.ideas li:nth-child(1) [data-id=askhere]'); W(400); pg.query_selector('.qk') and pg.click('.ideas .qk .chip >> nth=0'); W(400); idle(); t(pg.locator('.ideas li:nth-child(1) .talk .msg.assistant, .ideas li:nth-child(1) .mini .msg.assistant').count()>0,'summary: answer in its own card'); a.shot('a27_sum')
 # notes
-a.nav('#/read/'+D,1200); pg.click('[data-id=notewin]'); pg.wait_for_selector('.nwin:not(.hide) [data-id=ncompose]'); pg.click('[data-id=ncompose]'); pg.keyboard.type('Likidite **önemli** ve $\\frac{a}{b}$ oran'); W(300); t(pg.locator('.nwin [data-id=ncompose] b').count()==1 and pg.locator('.nwin [data-id=ncompose] .katex').count()==1,'bold and formula while typing',pg.inner_html('[data-id=ncompose]')[:300])
+a.nav('#/read/'+D,1200); NW(); pg.wait_for_selector('.nwin:not(.hide) [data-id=ncompose]'); pg.click('[data-id=ncompose]'); pg.keyboard.type('Likidite **önemli** ve $\\frac{a}{b}$ oran'); W(300); t(pg.locator('.nwin [data-id=ncompose] b').count()==1 and pg.locator('.nwin [data-id=ncompose] .katex').count()==1,'bold and formula while typing',pg.inner_html('[data-id=ncompose]')[:300])
 pg.click('.nwin .ncp .rb[aria-label^=Formül]'); W(300); t(pg.locator('.mpop').count()==1 and a.ev(OUT)==[],f'formula box fits {a.ev(OUT)}'); a.shot('a27_mpop'); t(back() is True and pg.locator('.mpop').count()==0 and pg.locator('.nwin:not(.hide)').count()==1,'back closes the formula box only')
 b=[x.bounding_box() for x in pg.query_selector_all('.nwin .ncp .rbar>.rb')]; t(max(x['y'] for x in b)-min(x['y'] for x in b)<2 and len(b)==11,'tools in one row'); pg.click('[data-id=nadd]'); W(600); m=a.db('list','marks',{'where':{'doc':D}}); t(any('önemli' in (x['data'].get('html') or '') for x in m),'kept with its shape',m)
 pg.click('.nwin .ntabs [data-v=book]'); W(500); pg.click('[data-id=nbnew]') if pg.query_selector('.nwin [data-id=nbnew]:not([disabled])') else None; W(400); pg.click('.nbk .note'); pg.keyboard.type('Defter yazısı'); W(900); a.shot('a27_book'); t(any('Defter yazısı' in json.dumps(x,ensure_ascii=False) for x in a.db('list','notes',{})),'notebook keeps itself'); t(a.ev(OUT)==[],f'notebook fits {a.ev(OUT)}'); pg.click('[data-id=nclose]'); W(300)

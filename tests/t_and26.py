@@ -9,6 +9,10 @@ def t(c,n,x=''):
 W=sp.Popen(['node','tests/world.mjs','9100'],stdout=sp.PIPE,cwd=ROOT); W.stdout.readline(); import atexit; atexit.register(W.kill)
 def wd(p): return json.loads(op.open(w+p).read())
 a=And('/tmp/and26'); pg=a.pg; w8=pg.wait_for_timeout; D=a.imp('digital_tr.pdf')['doc']['id']; a.call('keySet',KEY); a.go(); a.wait(D); cdp=a.c.new_cdp_session(pg)
+def NW():
+    if pg.query_selector('[data-id=notewin]'): pg.tap('[data-id=notewin]');return
+    pg.tap('[data-tab-to=notes]');pg.wait_for_timeout(700);pg.tap('[data-id=colout]');pg.wait_for_timeout(500)
+
 def touch(k,pts): cdp.send('Input.dispatchTouchEvent',{'type':k,'touchPoints':[{'x':x,'y':y} for x,y in pts]})
 def word(s): return a.ev("s=>{for(const e of document.querySelectorAll('.textLayer span')){const i=e.textContent.indexOf(s);if(i<0)continue;const r=document.createRange();r.setStart(e.firstChild,i);r.setEnd(e.firstChild,i+s.length);const b=r.getBoundingClientRect();return [b.left,b.top,b.width,b.height]}}",s)
 def back(): r=a.ev("()=>__back()"); w8(300); return r
@@ -41,7 +45,7 @@ a.call('set','view','single'); w8(900); a.ev("()=>__shTest.A.reader.sc.scrollTop
 for i in range(1,8): touch('touchMove',[(330-i*32,500)]); w8(12)
 touch('touchEnd',[]); w8(600); t(a.ev("()=>__shTest.A.reader.n")==2,'swipe turns the page',a.ev("()=>__shTest.A.reader.n")); a.call('set','view','cont'); w8(600); a.ev("()=>__shTest.A.reader.goto?.(1)"); w8(500)
 # notes
-pg.click('[data-id=notewin]'); pg.wait_for_selector('.nwin:not(.hide) [data-id=ncompose]'); pg.fill('[data-id=ncompose]','Telefondan not'); pg.click('[data-id=nadd]'); w8(500); a.shot('a26_note'); t('Telefondan not' in [q['data'].get('text') for q in a.db('list','marks',{'where':{'doc':D}})],'note saved'); t(pg.locator('[data-id=npop]').count()==0,'no window outside the app on the phone'); t(a.ev("()=>{const n=document.querySelector('.nwin').getBoundingClientRect(),p=document.querySelector('.rs').getBoundingClientRect();return p.height>150&&n.bottom<=innerHeight+1}"),'document stays readable above the notes'); t(back() is True and pg.locator('.nwin.hide').count()==1,'back closes the notes')
+NW(); pg.wait_for_selector('.nwin:not(.hide) [data-id=ncompose]'); pg.fill('[data-id=ncompose]','Telefondan not'); pg.click('[data-id=nadd]'); w8(500); a.shot('a26_note'); t('Telefondan not' in [q['data'].get('text') for q in a.db('list','marks',{'where':{'doc':D}})],'note saved'); t(pg.locator('[data-id=npop]').count()==0,'no window outside the app on the phone'); t(a.ev("()=>{const n=document.querySelector('.nwin').getBoundingClientRect(),p=document.querySelector('.rs').getBoundingClientRect();return p.height>150&&n.bottom<=innerHeight+1}"),'document stays readable above the notes'); t(back() is True and pg.locator('.nwin.hide').count()==1,'back closes the notes')
 # deep research
 a.req('/ctl',{'qs':[['Kur nasıl seyretti?','tools']],'script':{'Kur nasıl':[{'tools':[['evds_data',{'series':['TP.DK.USD.S.YTL'],'start':'2026-12-01','end':'2026-12-31'}],['Borsa__get_price',{'symbol':'GARAN'}]]},{'text':'Kur ayı 42,5925 TL ile bitirdi. [W:https://evds3.tcmb.gov.tr/#TP.DK.USD.S.YTL]'}]}})
 a.req('/ctl',{'slow':250}); a.nav('#/ask/'+D,900); pg.click('[data-id=deep]'); pg.fill('.cmp textarea','Kur neden arttı?'); pg.click('[data-id=send]'); pg.wait_for_selector('.msg.assistant .ac',timeout=30000); w8(500); x=pg.inner_text('.msg.assistant >> nth=-1'); t('Derin araştırıldı' in x,'deep research',x[:200]); a.shot('a26_deep'); L=a.req('/log'); s=json.dumps(L); t(not any(k in s for k in K) and '142.3' in s and '42.5925' in s,'both sources answered, no key sent'); t(any('Derin araştırma' in str(b) for b in a.state()['busy']),'kept alive with the screen off',a.state()['busy'][-5:]); t(a.ev("()=>document.documentElement.scrollWidth<=innerWidth"),'fits the screen')

@@ -6,11 +6,15 @@ def t(c,n,x=''):
     if c: ok+=1
     else: bad+=1; print('FAIL',n,str(x)[:800])
 a=And('/tmp/and28',port=8152,mock=8153); pg=a.pg; W=pg.wait_for_timeout; D=a.imp('digital_tr.pdf')['doc']['id']; a.go(); a.wait(D)
+def NW():
+    if pg.query_selector('[data-id=notewin]'): pg.tap('[data-id=notewin]');return
+    pg.tap('[data-tab-to=notes]');pg.wait_for_timeout(700);pg.tap('[data-id=colout]');pg.wait_for_timeout(500)
+
 def back(): r=a.ev("()=>__back()"); W(300); return r
 def size(w,h): pg.set_viewport_size({'width':w,'height':h}); a.ev("w=>window.__n('metrics','',{w})",w); W(350)
 OUT="()=>{const o=[];for(const e of document.querySelectorAll('.nwin button,.nwin .note,.mpop button,.mpop input,.mpop i,.tbar button')){if(!e.offsetParent&&getComputedStyle(e).position!='fixed')continue;const b=e.getBoundingClientRect();if(b.width&&(b.right>innerWidth+1||b.left<-1||b.bottom>innerHeight+1&&e.closest('.mpop')))o.push((e.dataset.id||e.className||e.tagName)+Math.round(b.right)+'/'+Math.round(b.bottom))}return o}"
 for w,h in ((360,740),(412,900),(416,600),(816,700)):
-    size(w,h); a.nav('#/read/'+D,1000); pg.query_selector('.nwin:not(.hide)') or pg.tap('[data-id=notewin]'); pg.wait_for_selector('.nwin:not(.hide) [data-id=ncompose]'); W(300); pg.tap('[data-id=ncompose]'); W(200); pg.tap('.ncp .rb-t'); W(300); t(a.ev(OUT)==[],f'{w} size window fits',a.ev(OUT)); a.shot(f'a28_{w}_size'); t(back() is True and not pg.query_selector('.mpop') and pg.query_selector('.nwin:not(.hide)'),f'{w} back closes only the small window')
+    size(w,h); a.nav('#/read/'+D,1000); pg.query_selector('.nwin:not(.hide)') or NW(); pg.wait_for_selector('.nwin:not(.hide) [data-id=ncompose]'); W(300); pg.tap('[data-id=ncompose]'); W(200); pg.tap('.ncp .rb-t'); W(300); t(a.ev(OUT)==[],f'{w} size window fits',a.ev(OUT)); a.shot(f'a28_{w}_size'); t(back() is True and not pg.query_selector('.mpop') and pg.query_selector('.nwin:not(.hide)'),f'{w} back closes only the small window')
     pg.tap('.ncp .rb-t'); W(250); pg.locator('.tgd i').nth(8*2+1).tap(); W(300); t(a.ev("()=>[...document.querySelector('[data-id=ncompose] table').rows].map(r=>r.cells.length).join()")=='2,2,2',f'{w} 3 x 2 by one tap')
     for x in('Ad','Değer','Faiz','%12,5'): pg.keyboard.insert_text(x+str(w) if x=='Ad' else x); pg.keyboard.press('Tab')
     t(pg.locator('.ncp .tbar').is_visible() and a.ev(OUT)==[],f'{w} table tools fit',a.ev(OUT)); b=[x.bounding_box() for x in pg.query_selector_all('.ncp .tbar>button')]; t(len(b)==8 and max(x['y'] for x in b)-min(x['y'] for x in b)<3 and min(x['width'] for x in b)>=27 and min(x['height'] for x in b)>=36,f'{w} in one row, large enough',[(round(x['width']),round(x['height']),round(x['y'])) for x in b])
