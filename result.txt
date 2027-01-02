@@ -1,0 +1,143 @@
+WebView 124.0.6367.219, Android 15, 476x700 @2.625
+ok   starts, version 3.2.1
+ok   digital_tr analysed in 636 ms
+ok   tables analysed in 917 ms
+ok   scan_tr analysed in 14875 ms
+ok   math analysed in 620 ms
+ok   protected file asks for a password
+     import 28 s
+ok   OCR on the phone 94,96
+ok   tables
+ok   full text search
+first page after 2762 ms
+ok   page is drawn
+ok   15 jumps between documents, blank 0, slowest 2998 ms
+     content 35 s
+ok   key stored
+ok   key file is encrypted
+ok   connection {"r":[{"id":"claude-haiku-5-5","name":"claude-haiku-5-5"},{"id":"claude-sonnet-5-6","name":"claude-sonnet-5-6"},{"id":"claude-opus-5-6","name":"claude-opus-5-6"}]}
+     key 0 s
+ok   summary
+ok   main ideas shown
+ok   citation opens the page
+ok   back key goes one step back
+     summary 12 s
+ok   back swipe from the edge /home
+ok   menu button answers every touch 12/12
+ok   back closes the menu
+     gesture 29 s
+ok   long press opens the selection menu
+ok   highlight from the menu
+     selection 6 s
+ok   message box stays above the keyboard
+ok   chat answer
+ok   three messages in a row with the keyboard open
+     chat 17 s
+ok   panel opens under the page
+ok   typing in the panel with the keyboard open
+ok   long press on an AI answer opens the question box
+ok   question box stays above the keyboard
+ok   reply inside the answer
+ok   back closes the panel and stays
+     panel 20 s
+ok   answer with real fractions inside the output
+ok   paste button reads the clipboard
+ok   paste button takes a picture
+     camera opened: topResumedActivity=ActivityRecord{9f26298 u0 com.android.camera2/com.android.camera.CaptureActivity t8}
+ok   camera app opens
+     pictures after the camera: 2
+ok   app is back after the camera
+     inside 41 s
+ok   area drawn by finger lands in the panel
+     area 11 s
+ok   scene opens in 3D
+ok   2D picture
+ok   next step
+     visual 22 s
+ok   notepad: the line being written stays above the keyboard 238,256,50,391,391
+ok   what is written on the page is a note, line by line [null,"Telefonda not\nikinci satir"]
+ok   note kept, in the list
+ok   everything on one page
+     notes 11 s
+ok   the Explain section opens
+     speech recogniser on this device: true
+     after the microphone button: ["0:05 · Bitir","Dinliyorum…",null]
+ok   no crash with the microphone
+ok   a subject tab opens
+ok   a pasted picture lands in the subject
+     explain and subjects 20 s
+ok   light theme
+     theme 2 s
+ok   typing with the keyboard open keeps the focus INPUT,Pera,391
+ok   the page is whole again when the keyboard closes
+     typing 8 s
+ok   service runs in the background
+ok   run goes on and finishes with the screen off (running > done)
+ok   service stops
+     background 29 s
+ok   second copy written
+ok   library kept after a forced stop
+ok   key kept
+memory 66 MB
+     restart 11 s
+ok   PDF opened from another app
+     share 9 s
+ok   backup with 5 PDFs, 1771701 bytes
+ok   restore on the phone
+ok   restored PDF opens
+     backup 7 s
+ok   library from Windows opens on the phone {"docs":3,"results":3,"notes":1,"marks":1,"questions":33,"answers":25,"cards":8,"chats":5,"topics":0,"tells":0,"pages":6,"bytes":798720}
+     windows backup 2 s
+ok   1,000 pages analysed in 9519 ms
+ok   page 700 of 1,000 shown in 489 ms, search 4 ms
+memory with 1,000 pages:
+TOTAL PSS:    94027            TOTAL RSS:   243208       TOTAL SWAP PSS:      167
+420,752K: com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 (pid 7722)
+    244,728K: com.eray.shredder.test (pid 7698 / activities)
+     86,464K: com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 (pid 7342)
+        420,752K: com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 (pid 7722)
+     long 22 s
+ok   unfolds without restarting 980,658,1,980
+ok   page and summary side by side
+ok   columns and top bar follow the unfolded width
+ok   app zoom 784
+ok   folds back
+     fold 10 s
+ok   World Bank API {"r":{"status":200,"url":"https://api.worldbank.org/v2/country/TUR/indicator/FP.CPI.TOTL.ZG?format=json&per_page=3","type":"application/json;charset=utf-8","cut
+     EVDS without a key: {"r":{"status":403,"url":"https://evds3.tcmb.gov.tr/igmevdsms-dis/datagroups/mode=0&type=json","type":"application/xhtml+xml;charset=utf-8","cut":false,"left":"0","text":"<error><status>403</status><m
+ok   GitHub file 9849
+ok   web page {"r":{"status":200,"url":"https://www.gnu.org/philosophy/free-sw.html","type":"text/html","cut":false,"left":null,"text"
+ok   http becomes https {"r":{"status":200,"url":"https://github.com","type":"text/html; charset=utf-8","cut":false,"left":null,"text":"\n\n\n\n
+ok   page drawn with its scripts 264341
+ok   the app is untouched by it
+ok   closed: https://127.0.0.1/ {"e":{"code":"address","message":"this computer and the local network are closed"}}
+ok   closed: https://localtest.me/ {"e":{"code":"address","message":"this phone and the local network are closed"}}
+ok   closed: https://10.0.2.2/ {"e":{"code":"address","message":"this computer and the local network are closed"}}
+ok   closed: https://192.168.1.1/ {"e":{"code":"address","message":"this computer and the local network are closed"}}
+ok   closed for drawn pages too {"r":{"status":403,"url":"https://localtest.me/","type":"text/html","text":"<html><head>\n    <meta name=\"viewport\" content=\"width=device-width, initial-scal
+     real web 11 s
+ok   key of a source stored
+ok   MCP server {"ok":true}
+ok   its tool answers {"r":{"text":"{\"symbol\":\"GARAN\",\"last\":142.3,\"currency\":\"TRY\"}","bad":false}}
+ok   a changing step is sent once
+     in front during the sign-in: topResumedActivity=ActivityRecord{b5290a8 u0 com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivi
+ok   sign-in through the phone’s browser {"ok":true}
+ok   signed-in tool answers
+ok   keys encrypted on the phone
+ok   key kept after a restart
+ok   keys can be read only once by the page
+     connections 10 s
+ok   highlighter stroke "hareket eder; bu nedenle faizler yükseldiğinde tahvil fiyatları düşer."
+ok   back puts the pen away
+ok   note taken beside the page
+ok   notes close
+     pen and notes 15 s
+ok   offline mode sends nothing
+ok   page cannot reach the internet
+     offline 0 s
+ok   back leaves the app at the end
+     exit 1 s
+ok   page errors 
+ok   key not in the system log
+ok   no crash
+device: 100/100
