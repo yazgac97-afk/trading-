@@ -323,3 +323,6 @@ html:not(.and) .subt{flex-wrap:wrap;overflow:visible}
 .nls .nc{background:none;border:0;border-left:3px solid var(--cc);border-radius:0;padding:4px 4px 2px 11px}.nls .nc:focus-within{background:var(--pn)}.nls{gap:9px}
 
 .nbflow .clip.nbk{flex:none}.nbflow .nbk>*{flex:none}.nbflow .nbk .nt{overflow:visible}.nbflow .nbk .note :is(.katex-display,table){max-width:100%}
+/* notebook pages in a narrow place: one header line, one toolbar line */
+.npad .nbtop{flex-wrap:nowrap}.npad .nbtop .nbtt{min-width:0}
+.and .nbpane .rbar.full{flex-wrap:nowrap;gap:0}.and .nbpane .rbar.full .rb{flex:1 1 0;min-width:0;padding-left:0;padding-right:0;justify-content:center}
