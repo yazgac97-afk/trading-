@@ -1,6 +1,8 @@
-Shredder 2.7.1, Android sürümü.
+Shredder 2.8.0, Android sürümü.
 
-**Kurulum:** Telefonda `Shredder-2.7.1.apk` dosyasını indir ve aç. İlk kurulumda Android "bilinmeyen kaynaklara izin ver" diye sorar. Sonraki sürümler bunun üzerine kurulur, kütüphanen ve ayarların kalır.
+**Kurulum:** Telefonda `Shredder-2.8.0.apk` dosyasını indir ve aç. İlk kurulumda Android "bilinmeyen kaynaklara izin ver" diye sorar. Sonraki sürümler bunun üzerine kurulur, kütüphanen ve ayarların kalır.
+
+**2.8.0:** Notlara istediğin boyutta tablo: başlığın, satırın, sütunun ya da tek hücrenin zemin rengi, yazı rengi, kalınlığı ve hizası ayrı ayrı ayarlanır. Seçili yazı her yerde renklendirilebilir.
 
 **2.7.1:** Bir çıktının içinde sorduğun sorunun cevabı tam o satırın altında açılır, sohbetin sonuna karışmaz. Notlar yenilendi: kalın, renkli, başlık, liste, yapılacaklar, formül, resim ve uzun notlar için Defter. AI hesapları hesap makinesiyle yapar; teknik cevapları en güçlü model ikinci kez denetler (Ayarlar > AI > Teknik denetim). Klasik temalar eklendi: TT Klasik, TT Dark, TT Siyah, TT Beyaz, TT Gece, Yüksek kontrast. Belgeler arasında hızlı geçerken sayfanın boş kalması düzeltildi.
 
