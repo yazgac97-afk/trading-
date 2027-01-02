@@ -326,3 +326,7 @@ html:not(.and) .subt{flex-wrap:wrap;overflow:visible}
 /* notebook pages in a narrow place: one header line, one toolbar line */
 .npad .nbtop{flex-wrap:nowrap}.npad .nbtop .nbtt{min-width:0}
 .and .nbpane .rbar.full{flex-wrap:nowrap;gap:0}.and .nbpane .rbar.full .rb{flex:1 1 0;min-width:0;padding-left:0;padding-right:0;justify-content:center}
+
+@container tool (min-width:560px){.hasph .nbw{min-height:calc(100vh - var(--nbt,94px))}}
+.hasph>.pg:has(>.nbw){padding-bottom:0}.hasph>.pg>.nbw{margin-bottom:0}
+@container tool (min-width:560px){.pg:has(>.nbw){padding-left:24px;padding-right:24px}}
