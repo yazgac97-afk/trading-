@@ -14,7 +14,7 @@ def cell(r,c,i=0): pg.locator(NB+' table').nth(i).locator('tr').nth(r).locator('
 def css(r,c,p,i=0): return a.ev("([i,r,c,p])=>getComputedStyle(document.querySelectorAll('[data-id=nbook] table')[i].rows[r].cells[c])[p]",[i,r,c,p])
 def scope(n): pg.click(B+'[data-id=tscope]'); W(80); pg.click(f'.menu button:has-text("{n}")'); W(120)
 def more(n): pg.click(B+'[data-id=tmore]'); W(80); pg.click(f'.menu button:has-text("{n}")'); W(200)
-a.nav('#/read/'+D,1500); pg.click('[data-id=notewin]'); W(500); pg.click('.ntabs [data-v=book]'); W(700); pg.click(NB); k.type('Üstteki yazı'); W(100)
+a.nav('#/read/'+D,1500); a.key('n'); W(500); pg.click('.ntabs [data-v=book]'); W(700); pg.click(NB); k.type('Üstteki yazı'); W(100)
 # size: squares
 pg.click(B+'.rb-t'); W(250); t(pg.locator('.tpop .tgd i').count()==64,'squares'); pg.locator('.tgd i').nth(8*5+2).hover(); W(80); t(pg.inner_text('.tgd+b')=='6 satır × 3 sütun' and pg.locator('.tgd i.on').count()==18,'size is told while pointing',pg.inner_text('.tgd+b')); a.shot('28_size'); pg.locator('.tgd i').nth(8*5+2).click(); W(250)
 t([len(r) for r in shape()[0]]==[3]*6 and all(x=='H' for x in shape()[0][0]) and shape()[0][1][0]=='D','6 x 3 with a heading row',shape()); t(not pg.query_selector('.mpop'),'window closes'); t(pg.locator(B+'.tbar').is_visible() and 'Başlık' in pg.inner_text(B+'[data-id=tscope]'),'table tools, heading first')

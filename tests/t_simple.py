@@ -45,8 +45,8 @@ while pg.query_selector('[data-q]') and n<22:
     n+=1;pg.click('[data-id=next]');W(200)
 pg.wait_for_selector('[data-score]');W(300);a.shot('s15');pg.click('[data-id=redo]');pg.wait_for_selector('[data-q]');t(True,'mistakes can be redone')
 # ask
-pg.click('[data-tab-to=ask]');W(500);a.shot('s16');pg.fill('.cmp textarea','Ana fikir ne?');pg.keyboard.press('Enter');pg.wait_for_selector('.msg.assistant .bb p',timeout=9000);W(900);a.shot('s17');pg.click('[data-tab-to=summary]');W(400);pg.click('[data-tab-to=ask]');W(500);t(pg.query_selector('.msg.assistant') is not None,'the chat is still there after switching tabs')
-pg.click('.cmp [aria-label="Bağlam ekle"]');W(200);a.shot('s18');pg.keyboard.press('Escape');pg.click('[data-id=more]');W(200);a.shot('s19');t(len(pg.query_selector_all('.menu button'))==2 and len(pg.query_selector_all('.rail button'))==10,'one menu for the rest');pg.keyboard.press('Escape')
-pg.click('[data-id=ptools]');W(200);a.shot('s20');pg.keyboard.press('Escape');pg.click('[data-view=sec]');W(500);a.shot('s21');t(not pg.is_visible('.pages'),'pages can be hidden');pg.click('[data-view=side]');W(400)
-pg.click('.rail [data-id=settings]');W(500);a.shot('s22');pg.click('[data-tab-to=read]') if pg.query_selector('[data-tab-to=read]') else a.nav('#/read/'+D,700);W(700);a.shot('s23')
+a.key('Control+3',100);W(500);a.shot('s16');pg.fill('.cmp textarea','Ana fikir ne?');pg.keyboard.press('Enter');pg.wait_for_selector('.msg.assistant .bb p',timeout=9000);W(900);a.shot('s17');pg.click('[data-tab-to=summary]');W(400);a.key('Control+3',100);W(500);t(pg.query_selector('.msg.assistant') is not None,'the chat is still there after switching tabs')
+pg.click('.cmp [aria-label="Bağlam ekle"]');W(200);a.shot('s18');pg.keyboard.press('Escape');t(len(pg.query_selector_all('.wt button'))==5 and len(pg.query_selector_all('.apb button'))==4,'five tools, four buttons of the app')
+pg.click('[data-id=ptools]');W(200);a.shot('s20');pg.keyboard.press('Escape');pg.click('[data-tab-to=summary]');W(600);pg.click('[data-id=colbig]');W(500);a.shot('s21');t(not pg.is_visible('.pages'),'pages can be hidden');pg.click('[data-id=colbig]');W(400)
+pg.click('.top [data-id=settings]');W(500);a.shot('s22');pg.click('[data-tab-to=read]') if pg.query_selector('[data-tab-to=read]') else a.nav('#/read/'+D,700);W(700);a.shot('s23')
 t(not a.errs,'console '+str(a.errs[:4]));a.close();m.stop();t.end('simple')

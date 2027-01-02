@@ -39,22 +39,22 @@ def go(sel): pg.click(sel);pg.wait_for_timeout(450)
 part=sys.argv[1] if len(sys.argv)>1 else 'all'
 # ---- navigation
 if part in('all','nav'):
-    a.nav('#/summary/'+C,700);pos=lambda:a.ev("()=>[...document.querySelectorAll('.rail button')].map(b=>{const r=b.getBoundingClientRect();return [b.innerText.trim(),Math.round(r.x),Math.round(r.y)]})")
-    p0=pos();t(len(p0)==10,'10 sections '+str(len(p0)))
-    go('.rail [data-tab-to=study]')
+    a.nav('#/summary/'+C,700);pos=lambda:a.ev("()=>[...document.querySelectorAll('.wt button')].map(b=>{const r=b.getBoundingClientRect();return [b.innerText.trim(),Math.round(r.x),Math.round(r.y)]})")
+    p0=pos();t(len(p0)==5,'5 tools '+str(len(p0)))
+    go('.wt [data-tab-to=study]')
     for s in ['numbers','tables','arguments','map','shred','visual']:
-        go(f'.subt [data-sub={s}]');t(s in a.ev('location.hash') and pg.locator(f'.subt [data-sub={s}].on').count()==1 and pg.locator('.subt .on').count()==1 and pg.locator('.rail [data-tab-to=study].on').count()==1,'part '+s)
-    go('.subt [data-sub=tables]');go('.rail [data-tab-to=read]');go('.rail [data-tab-to=study]');t('tables' in a.ev('location.hash'),'the last part is remembered');go('.rail [data-tab-to=test]')
-    for s in ['cards','more','know','test']: go(f'.subt [data-sub={s}]');t(pg.locator(f'.subt [data-sub={s}].on').count()==1 and pg.locator('.rail [data-tab-to=test].on').count()==1,'practise '+s)
-    for s in ['read','ask','study','test','notes','summary']:
-        go(f'.rail [data-tab-to={s}]');t(pg.locator('.rail button.on').count()==1 and pg.locator(f'.rail [data-tab-to={s}].on').count()==1,'lit '+s);t(pos()==p0,'bar does not move on '+s);t(a.ev("()=>{const r=document.querySelector('[data-id=ai]').getBoundingClientRect();return r.x<20&&r.width>0}"),'AI button stays on '+s);t(pg.locator('.views button.on').count()==1,'view shown on '+s)
+        go(f'.subt [data-sub={s}]');t(s in a.ev('location.hash') and pg.locator(f'.subt [data-sub={s}].on').count()==1 and pg.locator('.subt .on').count()==1 and pg.locator('.wt [data-tab-to=study].on').count()==1,'part '+s)
+    go('.subt [data-sub=tables]');go('[data-id=colx]');t('/read/' in a.ev('location.hash'),'closing leaves the document');go('.wt [data-tab-to=study]');t('tables' in a.ev('location.hash'),'the last part is remembered');go('.wt [data-tab-to=test]')
+    for s in ['cards','more','know','test']: go(f'.subt [data-sub={s}]');t(pg.locator(f'.subt [data-sub={s}].on').count()==1 and pg.locator('.wt [data-tab-to=test].on').count()==1,'practise '+s)
+    for s in ['tell','study','test','notes','summary']:
+        go(f'.wt [data-tab-to={s}]');t(pg.locator('.wt button.on').count()==1 and pg.locator(f'.wt [data-tab-to={s}].on').count()==1,'lit '+s);t(pos()==p0,'bar does not move on '+s);t(a.ev("()=>{const r=document.querySelector('[data-id=ai]').getBoundingClientRect();return r.x<180&&r.width>0}"),'AI button stays on '+s);t(pg.locator('.phd [data-id=colx]').count()==1 and a.ev("()=>new Set(['.chh','.rb','.phd'].map(q=>document.querySelector(q)).filter(e=>e&&e.offsetParent).map(e=>{const r=e.getBoundingClientRect();return r.top+'/'+r.height})).size")==1,'heads on one line on '+s)
     go('[data-id=navback]');t('notes' in a.ev("location.hash"),'back');go('[data-id=navfwd]');t('summary' in a.ev("location.hash"),'forward');t(pg.locator('[data-id=navfwd]').is_disabled(),'forward off at the end')
-    go('.rail [data-id=home]');t(pg.locator('[data-id=ret]').count()==1,'way back to the document');go('[data-id=ret]');t('summary/'+C in a.ev("location.hash"),'returned')
-    go('.rail [data-id=settings]');a.nav('#/settings?g=general',500);a.ev("()=>{document.querySelector('.tool').scrollTop=260}");pg.wait_for_timeout(100);go('.rail [data-tab-to=summary]');a.shot('v_nav')
+    go('.wt .on');t('/read/' in a.ev('location.hash'),'a second click closes');go('[data-id=navback]');go('.top [data-id=home]');t(pg.locator('[data-id=ret]').count()==1,'way back to the document');go('[data-id=ret]');t('summary/'+C in a.ev("location.hash"),'returned')
+    go('.top [data-id=settings]');a.nav('#/settings?g=general',500);a.ev("()=>{document.querySelector('.tool').scrollTop=260}");pg.wait_for_timeout(100);go('[data-id=ret]');a.shot('v_nav')
     a.nav('#/tables/'+C,700);
 # ---- alarms
 if part in('all','alarm'):
-    go('.rail [data-id=alarms]');t('Veri alarmları' in pg.inner_text('.tool'),'alarm page');go('[data-id=btest]');pg.wait_for_timeout(1200);t('Bağlı' in pg.inner_text('.pan'),'Terminal reached through the helper');a.shot('v_al0')
+    go('.top [data-id=alarms]');t('Veri alarmları' in pg.inner_text('.tool'),'alarm page');go('[data-id=btest]');pg.wait_for_timeout(1200);t('Bağlı' in pg.inner_text('.pan'),'Terminal reached through the helper');a.shot('v_al0')
     # mail account
     go('[data-id=mset]');pg.fill('[data-id=muser]','eray@test.local');pg.fill('[data-id=mpass]','wrong');pg.select_option('.dlg select','other');pg.fill('[data-id=mhost]','127.0.0.1');pg.fill('[data-id=mport]','2526');go('.dlg [data-id=ok]');pg.wait_for_timeout(900);x=pg.inner_text('.dlg');t('kabul etmedi' in x and 'wrong' not in x,'refused password explained');a.shot('v_mail')
     pg.fill('[data-id=mpass]','abcd efgh ijkl mnop');go('.dlg [data-id=ok]');pg.wait_for_timeout(1200);t(len(sm.mail)==1 and sm.mail[0]['to']=='eray@test.local' and sm.auth[-1][1]=='abcdefghijklmnop','test mail arrived, spaces of the app password removed');t(pg.locator('.dlg').count()==0,'form closed')
@@ -62,7 +62,7 @@ if part in('all','alarm'):
     # from the report
     a.nav('#/summary/'+C,600);a.nav('#/alarms',500);go('[data-id=afrom]');pg.wait_for_selector('.alr',timeout=15000);pg.wait_for_timeout(300);a.shot('v_al1');x=pg.inner_text('.dlg');t(pg.locator('.alr').count()==3,'three figures found');t('TUCPIY Index' in x and 'TUTBAL Index' in x and 'INJCJC Index' in x,'matched with Bloomberg');t(x.count('Önceki değer raporla aynı')==3,'previous values agree, billions and millions too');t('Raporda 05.01.2030, Bloomberg’de 04.01.2030' in x,'different date is pointed out');t('−7,2 = ' in x.replace('-7,2','−7,2') and '7.200' in x,'unit shown');t(m.log()[-1]['body']['model']=='claude-sonnet-5-6','model used')
     go('.dlg [data-id=ok]');pg.wait_for_timeout(600);A=a.ev("()=>bridge.call('alarms')")['alarms'];t(len(A)==3 and all(z['state']=='wait' for z in A),'three alarms waiting');by={z['sec']:z for z in A};t(by['TUTBAL Index']['scale']==1000 and by['TUTBAL Index']['forecast']==-7.2,'scale kept');t(datetime.datetime.fromtimestamp(by['TUCPIY Index']['at']/1000)==datetime.datetime(2030,1,4,10,0),'Bloomberg time used');t(by['INJCJC Index']['kind']=='cons','own forecast and market expectation told apart')
-    a.nav('#/alarms',600);a.shot('v_al2');t(pg.locator('.rail .bdg').inner_text()=='3','count on the bar')
+    a.nav('#/alarms',600);a.shot('v_al2');t(pg.locator('.apb .bdg').inner_text()=='3','count on the bar')
     # release: moved close, then the figure comes
     def near(sec,s=3,**k): z={**{q['sec']:q for q in a.ev("()=>bridge.call('alarms')")['alarms']}[sec],'at':int((time.time()+s)*1000),'auto':False,**k};a.ev("z=>bridge.call('alarmPut',z)",z);return z['id']
     def get(i): return next(z for z in a.ev("()=>bridge.call('alarms')")['alarms'] if z['id']==i)
@@ -105,8 +105,8 @@ if part in('all','chat'):
 # ---- panel, selection, summary
 if part in('all','panel'):
     a.nav('#/summary/'+C,700);a.ev("()=>bridge.call('set','aiOpen',true)");reload();a.nav('#/summary/'+C,900);box=lambda:a.ev("()=>{const r=document.querySelector('.aip').getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(Math.round)}")
-    b0=box();t(b0[0]==84,'panel beside the bar');fs=lambda:a.ev("()=>document.querySelector('.aip .cmp textarea').getBoundingClientRect().height");f0=fs();go('[data-id=aizi]');go('[data-id=aizi]');t(fs()>f0*1.1,'panel text larger');go('[data-id=aizo]');t(a.ev("()=>bridge.call('db','get','settings','aiZ')")['v']==1.1,'zoom kept')
-    go('[data-id=aifl]');pg.click('.menu button:has-text("Ayrı: taşı")');pg.wait_for_timeout(500);b1=box();t(pg.locator('.aip.flt').count()==1 and a.ev("()=>document.querySelector('.body').getBoundingClientRect().x")==84,'loose panel gives its place back');h=a.ev("()=>{const r=document.querySelector('.aip .chh b').getBoundingClientRect();return [r.x+20,r.y+8]}")
+    b0=box();t(b0[0]==0,'panel at the left edge');fs=lambda:a.ev("()=>document.querySelector('.aip .cmp textarea').getBoundingClientRect().height");f0=fs();go('[data-id=aifl]');pg.click('.menu button:has-text("Büyüt")');pg.click('.menu button:has-text("Büyüt")');pg.keyboard.press('Escape');pg.wait_for_timeout(200);t(fs()>f0*1.1,'panel text larger');go('[data-id=aifl]');pg.click('.menu button:has-text("Küçült")');pg.keyboard.press('Escape');pg.wait_for_timeout(300);t(a.ev("()=>bridge.call('db','get','settings','aiZ')")['v']==1.1,'zoom kept')
+    go('[data-id=aifl]');pg.click('.menu button:has-text("Ayrı: taşı")');pg.wait_for_timeout(500);b1=box();t(pg.locator('.aip.flt').count()==1 and a.ev("()=>document.querySelector('.body').getBoundingClientRect().x")==0,'loose panel gives its place back');h=a.ev("()=>{const r=document.querySelector('.aip .chh .pbt').getBoundingClientRect();return [r.x-14,r.y+8]}")
     pg.mouse.move(*h);pg.mouse.down();pg.mouse.move(h[0]+300,h[1]+60,steps=6);pg.mouse.up();pg.wait_for_timeout(200);b2=box();t(abs(b2[0]-b1[0]-300)<4 and abs(b2[1]-b1[1]-60)<4,'moved '+str(b1)+str(b2))
     pg.mouse.move(b2[0]+b2[2]-6,b2[1]+b2[3]-6);pg.mouse.down();pg.mouse.move(b2[0]+b2[2]+114,b2[1]+b2[3]-106,steps=6);pg.mouse.up();pg.wait_for_timeout(200);b3=box();t(abs(b3[2]-b2[2]-120)<6 and abs(b3[3]-b2[3]+100)<6,'wider and shorter '+str(b3));a.shot('v_float')
     # S anywhere: over the output, then over the page

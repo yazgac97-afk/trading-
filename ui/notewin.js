@@ -80,7 +80,7 @@ function popOut() {
   const off = on('set', k => { if (k === 'theme' || k === 'accent') setTimeout(look, 0); }); w.addEventListener('pagehide', () => { if (pop !== w) return; flush(); X.bk?.save(); pop = null; off(); el.classList.remove('out'); if (ui.nw === el) ui.out.insertBefore(el, ui.body); else el.remove(); drawNotes();  }); A.noteHome = () => { if (pop === w) w.close(); };
 }
 /** From the work column into the small window; the section that was open before it comes back beside the document. */
-A.floatOut = async k => { await show(k); if (docked()) { S.set.noteDock = false; await put('noteDock', false); } nav(A.lastOther || 'read', {}, { here: true }); await openNotes(true, true); };
+A.floatOut = async k => { await show(k); if (get('noteDock')) { S.set.noteDock = false; await put('noteDock', false); } nav(A.lastOther || 'read', {}, { here: true }); await openNotes(true, true); };
 export const popped = () => !!pop; A.drawNotes = drawNotes; A.noteBox = noteBox; A.toggleNotes = toggleNotes; A.toggleTell = toggleTell; A.tellOn = () => tab() === 'tell'; A.noteOn = noteOn;
 /* N: the chosen passage becomes a note, otherwise the cursor goes to the empty note */
 A.noteKey = async () => { const s = A.reader?.pick.sel ? A.reader.pick.obj() : null; if (s) { emit('select', null); A.reader.pick.clear(); await (await import('./screens/clips.js')).clipFromSel(s); } else if ((pop || noteOn()) && tab() !== 'tell') { pop?.focus(); cursor(); } else { if (tab() === 'tell') await show(get('noteKind') === 'book' ? 'book' : 'list'); openNotes(true, true); } };

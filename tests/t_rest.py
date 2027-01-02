@@ -113,13 +113,13 @@ a.ev("([p,d])=>window.__shTest.anki(d,p)",[OUT+'/c.apkg',D]);z=zipfile.ZipFile(O
 # listen: no voices on this machine, so the message is what we can check
 # ---- layouts and second window
 a.nav('#/summary/'+D,700)
-for k,v in(('sec',False),('side',True)): pg.click(f'[data-view={k}]');W(500);t(pg.is_visible('.pages')==v and pg.is_visible('.tool'),'layout '+k)
+for k,v in(('sec',False),('side',True)): pg.click('[data-id=colbig]');W(500);t(pg.is_visible('.pages')==v and pg.is_visible('.tool'),'layout '+k)
 a.ev("()=>bridge.call('set','layout','stack')");a.nav('#/summary/'+D,600);t(pg.query_selector('.body.stack') is not None,'layout stack');a.ev("()=>bridge.call('set','layout',null)");a.nav('#/summary/'+D,600)
 r=pg.query_selector('.body>.div').bounding_box();pg.mouse.move(r['x']+2,r['y']+300);pg.mouse.down();pg.mouse.move(r['x']+160,r['y']+300,steps=5);pg.mouse.up();W(500);s1=a.db('get','settings','split')['v'];t(s1>55,'divider remembered '+str(s1))
-pg.click('[data-id=more]');pg.click('.menu button:has-text("Ayrı pencerede")');W(1800);pp=[p for c in a.b.contexts for p in c.pages if 'tool=1' in p.url];t(len(pp)==1,'second window')
+pg.click('[data-id=colout]');W(1800);pp=[p for c in a.b.contexts for p in c.pages if 'tool=1' in p.url];t(len(pp)==1,'second window')
 if pp:
-    q=pp[0];q.wait_for_selector('.rd .cit');q.screenshot(path='tests/out/r_win2.png');cs=q.query_selector_all('.rd .cit[data-p]');cs[-1].click();W(900);t(pg.query_selector('.pgv .hl.cite') is not None,'citation in the second window moves the pages');pg.click('.rail [data-tab-to=study]');W(900);hh=q.evaluate('location.hash');t(any(k in hh for k in ('arguments','numbers','tables','map','visual','shred')),'menu drives the second window '+hh)
-pg.click('[data-id=more]');pg.click('.menu button:has-text("Tek pencereye")');W(700);t(len([p for c in a.b.contexts for p in c.pages if 'tool=1' in p.url])==0,'second window closes')
+    q=pp[0];q.wait_for_selector('.rd .cit');q.screenshot(path='tests/out/r_win2.png');cs=q.query_selector_all('.rd .cit[data-p]');cs[-1].click();W(900);t(pg.query_selector('.pgv .hl.cite') is not None,'citation in the second window moves the pages');pg.click('.wt [data-tab-to=study]');W(900);hh=q.evaluate('location.hash');t(any(k in hh for k in ('arguments','numbers','tables','map','visual','shred')),'menu drives the second window '+hh)
+pg.click('[data-id=onewin]');W(700);t(len([p for c in a.b.contexts for p in c.pages if 'tool=1' in p.url])==0,'second window closes')
 # linked scrolling
 a.ev("()=>bridge.call('set','linkScroll',true)");a.nav('#/summary/'+D,700);pg.evaluate("()=>{const s=document.querySelector('.rs');s.scrollTop=s.scrollHeight}");W(900);v=pg.evaluate("()=>{const t=document.querySelector('.tool').getBoundingClientRect();const c=[...document.querySelectorAll('.tool .cit[data-p]')].find(x=>x.getBoundingClientRect().top>t.top);return c&&c.dataset.p}");t(v in('2','1'),'linked scroll '+str(v));a.ev("()=>bridge.call('set','linkScroll',null)")
 # ---- backup, restore
