@@ -25,7 +25,7 @@ export class Verifier {
     if (o.e.length) {
       const src = this.text(o.e), N = norm(src);
       for (const q of quotesOf(o.t)) if (!N.includes(norm(q))) { const nq = norm(q); let hit = null; for (const g of this.maps.values()) { for (const a of g.m.values()) if (nrm(a).includes(nq)) { hit = a; break; } if (hit) break; } if (hit) { const k = this.cite([(this.maps.size > 1 ? [...this.maps].find(([, g]) => g.m.get(hit.n) === hit)[0] + '-' : '') + 'a' + hit.n]); o.e = [...new Set([...o.e, ...k])]; } else { this.stats.badQuotes++; o.t = o.t.replace(new RegExp('["“«„]' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '["”»“]'), q); warn.push('quote'); if (o.l === 'D') { o.l = 'I'; low = true; } } }
-      if (o.l === 'D') { const have = valuesOf(this.text(o.e)); let miss = numbersMissing(o.t, have).filter(x => !rounded(x, have)); if (miss.length) miss = this.nearby(o, miss); if (miss.length) { this.stats.badNums++; o.l = 'I'; warn.push('number:' + miss.slice(0, 3).join(' · ')); low = true; } }
+      if (o.l === 'D') { const have = valuesOf(this.text(o.e)); const kn = this.extra.known; /* worked out by the calculator, or given in the question */ let miss = numbersMissing(o.t, have).filter(x => !rounded(x, have) && !(kn?.size && !numbersMissing(x, kn).length)); if (miss.length) miss = this.nearby(o, miss); if (miss.length) { this.stats.badNums++; o.l = 'I'; warn.push('number:' + miss.slice(0, 3).join(' · ')); low = true; } }
     } else if (quotesOf(o.t).length && o.l !== 'W') { this.stats.badQuotes++; warn.push('quote'); }
     if (warn.length) o.w = warn; if (low) this.stats.relabelled++; return o;
   }

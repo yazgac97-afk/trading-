@@ -26,7 +26,7 @@ export const SETS = [
   O('hover', 'reading', 'sw', true, 'Alıntı önizlemesi', 'Citation preview', 'Sayfa düğmesinin üzerine gelince bölümü gösterir.', 'Shows the passage when you hover over a page button.'),
   O('selBtns', 'reading', 'multi', ['sum', 'arg', 'num', 'card'], 'Seçim menüsü', 'Selection menu', 'Metin seçince çıkan düğmeler.', 'Buttons shown when you select text.', { list: SELB.map(b => b.slice(0, 3)), inv: 1 }),
   ...DIALS.map(d => O('dial.' + d.k, 'shred', 'sel', d.def, d.tr, d.en, 'Özel çözümleme sayfası bu değerle açılır.', 'The Custom analysis page starts with this value.', { list: d.list })),
-  O('askTier', 'ai', 'seg', 'balanced', 'AI’a sor kalitesi', 'Ask AI quality', 'Sohbetin varsayılan modeli.', 'Default model for chat.', { list: DIALS.find(d => d.k === 'tier').list }),
+  O('askTier', 'ai', 'seg', 'best', 'AI’a sor kalitesi', 'Ask AI quality', 'Sohbetin varsayılan modeli.', 'Default model for chat.', { list: DIALS.find(d => d.k === 'tier').list }),
   O('monthLimit', 'ai', 'num', 0, 'Aylık sınır (USD)', 'Monthly limit (USD)', 'Sınıra ulaşınca AI işleri durur. 0: sınır yok.', 'AI work pauses at this amount. 0 means no limit.', { min: 0, step: 1 }),
   O('confirmOver', 'ai', 'num', 1, 'Onay eşiği (USD)', 'Ask before (USD)', 'Tahmini maliyet bunu geçerse başlamadan sorar.', 'Asks before starting when the estimate is above this.', { min: 0, step: 0.5 }),
   O('parallel', 'ai', 'num', 3, 'Aynı anda istek', 'Parallel requests', 'Hız sınırına takılıyorsan azalt.', 'Lower it if you hit rate limits.', { min: 1, max: 8, step: 1 }),
