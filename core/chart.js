@@ -23,12 +23,13 @@ ${quote.slice(0, 6000)}
 const decs = v => (String(v).split('.')[1] || '').length;
 const has = (set, v) => { const a = Math.abs(v), t = 0.5001 * 10 ** -decs(a); for (const x of set) if (Math.abs(x - a) <= Math.max(a * 1e-6, x === Math.round(x) && a < 10 && decs(a) === 0 ? 0 : t * 0.999 * (decs(a) || a >= 100 ? 1 : 0))) return true; return false; };
 /** Checks every value against its source. ok: found; calc: recomputed from figures that are in the sources; bad: not found, drawn hatched and named under the chart. */
-export function checkCharts(j, atoms, findings) {
+export function checkCharts(j, atoms, findings, pics = 0) {
   const A = new Map(atoms.map(a => ['a' + a.n, a])), V = new Map(), vals = (k, t) => V.get(k) || V.set(k, valuesOf(t)).get(k); let every = null; const all = () => every ??= [valuesOf(atoms.map(a => a.text).join('\n')), ...findings.map(f => valuesOf(f.text))]; const out = [];
   for (const c of (j.charts || []).slice(0, 5)) {
     const x = (c.x || []).slice(0, 24).map(s => String(s).slice(0, 60)); const S = []; for (const s of (c.series || []).slice(0, 5)) {
       const P = []; const seen = new Set(); for (const p of s.v || []) { if (!Number.isFinite(p.n) || !(p.x >= 0 && p.x < x.length) || seen.has(p.x)) continue; seen.add(p.x); const o = { x: p.x, n: p.n, from: p.from, total: !!p.total, st: 'bad' }; const ref = String(p.ref || '').trim(), id = ref.match(/a\d+/)?.[0];
-        if (p.from === 'web') { const f = findings.find(q => q.url === ref) || findings.find(q => ref && q.url.startsWith(ref)); if (f && has(vals(f.url, f.text), p.n)) { o.st = 'ok'; o.u = f.url; } else { const g = findings.find(q => has(vals(q.url, q.text), p.n)); if (g) { o.st = 'ok'; o.u = g.url; } } }
+        if (pics && /^G\d+/.test(ref) && +ref.slice(1).match(/\d+/)[0] <= pics) { o.st = 'pic'; o.g = +ref.slice(1).match(/\d+/)[0]; }
+        else if (p.from === 'web') { const f = findings.find(q => q.url === ref) || findings.find(q => ref && q.url.startsWith(ref)); if (f && has(vals(f.url, f.text), p.n)) { o.st = 'ok'; o.u = f.url; } else { const g = findings.find(q => has(vals(q.url, q.text), p.n)); if (g) { o.st = 'ok'; o.u = g.url; } } }
         else if (p.from === 'calc') { try { const e = ref.replace(/[−–]/g, '-').replace(/×/g, '*').replace(/(\d),(\d)/g, '$1.$2').split('=')[0]; const r = parseExpr(e, [])({}); const nums = e.match(/\d+(?:\.\d+)?/g) || []; if (Math.abs(r - p.n) <= Math.max(0.6 * 10 ** -decs(p.n), Math.abs(r) * 0.005) && nums.every(q => [1, 10, 100, 1000, 1e6, 1e9].includes(+q) || all().some(k => has(k, +q)))) { o.st = 'calc'; o.how = ref.slice(0, 120); } } catch { /* not a calculation */ } }
         else { const a = A.get(id); if (a && has(vals(id, a.text), p.n)) { o.st = 'ok'; o.e = id; } }
         if (o.st === 'bad') { const a = atoms.find(q => /\d/.test(q.text) && has(vals('a' + q.n, q.text), p.n) && (decs(p.n) || Math.abs(p.n) >= 100)); if (a) { o.st = 'ok'; o.e = 'a' + a.n; o.from = 'doc'; } } P.push(o); }
