@@ -57,7 +57,7 @@ a.nav('#/tell/'+D,800);pg.click('[data-id=tsubj]');W(200);x=pg.inner_text('.menu
 # --- the side window
 a.nav('#/read/'+D,1200);a.key('a',900);t('flt' in pg.get_attribute('.nwin','class'),'the small window floats');pg.click('[data-id=ndock]');W(700);r=a.ev("()=>{const n=document.querySelector('.nwin').getBoundingClientRect(),p=document.querySelector('.pages').getBoundingClientRect();return [n.left,p.right,n.right,innerWidth]}");t(r[0]>=r[1]-1 and abs(r[2]-r[3])<2,'window stands beside the pages, covers nothing: %s'%r);t(pg.is_visible('.ntell .tta'),'explaining beside the document');a.shot('t30_side')
 pg.click('[data-tab-to=summary]');W(900);t(pg.is_visible('.pages') and pg.is_visible('.tool') and pg.is_visible('.ntell'),'document, section and window together');a.shot('t30_three')
-pg.click('.ntabs [data-v=list]') if pg.query_selector('.ntabs [data-v=list]') else pg.click('.ntabs button:has-text("Notlar")');W(600);t(pg.is_visible('[data-id=ncompose]'),'notes in the same window')
+pg.click('.ntabs [data-v=list]') if pg.query_selector('.ntabs [data-v=list]') else pg.click('.ntabs [data-v=list]');W(600);t(pg.is_visible('[data-id=ncompose]'),'notes in the same window')
 b=pg.locator('.nwr').bounding_box();pg.mouse.move(b['x']+3,b['y']+300);pg.mouse.down();pg.mouse.move(b['x']-120,b['y']+300,steps=4);pg.mouse.up();W(500);t(abs(a.ev("()=>document.querySelector('.nwin').offsetWidth")-520)<25,'its width can be pulled')
 pg.click('[data-id=ndock]');W(500);t('flt' in pg.get_attribute('.nwin','class'),'it can float');pg.click('[data-id=ndock]');W(500);t('dk' in pg.get_attribute('.nwin','class'),'and be fixed again');pg.click('[data-id=nclose]');W(500);t(not pg.is_visible('.nwin'),'closed')
 # --- views and keys
