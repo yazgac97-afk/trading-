@@ -294,3 +294,4 @@ html:not(.and) .subt{flex-wrap:wrap;overflow:visible}
 .phd>select{width:auto;min-height:30px;padding-top:2px;padding-bottom:2px;margin-left:8px;font-size:14px}.hasph>.pg>.nbw:first-child,.hasph>.pg:has(>.nbw){border-top:0}.hasph>.pg:has(>.nbw){padding-top:0}
 @container tool (max-width:559px){.hasph>.pg:has(>.nbw){padding-top:14px}}
 .apb .btn.on{border-color:transparent}.apb .btn.on .ic{color:var(--acc)}
+.cw .chip .th~.el{flex:none;max-width:none}

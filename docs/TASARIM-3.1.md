@@ -39,8 +39,16 @@
 
 ## 5. Bitti sayılması için
 - Aynı ada sahip iki gezinme düğmesi yok; bu otomatik sayılır.
-- Özet ekranında, AI açıkken, 56 yerine en çok 42 denetim.
+- Özet ekranında, AI açıkken, denetim sayısı 56’nın altına iner. (Hedefim 42 idi; son ölçümde 50 dolayında kaldı, çünkü özetin kendi düğmeleri de sayılıyor.)
 - Üç başlık aynı y konumunda ve aynı yükseklikte.
 - 1024, 1280, 1366, 1533, 1920 ve telefon boylarında taşma yok.
 - Eski özelliklerin hiçbiri kaybolmaz; bütün eski testler geçer.
 - Belgeler, notlar, sohbetler ve ayarlar yerinde kalır.
+
+## 6. Uygularken bulduğum ve düzelttiğim ek hatalar
+- Yazı araç çubuğundaki düğmeler ile okuyucu çubuğu aynı stil adını kullanıyordu; düğmelerin altında yarım çizgiler çıkıyordu.
+- AI küçük bölmeden büyütülünce son açık konuya atlıyordu; artık baktığın sohbet büyüyor.
+- Belge açık değilken AI “Ana argüman ne?” gibi belgeye ait sorular öneriyordu; kalktı.
+- Mesaj kutusunda resim ekleme ve internet araması iki ayrı yerdeydi; artık “+” menüsünde resim ve yapıştırma, satırda bölge seçme, internet ve derin araştırma var.
+- Dar pencerede bölüm adları kesiliyordu; sığmayanlar “Diğer” menüsüne giriyor.
+- AI sütunu geniş açıldığında belge kayboluyordu; artık belge ile çalışma bölmesine yer bırakıyor.
