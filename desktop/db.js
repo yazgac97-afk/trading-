@@ -107,7 +107,7 @@ const api = {
     return out;
   },
   purgeDoc(id) { return tx(() => { for (const t of Object.keys(TABLES)) if (COLS[t].includes('doc')) { if (t === 'requests') continue; if (t === 'chats') for (const c of q('SELECT id FROM chats WHERE doc=?').all(id)) q('DELETE FROM msgs WHERE chat=?').run(c.id); q(`DELETE FROM ${t} WHERE doc=?`).run(id); } q('DELETE FROM docs WHERE id=?').run(id); q('DELETE FROM fts WHERE doc=?').run(id); return 1; }); },
-  stats() { const o = {}; for (const t of ['docs', 'results', 'notes', 'marks', 'questions', 'answers', 'cards', 'chats']) o[t] = api.count(t); o.pages = db.prepare('SELECT COALESCE(SUM(pages),0) n FROM docs').get().n; o.bytes = fs.statSync(file).size; return o; },
+  stats() { const o = {}; for (const t of ['docs', 'results', 'notes', 'marks', 'questions', 'answers', 'cards', 'chats', 'topics', 'tells']) o[t] = api.count(t); o.pages = db.prepare('SELECT COALESCE(SUM(pages),0) n FROM docs').get().n; o.bytes = fs.statSync(file).size; return o; },
   backup(out, filesDir, meta) {
     const { Zip, ZipPassThrough, ZipDeflate, strToU8 } = require('fflate'); const tmp = path.join(dir, 'snap.tmp'); fs.rmSync(tmp, { force: true }); db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
     const part = out + '.part', fd = fs.openSync(part, 'w'); const z = new Zip((e, d) => { if (e) throw e; fs.writeSync(fd, d); });

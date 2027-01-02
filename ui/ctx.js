@@ -1,6 +1,6 @@
 // Right click on anything AI wrote: charts, a question, an explanation, the place in the document, a note, or a copy that OneNote keeps in shape.
 import { AND, h, L, B, menu, toast, prompt_ } from './lib.js'; import { A } from './app.js'; import { selText } from './render.js'; import { chartQuick, askQuick, activeChat } from './screens/ask.js'; import { askIn } from './thread.js';
-const HOST = '.msgs [data-ans], .inl, .tool .rd, .tool .ideas, .tool .chs, .tool .st, .tool .tool, .tool .vx, .orig'; const BLOCK = 'li,p,tr,h2,h3,h4,blockquote,dd,figure,.st';
+const HOST = '.msgs [data-ans], .inl, .tool .rd, .tool .ideas, .tool .chs, .tool .st, .tool .tool, .tool .vx, .orig, .tellout, .tfull'; const BLOCK = 'li,p,tr,h2,h3,h4,blockquote,dd,figure,.st';
 let lit = null; const off = () => { lit?.classList.remove('ctxon'); lit = null; }; const textOf = n => { if (n.querySelector('.talk')) { n = n.cloneNode(true); n.querySelectorAll('.talk').forEach(x => x.remove()); } const r = document.createRange(); r.selectNodeContents(n); return (selText(r) || n.innerText || '').trim(); };
 /** What the pointer is on: the marked text, or the paragraph, line or table around it. */
 export function partAt(t, sel = getSelection()) {
